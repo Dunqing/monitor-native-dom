@@ -2,11 +2,18 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { fileURLToPath } from "node:url";
+
+type Ecosystem = "react" | "vue" | "solid" | "svelte" | "lit" | "non-ui";
+type SuiteTier = "default" | "extended";
 
 interface Suite {
   name: string;
+  ecosystem: Ecosystem;
+  tier: SuiteTier;
   cwd: string;
   command: string[];
+  description: string;
 }
 
 interface RunResult {
@@ -46,11 +53,16 @@ interface Summary {
 }
 
 const defaultRoot = process.env.NATIVE_DOM_REALWORLD_ROOT ?? "/tmp/native-dom-realworld";
+const projectRoot = fileURLToPath(new URL("../../..", import.meta.url));
+const nativeDomVitestEnvironment = join(projectRoot, "packages", "vitest", "dist", "index.js");
 
 const suites: Suite[] = [
   {
     name: "chakra-react",
+    ecosystem: "react",
+    tier: "default",
     cwd: join(defaultRoot, "chakra-ui"),
+    description: "Chakra UI React component tests with the native-dom Vitest environment.",
     command: [
       "pnpm",
       "exec",
@@ -64,22 +76,94 @@ const suites: Suite[] = [
   },
   {
     name: "tanstack-react-query",
+    ecosystem: "react",
+    tier: "default",
     cwd: join(defaultRoot, "tanstack-query", "packages", "react-query"),
+    description: "TanStack Query React adapter tests with the native-dom Vitest environment.",
     command: ["pnpm", "exec", "vitest", "run", "--config", "vitest.native-dom.config.ts", "--reporter=dot"]
   },
   {
     name: "tanstack-solid-query",
+    ecosystem: "solid",
+    tier: "default",
     cwd: join(defaultRoot, "tanstack-query", "packages", "solid-query"),
+    description: "TanStack Query Solid adapter tests with the native-dom Vitest environment.",
     command: ["pnpm", "exec", "vitest", "run", "--config", "vitest.native-dom.config.ts", "--reporter=dot"]
   },
   {
     name: "nuxt-ui",
+    ecosystem: "vue",
+    tier: "default",
     cwd: join(defaultRoot, "nuxt-ui"),
+    description: "Nuxt UI Vue component/composable tests with the native-dom Vitest environment.",
     command: ["pnpm", "exec", "vitest", "run", "--config", "vitest.native-dom.config.ts", "--reporter=dot"]
+  },
+  {
+    name: "grid-layout-plus-vue",
+    ecosystem: "vue",
+    tier: "extended",
+    cwd: join(defaultRoot, "grid-layout-plus"),
+    description: "Vue grid-layout package tests, overriding its happy-dom environment to native-dom.",
+    command: [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--environment",
+      nativeDomVitestEnvironment,
+      "--reporter=dot"
+    ]
+  },
+  {
+    name: "svelte-core-runtime-browser",
+    ecosystem: "svelte",
+    tier: "extended",
+    cwd: join(defaultRoot, "svelte"),
+    description: "Svelte runtime-browser tests under native-dom; broad but intentionally opt-in.",
+    command: [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--environment",
+      nativeDomVitestEnvironment,
+      "packages/svelte/tests/runtime-browser/test.ts",
+      "--reporter=dot"
+    ]
+  },
+  {
+    name: "tanstack-lit-query",
+    ecosystem: "lit",
+    tier: "extended",
+    cwd: join(defaultRoot, "tanstack-query", "packages", "lit-query"),
+    description: "Lit/custom-elements adapter tests, overriding jsdom to native-dom.",
+    command: [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--config",
+      "vitest.config.ts",
+      "--environment",
+      nativeDomVitestEnvironment,
+      "--reporter=dot"
+    ]
+  },
+  {
+    name: "tanstack-query-core",
+    ecosystem: "non-ui",
+    tier: "extended",
+    cwd: join(defaultRoot, "tanstack-query", "packages", "query-core"),
+    description: "Framework-agnostic non-UI package tests, tracked as a control suite.",
+    command: ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
   }
 ];
 
 const options = parseArguments(process.argv.slice(2));
+if (options.list) {
+  printSuiteCatalog();
+  process.exit(0);
+}
 const selectedSuites = selectSuites(options.suiteNames);
 const results: RunResult[] = [];
 
@@ -240,13 +324,25 @@ function toMilliseconds(value: string, unit: string): number {
 }
 
 function selectSuites(names: string[]): Suite[] {
-  if (names.length === 0) {
-    return suites;
-  }
-
-  const selected = new Set(names);
-  const found = suites.filter((suite) => selected.has(suite.name));
-  const missing = [...selected].filter((name) => !suites.some((suite) => suite.name === name));
+  const byName = new Set(names);
+  const found = suites.filter((suite) => {
+    if (byName.size > 0 && !byName.has(suite.name)) {
+      return false;
+    }
+    if (
+      byName.size === 0 &&
+      options.ecosystems.length === 0 &&
+      !options.includeExtended &&
+      suite.tier !== "default"
+    ) {
+      return false;
+    }
+    if (options.ecosystems.length > 0 && !options.ecosystems.includes(suite.ecosystem)) {
+      return false;
+    }
+    return true;
+  });
+  const missing = [...byName].filter((name) => !suites.some((suite) => suite.name === name));
   if (missing.length > 0) {
     throw new Error(`Unknown suite(s): ${missing.join(", ")}. Known suites: ${suites.map((suite) => suite.name).join(", ")}`);
   }
@@ -257,14 +353,20 @@ function parseArguments(args: string[]): {
   runs: number;
   warmupRuns: number;
   suiteNames: string[];
+  ecosystems: Ecosystem[];
+  includeExtended: boolean;
   json: boolean;
+  list: boolean;
   env: Record<string, string>;
 } {
   const parsed = {
     runs: 5,
     warmupRuns: 1,
     suiteNames: [] as string[],
+    ecosystems: [] as Ecosystem[],
+    includeExtended: false,
     json: false,
+    list: false,
     env: {} as Record<string, string>
   };
 
@@ -274,6 +376,14 @@ function parseArguments(args: string[]): {
     }
     if (arg === "--json") {
       parsed.json = true;
+      continue;
+    }
+    if (arg === "--extended") {
+      parsed.includeExtended = true;
+      continue;
+    }
+    if (arg === "--list") {
+      parsed.list = true;
       continue;
     }
     const [name, value] = splitOption(arg);
@@ -286,6 +396,9 @@ function parseArguments(args: string[]): {
         break;
       case "--suite":
         parsed.suiteNames.push(...value.split(",").filter(Boolean));
+        break;
+      case "--ecosystem":
+        parsed.ecosystems.push(...parseEcosystems(value));
         break;
       case "--env": {
         const separator = value.indexOf("=");
@@ -301,6 +414,19 @@ function parseArguments(args: string[]): {
   }
 
   return parsed;
+}
+
+function parseEcosystems(value: string): Ecosystem[] {
+  const valid = new Set<Ecosystem>(["react", "vue", "solid", "svelte", "lit", "non-ui"]);
+  return value
+    .split(",")
+    .filter(Boolean)
+    .map((ecosystem) => {
+      if (!valid.has(ecosystem as Ecosystem)) {
+        throw new Error(`Unknown ecosystem: ${ecosystem}. Known ecosystems: ${[...valid].join(", ")}`);
+      }
+      return ecosystem as Ecosystem;
+    });
 }
 
 function splitOption(arg: string): [string, string] {
@@ -405,6 +531,19 @@ function printSummary(results: RunResult[]): void {
       "nd host med"
     ],
     rows
+  );
+}
+
+function printSuiteCatalog(): void {
+  printTable(
+    ["suite", "ecosystem", "tier", "cwd", "description"],
+    suites.map((suite) => [
+      suite.name,
+      suite.ecosystem,
+      suite.tier,
+      suite.cwd.replace(defaultRoot, "$NATIVE_DOM_REALWORLD_ROOT"),
+      suite.description
+    ])
   );
 }
 
