@@ -1,0 +1,67 @@
+# @native-dom/bench
+
+Benchmark and compatibility harnesses for `native-dom`.
+
+This package is private to the workspace. It compares `native-dom` with `happy-dom` and `jsdom`, runs selected compatibility checks, and drives real-world Vitest suites.
+
+## Commands
+
+```sh
+pnpm --filter @native-dom/bench test
+pnpm --filter @native-dom/bench typecheck
+pnpm --filter @native-dom/bench bench
+pnpm --filter @native-dom/bench bench:json
+pnpm --filter @native-dom/bench bench:history
+pnpm --filter @native-dom/bench bench:real:list
+pnpm --filter @native-dom/bench bench:real
+pnpm --filter @native-dom/bench bench:real:extended
+```
+
+`bench`, `bench:json`, and `bench:history` rebuild the native core in release mode before running microbenchmarks.
+
+## Test Coverage
+
+The Vitest suite includes:
+
+- Selected happy-dom compatibility checks split by area.
+- React Testing Library smoke coverage.
+- Testing Library DOM smoke coverage.
+- Compatibility manifest checks.
+
+## Microbenchmarks
+
+`src/microbench.ts` measures parse, serialize, selector, append, `innerHTML`, `textContent`, delegated events, and React table render scenarios against `happy-dom` and `jsdom` where applicable.
+
+Use JSON output for automation:
+
+```sh
+pnpm --filter @native-dom/bench bench:json
+```
+
+Use history mode to append a local benchmark record under `benchmarks/history`:
+
+```sh
+pnpm --filter @native-dom/bench bench:history
+```
+
+## Real-World Harness
+
+`src/realworld.ts` expects external repositories under:
+
+```sh
+/tmp/native-dom-realworld
+```
+
+Override that root with:
+
+```sh
+NATIVE_DOM_REALWORLD_ROOT=/path/to/repos pnpm --filter @native-dom/bench bench:real
+```
+
+List tracked suites:
+
+```sh
+pnpm --filter @native-dom/bench bench:real:list
+```
+
+The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them.
