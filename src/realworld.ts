@@ -20,7 +20,21 @@ interface RunResult {
   importMs?: number;
   testsMs?: number;
   environmentMs?: number;
+  nativeDomSetupCount?: number;
+  nativeDomSetupMs?: number;
+  nativeDomPopulateGlobalMs?: number;
+  nativeDomCreateWindowMs?: number;
+  nativeDomHostCompatMs?: number;
   outputTail: string;
+}
+
+interface NativeDomVitestProfile {
+  phase?: string;
+  totalMs?: number;
+  createWindowMs?: number;
+  captureHostCompatMs?: number;
+  installHostCompatMs?: number;
+  populateGlobalMs?: number;
 }
 
 interface Summary {
@@ -116,12 +130,14 @@ function runSuite(suite: Suite, index: number): RunResult {
   });
   const wallMs = performance.now() - start;
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+  const nativeDomProfile = summarizeNativeDomProfiles(parseNativeDomProfiles(output));
   return {
     suite: suite.name,
     index,
     exitCode: result.status,
     wallMs,
     ...parseVitestDuration(output),
+    ...nativeDomProfile,
     outputTail: tail(output, 80)
   };
 }
@@ -150,16 +166,71 @@ function parseVitestDuration(output: string): Partial<RunResult> {
   return values;
 }
 
+function parseNativeDomProfiles(output: string): NativeDomVitestProfile[] {
+  const profiles: NativeDomVitestProfile[] = [];
+  for (const line of output.split(/\r?\n/)) {
+    const json = line.match(/\[native-dom:vitest-profile\]\s+(\{.*\})/)?.[1];
+    if (!json) {
+      continue;
+    }
+    try {
+      profiles.push(JSON.parse(json) as NativeDomVitestProfile);
+    } catch {
+      // Keep benchmark parsing resilient to partial worker output.
+    }
+  }
+  return profiles;
+}
+
+function summarizeNativeDomProfiles(profiles: NativeDomVitestProfile[]): Partial<RunResult> {
+  const setupProfiles = profiles.filter((profile) => profile.phase === "setup");
+  if (setupProfiles.length === 0) {
+    return {};
+  }
+
+  return {
+    nativeDomSetupCount: setupProfiles.length,
+    nativeDomSetupMs: sumProfileTiming(setupProfiles, "totalMs"),
+    nativeDomPopulateGlobalMs: sumProfileTiming(setupProfiles, "populateGlobalMs"),
+    nativeDomCreateWindowMs: sumProfileTiming(setupProfiles, "createWindowMs"),
+    nativeDomHostCompatMs:
+      sumProfileTiming(setupProfiles, "captureHostCompatMs") +
+      sumProfileTiming(setupProfiles, "installHostCompatMs")
+  };
+}
+
+function sumProfileTiming(
+  profiles: NativeDomVitestProfile[],
+  field: keyof NativeDomVitestProfile
+): number {
+  return profiles.reduce((total, profile) => {
+    const value = profile[field];
+    return total + (typeof value === "number" ? value : 0);
+  }, 0);
+}
+
 function isTimingMetric(metric: keyof RunResult): metric is keyof Pick<
   RunResult,
-  "transformMs" | "setupMs" | "importMs" | "testsMs" | "environmentMs"
+  | "transformMs"
+  | "setupMs"
+  | "importMs"
+  | "testsMs"
+  | "environmentMs"
+  | "nativeDomSetupMs"
+  | "nativeDomPopulateGlobalMs"
+  | "nativeDomCreateWindowMs"
+  | "nativeDomHostCompatMs"
 > {
   return (
     metric === "transformMs" ||
     metric === "setupMs" ||
     metric === "importMs" ||
     metric === "testsMs" ||
-    metric === "environmentMs"
+    metric === "environmentMs" ||
+    metric === "nativeDomSetupMs" ||
+    metric === "nativeDomPopulateGlobalMs" ||
+    metric === "nativeDomCreateWindowMs" ||
+    metric === "nativeDomHostCompatMs"
   );
 }
 
@@ -205,7 +276,7 @@ function parseArguments(args: string[]): {
       parsed.json = true;
       continue;
     }
-    const [name, value] = arg.split("=", 2);
+    const [name, value] = splitOption(arg);
     switch (name) {
       case "--runs":
         parsed.runs = positiveInteger(value, "--runs");
@@ -232,6 +303,11 @@ function parseArguments(args: string[]): {
   return parsed;
 }
 
+function splitOption(arg: string): [string, string] {
+  const separator = arg.indexOf("=");
+  return separator === -1 ? [arg, ""] : [arg.slice(0, separator), arg.slice(separator + 1)];
+}
+
 function positiveInteger(value: string | undefined, name: string): number {
   const numeric = Number(value);
   if (!Number.isInteger(numeric) || numeric < 0) {
@@ -251,7 +327,20 @@ function summarizeSuites(results: RunResult[]): Record<string, Record<string, Su
   const summaries: Record<string, Record<string, Summary>> = {};
   for (const [suite, suiteResults] of bySuite) {
     summaries[suite] = {};
-    for (const metric of ["wallMs", "durationMs", "environmentMs", "transformMs", "setupMs", "importMs", "testsMs"] as const) {
+    for (const metric of [
+      "wallMs",
+      "durationMs",
+      "environmentMs",
+      "transformMs",
+      "setupMs",
+      "importMs",
+      "testsMs",
+      "nativeDomSetupCount",
+      "nativeDomSetupMs",
+      "nativeDomPopulateGlobalMs",
+      "nativeDomCreateWindowMs",
+      "nativeDomHostCompatMs"
+    ] as const) {
       const values = suiteResults
         .map((result) => result[metric])
         .filter((value): value is number => typeof value === "number");
@@ -290,11 +379,31 @@ function printSummary(results: RunResult[]): void {
     formatMs(summary.transformMs?.median),
     formatMs(summary.setupMs?.median),
     formatMs(summary.importMs?.median),
-    formatMs(summary.testsMs?.median)
+    formatMs(summary.testsMs?.median),
+    formatCount(summary.nativeDomSetupCount?.median),
+    formatMs(summary.nativeDomSetupMs?.median),
+    formatMs(summary.nativeDomPopulateGlobalMs?.median),
+    formatMs(summary.nativeDomCreateWindowMs?.median),
+    formatMs(summary.nativeDomHostCompatMs?.median)
   ]);
 
   printTable(
-    ["suite", "runs", "wall med", "wall p95", "env med", "transform med", "setup med", "import med", "tests med"],
+    [
+      "suite",
+      "runs",
+      "wall med",
+      "wall p95",
+      "env med",
+      "transform med",
+      "setup med",
+      "import med",
+      "tests med",
+      "nd setups",
+      "nd setup med",
+      "nd populate med",
+      "nd window med",
+      "nd host med"
+    ],
     rows
   );
 }
@@ -322,8 +431,15 @@ function formatRun(label: string, result: RunResult): string {
     `transform=${formatMs(result.transformMs)}`,
     `setup=${formatMs(result.setupMs)}`,
     `import=${formatMs(result.importMs)}`,
-    `tests=${formatMs(result.testsMs)}`
+    `tests=${formatMs(result.testsMs)}`,
+    `ndSetups=${formatCount(result.nativeDomSetupCount)}`,
+    `ndSetup=${formatMs(result.nativeDomSetupMs)}`,
+    `ndPopulate=${formatMs(result.nativeDomPopulateGlobalMs)}`
   ].join(" ");
+}
+
+function formatCount(value: number | undefined): string {
+  return value === undefined ? "-" : String(Math.round(value));
 }
 
 function formatMs(value: number | undefined): string {
