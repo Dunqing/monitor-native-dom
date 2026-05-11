@@ -12,12 +12,15 @@ pnpm --filter @native-dom/bench typecheck
 pnpm --filter @native-dom/bench bench
 pnpm --filter @native-dom/bench bench:json
 pnpm --filter @native-dom/bench bench:history
+pnpm --filter @native-dom/bench bench:codspeed
+pnpm --filter @native-dom/bench bench:codspeed:release
 pnpm --filter @native-dom/bench bench:real:list
 pnpm --filter @native-dom/bench bench:real
 pnpm --filter @native-dom/bench bench:real:extended
 ```
 
 `bench`, `bench:json`, and `bench:history` rebuild the native core in release mode before running microbenchmarks.
+`bench:codspeed:release` rebuilds the native core in release mode before running the CodSpeed suite.
 
 ## Test Coverage
 
@@ -43,6 +46,18 @@ Use history mode to append a local benchmark record under `benchmarks/history`:
 ```sh
 pnpm --filter @native-dom/bench bench:history
 ```
+
+## CodSpeed
+
+`src/native-dom.codspeed.bench.ts` contains native-dom-only Vitest benchmarks for CodSpeed. It focuses on DOM hot paths that are stable in CI: parse and serialize, selector lookups, indexed class queries, relation helpers, append loops, fragment append, `insertAdjacentHTML`, `outerHTML`, `innerHTML`, `textContent`, and delegated events.
+
+Run it locally with:
+
+```sh
+pnpm --filter @native-dom/bench bench:codspeed
+```
+
+The GitHub Actions CodSpeed workflow builds the native core first, then runs this suite through `CodSpeedHQ/action`.
 
 ## Real-World Harness
 
