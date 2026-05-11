@@ -55,7 +55,13 @@ interface Summary {
 const defaultRoot = process.env.NATIVE_DOM_REALWORLD_ROOT ?? "/tmp/native-dom-realworld";
 const projectRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const nativeDomVitestEnvironment = join(projectRoot, "packages", "vitest", "dist", "index.js");
-const nativeDomVitestLegacyEnvironment = join(projectRoot, "packages", "vitest", "dist", "legacy.js");
+const nativeDomVitestLegacyEnvironment = join(
+  projectRoot,
+  "packages",
+  "vitest",
+  "dist",
+  "legacy.js"
+);
 
 const suites: Suite[] = [
   {
@@ -81,7 +87,15 @@ const suites: Suite[] = [
     tier: "default",
     cwd: join(defaultRoot, "tanstack-query", "packages", "react-query"),
     description: "TanStack Query React adapter tests with the native-dom Vitest environment.",
-    command: ["pnpm", "exec", "vitest", "run", "--config", "vitest.native-dom.config.ts", "--reporter=dot"]
+    command: [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--config",
+      "vitest.native-dom.config.ts",
+      "--reporter=dot"
+    ]
   },
   {
     name: "tanstack-solid-query",
@@ -89,7 +103,15 @@ const suites: Suite[] = [
     tier: "default",
     cwd: join(defaultRoot, "tanstack-query", "packages", "solid-query"),
     description: "TanStack Query Solid adapter tests with the native-dom Vitest environment.",
-    command: ["pnpm", "exec", "vitest", "run", "--config", "vitest.native-dom.config.ts", "--reporter=dot"]
+    command: [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--config",
+      "vitest.native-dom.config.ts",
+      "--reporter=dot"
+    ]
   },
   {
     name: "nuxt-ui",
@@ -97,14 +119,23 @@ const suites: Suite[] = [
     tier: "default",
     cwd: join(defaultRoot, "nuxt-ui"),
     description: "Nuxt UI Vue component/composable tests with the native-dom Vitest environment.",
-    command: ["pnpm", "exec", "vitest", "run", "--config", "vitest.native-dom.config.ts", "--reporter=dot"]
+    command: [
+      "pnpm",
+      "exec",
+      "vitest",
+      "run",
+      "--config",
+      "vitest.native-dom.config.ts",
+      "--reporter=dot"
+    ]
   },
   {
     name: "grid-layout-plus-vue",
     ecosystem: "vue",
     tier: "extended",
     cwd: join(defaultRoot, "grid-layout-plus"),
-    description: "Vue grid-layout package tests, overriding its happy-dom environment to native-dom.",
+    description:
+      "Vue grid-layout package tests, overriding its happy-dom environment to native-dom.",
     command: [
       "pnpm",
       "exec",
@@ -294,7 +325,9 @@ function sumProfileTiming(
   }, 0);
 }
 
-function isTimingMetric(metric: keyof RunResult): metric is keyof Pick<
+function isTimingMetric(
+  metric: keyof RunResult
+): metric is keyof Pick<
   RunResult,
   | "transformMs"
   | "setupMs"
@@ -345,7 +378,9 @@ function selectSuites(names: string[]): Suite[] {
   });
   const missing = [...byName].filter((name) => !suites.some((suite) => suite.name === name));
   if (missing.length > 0) {
-    throw new Error(`Unknown suite(s): ${missing.join(", ")}. Known suites: ${suites.map((suite) => suite.name).join(", ")}`);
+    throw new Error(
+      `Unknown suite(s): ${missing.join(", ")}. Known suites: ${suites.map((suite) => suite.name).join(", ")}`
+    );
   }
   return found;
 }
@@ -424,7 +459,9 @@ function parseEcosystems(value: string): Ecosystem[] {
     .filter(Boolean)
     .map((ecosystem) => {
       if (!valid.has(ecosystem as Ecosystem)) {
-        throw new Error(`Unknown ecosystem: ${ecosystem}. Known ecosystems: ${[...valid].join(", ")}`);
+        throw new Error(
+          `Unknown ecosystem: ${ecosystem}. Known ecosystems: ${[...valid].join(", ")}`
+        );
       }
       return ecosystem as Ecosystem;
     });
