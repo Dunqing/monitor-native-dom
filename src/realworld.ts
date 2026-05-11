@@ -55,6 +55,7 @@ interface Summary {
 const defaultRoot = process.env.NATIVE_DOM_REALWORLD_ROOT ?? "/tmp/native-dom-realworld";
 const projectRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const nativeDomVitestEnvironment = join(projectRoot, "packages", "vitest", "dist", "index.js");
+const nativeDomVitestLegacyEnvironment = join(projectRoot, "packages", "vitest", "dist", "legacy.js");
 
 const suites: Suite[] = [
   {
@@ -126,7 +127,7 @@ const suites: Suite[] = [
       "vitest",
       "run",
       "--environment",
-      nativeDomVitestEnvironment,
+      nativeDomVitestLegacyEnvironment,
       "packages/svelte/tests/runtime-browser/test.ts",
       "--reporter=dot"
     ]
