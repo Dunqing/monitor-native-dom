@@ -35,6 +35,13 @@ interface RunResult {
   nativeDomPopulateGlobalMs?: number;
   nativeDomCreateWindowMs?: number;
   nativeDomHostCompatMs?: number;
+  runtimeProfileCount?: number;
+  runtimeNativeCalls?: Record<string, number>;
+  runtimeOperations?: Record<string, number>;
+  runtimeWrappersCreated?: number;
+  runtimeWrapperCacheHits?: number;
+  runtimeWrapperDocumentHits?: number;
+  runtimeWrapperKinds?: Record<string, number>;
   outputTail: string;
 }
 
@@ -45,6 +52,18 @@ interface NativeDomVitestProfile {
   captureHostCompatMs?: number;
   installHostCompatMs?: number;
   populateGlobalMs?: number;
+}
+
+interface RuntimeProfile {
+  enabled?: boolean;
+  nativeCalls?: Record<string, number>;
+  operations?: Record<string, number>;
+  wrappers?: {
+    created?: number;
+    cacheHits?: number;
+    documentHits?: number;
+    byKind?: Record<string, number>;
+  };
 }
 
 interface Summary {
@@ -336,6 +355,7 @@ if (results.length > 0) {
   } else {
     printSummary(results);
     printComparison(results);
+    printRuntimeHotPaths(results);
   }
 }
 
@@ -354,6 +374,7 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
       ...(dom === "native-dom"
         ? { NATIVE_DOM_VITEST_PROFILE: process.env.NATIVE_DOM_VITEST_PROFILE ?? "1" }
         : {}),
+      ...(dom === "native-dom" && options.runtimeProfile ? { NATIVE_DOM_RUNTIME_STATS: "1" } : {}),
       ...suite.env?.[dom],
       ...options.env
     },
@@ -362,6 +383,7 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
   const wallMs = performance.now() - start;
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   const nativeDomProfile = summarizeNativeDomProfiles(parseNativeDomProfiles(output));
+  const runtimeProfile = summarizeRuntimeProfiles(parseRuntimeProfiles(output));
   return {
     suite: suite.name,
     dom,
@@ -370,6 +392,7 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
     wallMs,
     ...parseVitestDuration(output),
     ...nativeDomProfile,
+    ...runtimeProfile,
     outputTail: tail(output, 80)
   };
 }
@@ -429,6 +452,68 @@ function summarizeNativeDomProfiles(profiles: NativeDomVitestProfile[]): Partial
       sumProfileTiming(setupProfiles, "captureHostCompatMs") +
       sumProfileTiming(setupProfiles, "installHostCompatMs")
   };
+}
+
+function parseRuntimeProfiles(output: string): RuntimeProfile[] {
+  const profiles: RuntimeProfile[] = [];
+  for (const line of output.split(/\r?\n/)) {
+    const json = line.match(/\[native-dom:runtime-profile\]\s+(\{.*\})/)?.[1];
+    if (!json) {
+      continue;
+    }
+    try {
+      profiles.push(JSON.parse(json) as RuntimeProfile);
+    } catch {
+      // Keep benchmark parsing resilient to partial worker output.
+    }
+  }
+  return profiles;
+}
+
+function summarizeRuntimeProfiles(profiles: RuntimeProfile[]): Partial<RunResult> {
+  if (profiles.length === 0) {
+    return {};
+  }
+
+  const nativeCalls: Record<string, number> = {};
+  const operations: Record<string, number> = {};
+  const wrapperKinds: Record<string, number> = {};
+  let wrappersCreated = 0;
+  let wrapperCacheHits = 0;
+  let wrapperDocumentHits = 0;
+
+  for (const profile of profiles) {
+    mergeCounters(nativeCalls, profile.nativeCalls);
+    mergeCounters(operations, profile.operations);
+    mergeCounters(wrapperKinds, profile.wrappers?.byKind);
+    wrappersCreated += profile.wrappers?.created ?? 0;
+    wrapperCacheHits += profile.wrappers?.cacheHits ?? 0;
+    wrapperDocumentHits += profile.wrappers?.documentHits ?? 0;
+  }
+
+  return {
+    runtimeProfileCount: profiles.length,
+    runtimeNativeCalls: sortedCounters(nativeCalls),
+    runtimeOperations: sortedCounters(operations),
+    runtimeWrappersCreated: wrappersCreated,
+    runtimeWrapperCacheHits: wrapperCacheHits,
+    runtimeWrapperDocumentHits: wrapperDocumentHits,
+    runtimeWrapperKinds: sortedCounters(wrapperKinds)
+  };
+}
+
+function mergeCounters(target: Record<string, number>, source: Record<string, number> = {}): void {
+  for (const [key, value] of Object.entries(source)) {
+    target[key] = (target[key] ?? 0) + value;
+  }
+}
+
+function sortedCounters(counters: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(counters).sort(
+      (left, right) => right[1] - left[1] || left[0].localeCompare(right[0])
+    )
+  );
 }
 
 function sumProfileTiming(
@@ -510,6 +595,7 @@ function parseArguments(args: string[]): {
   includeExtended: boolean;
   json: boolean;
   list: boolean;
+  runtimeProfile: boolean;
   env: Record<string, string>;
 } {
   const parsed = {
@@ -521,6 +607,7 @@ function parseArguments(args: string[]): {
     includeExtended: false,
     json: false,
     list: false,
+    runtimeProfile: false,
     env: {} as Record<string, string>
   };
 
@@ -542,6 +629,10 @@ function parseArguments(args: string[]): {
     }
     if (arg === "--list") {
       parsed.list = true;
+      continue;
+    }
+    if (arg === "--runtime-profile") {
+      parsed.runtimeProfile = true;
       continue;
     }
     const [name, value] = splitOption(arg);
@@ -625,16 +716,8 @@ function positiveInteger(value: string | undefined, name: string): number {
 }
 
 function summarizeSuites(results: RunResult[]): Record<string, Record<string, Summary>> {
-  const bySuite = new Map<string, RunResult[]>();
-  for (const result of results) {
-    const key = suiteLabel(result);
-    const suiteResults = bySuite.get(key) ?? [];
-    suiteResults.push(result);
-    bySuite.set(key, suiteResults);
-  }
-
   const summaries: Record<string, Record<string, Summary>> = {};
-  for (const [suite, suiteResults] of bySuite) {
+  for (const [suite, suiteResults] of groupResults(results)) {
     summaries[suite] = {};
     for (const metric of [
       "wallMs",
@@ -648,7 +731,11 @@ function summarizeSuites(results: RunResult[]): Record<string, Record<string, Su
       "nativeDomSetupMs",
       "nativeDomPopulateGlobalMs",
       "nativeDomCreateWindowMs",
-      "nativeDomHostCompatMs"
+      "nativeDomHostCompatMs",
+      "runtimeProfileCount",
+      "runtimeWrappersCreated",
+      "runtimeWrapperCacheHits",
+      "runtimeWrapperDocumentHits"
     ] as const) {
       const values = suiteResults
         .map((result) => result[metric])
@@ -659,6 +746,17 @@ function summarizeSuites(results: RunResult[]): Record<string, Record<string, Su
     }
   }
   return summaries;
+}
+
+function groupResults(results: RunResult[]): Map<string, RunResult[]> {
+  const bySuite = new Map<string, RunResult[]>();
+  for (const result of results) {
+    const key = suiteLabel(result);
+    const suiteResults = bySuite.get(key) ?? [];
+    suiteResults.push(result);
+    bySuite.set(key, suiteResults);
+  }
+  return bySuite;
 }
 
 function summarize(values: number[]): Summary {
@@ -696,7 +794,9 @@ function printSummary(results: RunResult[]): void {
       formatMs(summary.nativeDomSetupMs?.median),
       formatMs(summary.nativeDomPopulateGlobalMs?.median),
       formatMs(summary.nativeDomCreateWindowMs?.median),
-      formatMs(summary.nativeDomHostCompatMs?.median)
+      formatMs(summary.nativeDomHostCompatMs?.median),
+      formatCount(summary.runtimeProfileCount?.median),
+      formatCount(summary.runtimeWrappersCreated?.median)
     ];
   });
 
@@ -716,10 +816,40 @@ function printSummary(results: RunResult[]): void {
       "nd setup med",
       "nd populate med",
       "nd window med",
-      "nd host med"
+      "nd host med",
+      "rt profiles",
+      "rt wrappers"
     ],
     rows
   );
+}
+
+function printRuntimeHotPaths(results: RunResult[]): void {
+  const rows: string[][] = [];
+  for (const [label, group] of groupResults(results)) {
+    const [suite, dom] = splitSuiteLabel(label);
+    const nativeCalls: Record<string, number> = {};
+    const operations: Record<string, number> = {};
+    const wrapperKinds: Record<string, number> = {};
+    for (const result of group) {
+      mergeCounters(nativeCalls, result.runtimeNativeCalls);
+      mergeCounters(operations, result.runtimeOperations);
+      mergeCounters(wrapperKinds, result.runtimeWrapperKinds);
+    }
+    if (Object.keys(nativeCalls).length > 0) {
+      rows.push([suite, dom, "native", formatTopCounters(nativeCalls)]);
+    }
+    if (Object.keys(operations).length > 0) {
+      rows.push([suite, dom, "operation", formatTopCounters(operations)]);
+    }
+    if (Object.keys(wrapperKinds).length > 0) {
+      rows.push([suite, dom, "wrapper", formatTopCounters(wrapperKinds)]);
+    }
+  }
+
+  if (rows.length > 0) {
+    printTable(["suite", "dom", "kind", "top counters"], rows);
+  }
 }
 
 function printComparison(results: RunResult[]): void {
@@ -804,8 +934,18 @@ function formatRun(label: string, result: RunResult): string {
     `tests=${formatMs(result.testsMs)}`,
     `ndSetups=${formatCount(result.nativeDomSetupCount)}`,
     `ndSetup=${formatMs(result.nativeDomSetupMs)}`,
-    `ndPopulate=${formatMs(result.nativeDomPopulateGlobalMs)}`
+    `ndPopulate=${formatMs(result.nativeDomPopulateGlobalMs)}`,
+    `rtProfiles=${formatCount(result.runtimeProfileCount)}`,
+    `rtWrappers=${formatCount(result.runtimeWrappersCreated)}`
   ].join(" ");
+}
+
+function formatTopCounters(counters: Record<string, number>, limit = 8): string {
+  return Object.entries(counters)
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .slice(0, limit)
+    .map(([name, count]) => `${name}=${count}`)
+    .join(", ");
 }
 
 function formatCount(value: number | undefined): string {
