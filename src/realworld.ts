@@ -13,6 +13,7 @@ interface Suite {
   tier: SuiteTier;
   cwd: string;
   command: string[];
+  env?: Record<string, string>;
   description: string;
 }
 
@@ -70,6 +71,9 @@ const suites: Suite[] = [
     tier: "default",
     cwd: join(defaultRoot, "chakra-ui"),
     description: "Chakra UI React component tests with the native-dom Vitest environment.",
+    env: {
+      NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA: "1"
+    },
     command: [
       "pnpm",
       "exec",
@@ -240,6 +244,8 @@ function runSuite(suite: Suite, index: number): RunResult {
     encoding: "utf8",
     env: {
       ...process.env,
+      NATIVE_DOM_VITEST_PROFILE: process.env.NATIVE_DOM_VITEST_PROFILE ?? "1",
+      ...suite.env,
       ...options.env
     },
     maxBuffer: 128 * 1024 * 1024
