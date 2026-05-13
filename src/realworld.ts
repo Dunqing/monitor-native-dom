@@ -6,19 +6,21 @@ import { fileURLToPath } from "node:url";
 
 type Ecosystem = "react" | "vue" | "solid" | "svelte" | "lit" | "non-ui";
 type SuiteTier = "default" | "extended";
+type DomEnvironment = "native-dom" | "happy-dom";
 
 interface Suite {
   name: string;
   ecosystem: Ecosystem;
   tier: SuiteTier;
   cwd: string;
-  command: string[];
-  env?: Record<string, string>;
+  commands: Partial<Record<DomEnvironment, string[]>>;
+  env?: Partial<Record<DomEnvironment, Record<string, string>>>;
   description: string;
 }
 
 interface RunResult {
   suite: string;
+  dom: DomEnvironment;
   index: number;
   exitCode: number | null;
   wallMs: number;
@@ -72,18 +74,34 @@ const suites: Suite[] = [
     cwd: join(defaultRoot, "chakra-ui"),
     description: "Chakra UI React component tests with the native-dom Vitest environment.",
     env: {
-      NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA: "1"
+      "native-dom": {
+        NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA: "1"
+      }
     },
-    command: [
-      "pnpm",
-      "exec",
-      "vitest",
-      "run",
-      "--config",
-      "vitest.native-dom.config.ts",
-      "packages/react/__tests__",
-      "--reporter=dot"
-    ]
+    commands: {
+      "native-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.native-dom.config.ts",
+        "packages/react/__tests__",
+        "--reporter=dot"
+      ],
+      "happy-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.native-dom.config.ts",
+        "--environment",
+        "happy-dom",
+        "packages/react/__tests__",
+        "--reporter=dot"
+      ]
+    }
   },
   {
     name: "tanstack-react-query",
@@ -91,15 +109,28 @@ const suites: Suite[] = [
     tier: "default",
     cwd: join(defaultRoot, "tanstack-query", "packages", "react-query"),
     description: "TanStack Query React adapter tests with the native-dom Vitest environment.",
-    command: [
-      "pnpm",
-      "exec",
-      "vitest",
-      "run",
-      "--config",
-      "vitest.native-dom.config.ts",
-      "--reporter=dot"
-    ]
+    commands: {
+      "native-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.native-dom.config.ts",
+        "--reporter=dot"
+      ],
+      "happy-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.native-dom.config.ts",
+        "--environment",
+        "happy-dom",
+        "--reporter=dot"
+      ]
+    }
   },
   {
     name: "tanstack-solid-query",
@@ -107,15 +138,28 @@ const suites: Suite[] = [
     tier: "default",
     cwd: join(defaultRoot, "tanstack-query", "packages", "solid-query"),
     description: "TanStack Query Solid adapter tests with the native-dom Vitest environment.",
-    command: [
-      "pnpm",
-      "exec",
-      "vitest",
-      "run",
-      "--config",
-      "vitest.native-dom.config.ts",
-      "--reporter=dot"
-    ]
+    commands: {
+      "native-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.native-dom.config.ts",
+        "--reporter=dot"
+      ],
+      "happy-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.native-dom.config.ts",
+        "--environment",
+        "happy-dom",
+        "--reporter=dot"
+      ]
+    }
   },
   {
     name: "nuxt-ui",
@@ -123,15 +167,28 @@ const suites: Suite[] = [
     tier: "default",
     cwd: join(defaultRoot, "nuxt-ui"),
     description: "Nuxt UI Vue component/composable tests with the native-dom Vitest environment.",
-    command: [
-      "pnpm",
-      "exec",
-      "vitest",
-      "run",
-      "--config",
-      "vitest.native-dom.config.ts",
-      "--reporter=dot"
-    ]
+    commands: {
+      "native-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.native-dom.config.ts",
+        "--reporter=dot"
+      ],
+      "happy-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.native-dom.config.ts",
+        "--environment",
+        "happy-dom",
+        "--reporter=dot"
+      ]
+    }
   },
   {
     name: "grid-layout-plus-vue",
@@ -140,15 +197,18 @@ const suites: Suite[] = [
     cwd: join(defaultRoot, "grid-layout-plus"),
     description:
       "Vue grid-layout package tests, overriding its happy-dom environment to native-dom.",
-    command: [
-      "pnpm",
-      "exec",
-      "vitest",
-      "run",
-      "--environment",
-      nativeDomVitestEnvironment,
-      "--reporter=dot"
-    ]
+    commands: {
+      "native-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--environment",
+        nativeDomVitestEnvironment,
+        "--reporter=dot"
+      ],
+      "happy-dom": ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
+    }
   },
   {
     name: "svelte-core-runtime-browser",
@@ -156,16 +216,28 @@ const suites: Suite[] = [
     tier: "extended",
     cwd: join(defaultRoot, "svelte"),
     description: "Svelte runtime-browser tests under native-dom; broad but intentionally opt-in.",
-    command: [
-      "pnpm",
-      "exec",
-      "vitest",
-      "run",
-      "--environment",
-      nativeDomVitestLegacyEnvironment,
-      "packages/svelte/tests/runtime-browser/test.ts",
-      "--reporter=dot"
-    ]
+    commands: {
+      "native-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--environment",
+        nativeDomVitestLegacyEnvironment,
+        "packages/svelte/tests/runtime-browser/test.ts",
+        "--reporter=dot"
+      ],
+      "happy-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--environment",
+        "happy-dom",
+        "packages/svelte/tests/runtime-browser/test.ts",
+        "--reporter=dot"
+      ]
+    }
   },
   {
     name: "tanstack-lit-query",
@@ -173,17 +245,30 @@ const suites: Suite[] = [
     tier: "extended",
     cwd: join(defaultRoot, "tanstack-query", "packages", "lit-query"),
     description: "Lit/custom-elements adapter tests, overriding jsdom to native-dom.",
-    command: [
-      "pnpm",
-      "exec",
-      "vitest",
-      "run",
-      "--config",
-      "vitest.config.ts",
-      "--environment",
-      nativeDomVitestEnvironment,
-      "--reporter=dot"
-    ]
+    commands: {
+      "native-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.config.ts",
+        "--environment",
+        nativeDomVitestEnvironment,
+        "--reporter=dot"
+      ],
+      "happy-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--config",
+        "vitest.config.ts",
+        "--environment",
+        "happy-dom",
+        "--reporter=dot"
+      ]
+    }
   },
   {
     name: "tanstack-query-core",
@@ -191,7 +276,9 @@ const suites: Suite[] = [
     tier: "extended",
     cwd: join(defaultRoot, "tanstack-query", "packages", "query-core"),
     description: "Framework-agnostic non-UI package tests, tracked as a control suite.",
-    command: ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
+    commands: {
+      "native-dom": ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
+    }
   }
 ];
 
@@ -209,22 +296,37 @@ for (const suite of selectedSuites) {
     continue;
   }
 
-  console.log(`\n${suite.name}`);
-  for (let runIndex = 0; runIndex < options.warmupRuns + options.runs; runIndex++) {
-    const isWarmup = runIndex < options.warmupRuns;
-    const result = runSuite(suite, runIndex - options.warmupRuns + 1);
-    const label = isWarmup ? "warmup" : `run ${result.index}`;
-    console.log(formatRun(label, result));
+  for (const dom of options.domEnvironments) {
+    if (!suite.commands[dom]) {
+      console.warn(`skip ${suite.name} [${dom}]: no command configured`);
+      continue;
+    }
 
-    if (result.exitCode !== 0) {
-      console.error(result.outputTail);
-      process.exitCode = 1;
+    console.log(`\n${suite.name} [${dom}]`);
+    for (let runIndex = 0; runIndex < options.warmupRuns + options.runs; runIndex++) {
+      const isWarmup = runIndex < options.warmupRuns;
+      const result = runSuite(suite, dom, runIndex - options.warmupRuns + 1);
+      const label = isWarmup ? "warmup" : `run ${result.index}`;
+      console.log(formatRun(label, result));
+
+      if (result.exitCode !== 0) {
+        console.error(result.outputTail);
+        process.exitCode = 1;
+        break;
+      }
+
+      if (!isWarmup) {
+        results.push(result);
+      }
+    }
+
+    if (process.exitCode) {
       break;
     }
+  }
 
-    if (!isWarmup) {
-      results.push(result);
-    }
+  if (process.exitCode) {
+    break;
   }
 }
 
@@ -233,19 +335,26 @@ if (results.length > 0) {
     console.log(JSON.stringify({ results, summaries: summarizeSuites(results) }, null, 2));
   } else {
     printSummary(results);
+    printComparison(results);
   }
 }
 
-function runSuite(suite: Suite, index: number): RunResult {
-  const [command, ...args] = suite.command;
+function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
+  const configuredCommand = suite.commands[dom];
+  if (!configuredCommand) {
+    throw new Error(`Suite ${suite.name} does not define a ${dom} command`);
+  }
+  const [command, ...args] = configuredCommand;
   const start = performance.now();
   const result = spawnSync(command, args, {
     cwd: suite.cwd,
     encoding: "utf8",
     env: {
       ...process.env,
-      NATIVE_DOM_VITEST_PROFILE: process.env.NATIVE_DOM_VITEST_PROFILE ?? "1",
-      ...suite.env,
+      ...(dom === "native-dom"
+        ? { NATIVE_DOM_VITEST_PROFILE: process.env.NATIVE_DOM_VITEST_PROFILE ?? "1" }
+        : {}),
+      ...suite.env?.[dom],
       ...options.env
     },
     maxBuffer: 128 * 1024 * 1024
@@ -255,6 +364,7 @@ function runSuite(suite: Suite, index: number): RunResult {
   const nativeDomProfile = summarizeNativeDomProfiles(parseNativeDomProfiles(output));
   return {
     suite: suite.name,
+    dom,
     index,
     exitCode: result.status,
     wallMs,
@@ -396,6 +506,7 @@ function parseArguments(args: string[]): {
   warmupRuns: number;
   suiteNames: string[];
   ecosystems: Ecosystem[];
+  domEnvironments: DomEnvironment[];
   includeExtended: boolean;
   json: boolean;
   list: boolean;
@@ -406,6 +517,7 @@ function parseArguments(args: string[]): {
     warmupRuns: 1,
     suiteNames: [] as string[],
     ecosystems: [] as Ecosystem[],
+    domEnvironments: ["native-dom"] as DomEnvironment[],
     includeExtended: false,
     json: false,
     list: false,
@@ -422,6 +534,10 @@ function parseArguments(args: string[]): {
     }
     if (arg === "--extended") {
       parsed.includeExtended = true;
+      continue;
+    }
+    if (arg === "--compare") {
+      parsed.domEnvironments = ["native-dom", "happy-dom"];
       continue;
     }
     if (arg === "--list") {
@@ -442,6 +558,9 @@ function parseArguments(args: string[]): {
       case "--ecosystem":
         parsed.ecosystems.push(...parseEcosystems(value));
         break;
+      case "--dom":
+        parsed.domEnvironments = parseDomEnvironments(value);
+        break;
       case "--env": {
         const separator = value.indexOf("=");
         if (separator === -1) {
@@ -456,6 +575,25 @@ function parseArguments(args: string[]): {
   }
 
   return parsed;
+}
+
+function parseDomEnvironments(value: string): DomEnvironment[] {
+  const valid = new Set<DomEnvironment>(["native-dom", "happy-dom"]);
+  const parsed = value
+    .split(",")
+    .filter(Boolean)
+    .map((dom) => {
+      if (!valid.has(dom as DomEnvironment)) {
+        throw new Error(
+          `Unknown DOM environment: ${dom}. Known environments: ${[...valid].join(", ")}`
+        );
+      }
+      return dom as DomEnvironment;
+    });
+  if (parsed.length === 0) {
+    throw new Error("--dom expects at least one environment");
+  }
+  return [...new Set(parsed)];
 }
 
 function parseEcosystems(value: string): Ecosystem[] {
@@ -489,9 +627,10 @@ function positiveInteger(value: string | undefined, name: string): number {
 function summarizeSuites(results: RunResult[]): Record<string, Record<string, Summary>> {
   const bySuite = new Map<string, RunResult[]>();
   for (const result of results) {
-    const suiteResults = bySuite.get(result.suite) ?? [];
+    const key = suiteLabel(result);
+    const suiteResults = bySuite.get(key) ?? [];
     suiteResults.push(result);
-    bySuite.set(result.suite, suiteResults);
+    bySuite.set(key, suiteResults);
   }
 
   const summaries: Record<string, Record<string, Summary>> = {};
@@ -540,26 +679,31 @@ function percentile(sorted: number[], percentileValue: number): number {
 
 function printSummary(results: RunResult[]): void {
   const summaries = summarizeSuites(results);
-  const rows = Object.entries(summaries).map(([suite, summary]) => [
-    suite,
-    String(summary.wallMs?.count ?? 0),
-    formatMs(summary.wallMs?.median),
-    formatMs(summary.wallMs?.p95),
-    formatMs(summary.environmentMs?.median),
-    formatMs(summary.transformMs?.median),
-    formatMs(summary.setupMs?.median),
-    formatMs(summary.importMs?.median),
-    formatMs(summary.testsMs?.median),
-    formatCount(summary.nativeDomSetupCount?.median),
-    formatMs(summary.nativeDomSetupMs?.median),
-    formatMs(summary.nativeDomPopulateGlobalMs?.median),
-    formatMs(summary.nativeDomCreateWindowMs?.median),
-    formatMs(summary.nativeDomHostCompatMs?.median)
-  ]);
+  const rows = Object.entries(summaries).map(([label, summary]) => {
+    const [suite, dom] = splitSuiteLabel(label);
+    return [
+      suite,
+      dom,
+      String(summary.wallMs?.count ?? 0),
+      formatMs(summary.wallMs?.median),
+      formatMs(summary.wallMs?.p95),
+      formatMs(summary.environmentMs?.median),
+      formatMs(summary.transformMs?.median),
+      formatMs(summary.setupMs?.median),
+      formatMs(summary.importMs?.median),
+      formatMs(summary.testsMs?.median),
+      formatCount(summary.nativeDomSetupCount?.median),
+      formatMs(summary.nativeDomSetupMs?.median),
+      formatMs(summary.nativeDomPopulateGlobalMs?.median),
+      formatMs(summary.nativeDomCreateWindowMs?.median),
+      formatMs(summary.nativeDomHostCompatMs?.median)
+    ];
+  });
 
   printTable(
     [
       "suite",
+      "dom",
       "runs",
       "wall med",
       "wall p95",
@@ -578,13 +722,56 @@ function printSummary(results: RunResult[]): void {
   );
 }
 
+function printComparison(results: RunResult[]): void {
+  const bySuiteAndDom = new Map<string, Map<DomEnvironment, Summary>>();
+  for (const [label, summary] of Object.entries(summarizeSuites(results))) {
+    const [suite, dom] = splitSuiteLabel(label);
+    const wall = summary.wallMs;
+    if (!wall) {
+      continue;
+    }
+    const byDom = bySuiteAndDom.get(suite) ?? new Map<DomEnvironment, Summary>();
+    byDom.set(dom as DomEnvironment, wall);
+    bySuiteAndDom.set(suite, byDom);
+  }
+
+  const rows: string[][] = [];
+  for (const [suite, byDom] of bySuiteAndDom) {
+    const native = byDom.get("native-dom");
+    const happy = byDom.get("happy-dom");
+    if (!native || !happy) {
+      continue;
+    }
+    rows.push([
+      suite,
+      formatMs(native.median),
+      formatMs(happy.median),
+      `${(happy.median / native.median).toFixed(2)}x`
+    ]);
+  }
+
+  if (rows.length > 0) {
+    printTable(["suite", "native wall", "happy wall", "happy/native"], rows);
+  }
+}
+
+function suiteLabel(result: RunResult): string {
+  return `${result.suite}\0${result.dom}`;
+}
+
+function splitSuiteLabel(label: string): [string, DomEnvironment] {
+  const [suite, dom] = label.split("\0");
+  return [suite, dom as DomEnvironment];
+}
+
 function printSuiteCatalog(): void {
   printTable(
-    ["suite", "ecosystem", "tier", "cwd", "description"],
+    ["suite", "ecosystem", "tier", "doms", "cwd", "description"],
     suites.map((suite) => [
       suite.name,
       suite.ecosystem,
       suite.tier,
+      (Object.keys(suite.commands) as DomEnvironment[]).join(","),
       suite.cwd.replace(defaultRoot, "$NATIVE_DOM_REALWORLD_ROOT"),
       suite.description
     ])
