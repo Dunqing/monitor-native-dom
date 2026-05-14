@@ -84,6 +84,13 @@ const nativeDomVitestLegacyEnvironment = join(
   "dist",
   "legacy.js"
 );
+const happyDomVitestEnvironment = join(
+  projectRoot,
+  "packages",
+  "bench",
+  "src",
+  "happy-dom-vitest-environment.ts"
+);
 
 const suites: Suite[] = [
   {
@@ -95,6 +102,9 @@ const suites: Suite[] = [
     env: {
       "native-dom": {
         NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA: "1"
+      },
+      "happy-dom": {
+        NATIVE_DOM_HAPPY_DISABLE_MATCH_MEDIA: "1"
       }
     },
     commands: {
@@ -116,7 +126,7 @@ const suites: Suite[] = [
         "--config",
         "vitest.native-dom.config.ts",
         "--environment",
-        "happy-dom",
+        happyDomVitestEnvironment,
         "packages/react/__tests__",
         "--reporter=dot"
       ]
@@ -146,7 +156,7 @@ const suites: Suite[] = [
         "--config",
         "vitest.native-dom.config.ts",
         "--environment",
-        "happy-dom",
+        happyDomVitestEnvironment,
         "--reporter=dot"
       ]
     }
@@ -175,7 +185,7 @@ const suites: Suite[] = [
         "--config",
         "vitest.native-dom.config.ts",
         "--environment",
-        "happy-dom",
+        happyDomVitestEnvironment,
         "--reporter=dot"
       ]
     }
@@ -204,7 +214,7 @@ const suites: Suite[] = [
         "--config",
         "vitest.native-dom.config.ts",
         "--environment",
-        "happy-dom",
+        happyDomVitestEnvironment,
         "--reporter=dot"
       ]
     }
@@ -226,7 +236,15 @@ const suites: Suite[] = [
         nativeDomVitestEnvironment,
         "--reporter=dot"
       ],
-      "happy-dom": ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
+      "happy-dom": [
+        "pnpm",
+        "exec",
+        "vitest",
+        "run",
+        "--environment",
+        happyDomVitestEnvironment,
+        "--reporter=dot"
+      ]
     }
   },
   {
@@ -252,7 +270,7 @@ const suites: Suite[] = [
         "vitest",
         "run",
         "--environment",
-        "happy-dom",
+        happyDomVitestEnvironment,
         "packages/svelte/tests/runtime-browser/test.ts",
         "--reporter=dot"
       ]
@@ -284,7 +302,7 @@ const suites: Suite[] = [
         "--config",
         "vitest.config.ts",
         "--environment",
-        "happy-dom",
+        happyDomVitestEnvironment,
         "--reporter=dot"
       ]
     }
