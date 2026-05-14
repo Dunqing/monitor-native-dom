@@ -17,10 +17,12 @@ pnpm --filter @native-dom/bench bench:codspeed:release
 pnpm --filter @native-dom/bench bench:real:list
 pnpm --filter @native-dom/bench bench:real
 pnpm --filter @native-dom/bench bench:real:extended
+pnpm --filter @native-dom/bench bench:real:raw
 ```
 
 `bench`, `bench:json`, and `bench:history` rebuild the native core in release mode before running microbenchmarks.
 `bench:codspeed:release` rebuilds the native core in release mode before running the CodSpeed suite.
+`bench:real` and `bench:real:extended` rebuild the native debug binding, `@native-dom/runtime`, and `@native-dom/vitest` before running external suites so measurements cannot use stale `dist` artifacts. `bench:real:raw` skips that rebuild for harness-only iteration.
 
 ## Test Coverage
 
