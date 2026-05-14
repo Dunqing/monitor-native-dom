@@ -1,0 +1,294 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const options = parseArgs(process.argv.slice(2));
+const baselinePath = resolve(
+  projectRoot,
+  options.baseline ?? "benchmarks/realworld-baselines.json"
+);
+
+if (!options.report) {
+  printUsage();
+  process.exit(2);
+}
+
+const baseline = readJsonFile(baselinePath);
+const report = parseJsonReport(readFileSync(resolve(projectRoot, options.report), "utf8"));
+const selectedSuites = options.suites ?? Object.keys(baseline.suites ?? {});
+const rows = [];
+const failures = [];
+
+for (const suite of selectedSuites) {
+  const budget = baseline.suites?.[suite];
+  if (!budget) {
+    failures.push(`${suite}: missing baseline budget`);
+    continue;
+  }
+
+  const native = summaryFor(report, suite, "native-dom");
+  const happy = summaryFor(report, suite, "happy-dom");
+  if (!native) {
+    if (options.allowMissing) {
+      rows.push([suite, "missing", "-", "-", "-", "skip"]);
+      continue;
+    }
+    failures.push(`${suite}: missing native-dom summary`);
+    continue;
+  }
+
+  const nativeMedian = native.wallMs?.median;
+  const happyMedian = happy?.wallMs?.median;
+  if (typeof nativeMedian !== "number") {
+    failures.push(`${suite}: native-dom summary has no wallMs.median`);
+    continue;
+  }
+
+  const limit = budget.maxNativeWallMedianMs;
+  const ratio =
+    typeof happyMedian === "number" && nativeMedian > 0 ? happyMedian / nativeMedian : undefined;
+  const problems = [];
+  if (typeof limit === "number" && nativeMedian > limit) {
+    problems.push(`native ${formatMs(nativeMedian)} > budget ${formatMs(limit)}`);
+  }
+  if (
+    typeof budget.minHappyNativeRatio === "number" &&
+    typeof ratio === "number" &&
+    ratio < budget.minHappyNativeRatio
+  ) {
+    problems.push(
+      `happy/native ${ratio.toFixed(2)}x < budget ${budget.minHappyNativeRatio.toFixed(2)}x`
+    );
+  }
+
+  if (problems.length > 0) {
+    failures.push(`${suite}: ${problems.join("; ")}`);
+  }
+
+  rows.push([
+    suite,
+    formatMs(nativeMedian),
+    formatMs(limit),
+    typeof happyMedian === "number" ? formatMs(happyMedian) : "-",
+    typeof ratio === "number" ? `${ratio.toFixed(2)}x` : "-",
+    problems.length === 0 ? "pass" : "fail"
+  ]);
+}
+
+printTable(
+  ["suite", "native median", "native budget", "happy median", "happy/native", "status"],
+  rows
+);
+
+if (failures.length > 0) {
+  console.error("\nReal-world performance guard failed:");
+  for (const failure of failures) {
+    console.error(`- ${failure}`);
+  }
+  process.exit(1);
+}
+
+console.log("\nReal-world performance guard passed.");
+
+function parseArgs(args) {
+  const parsed = {
+    allowMissing: false,
+    baseline: undefined,
+    report: undefined,
+    suites: undefined
+  };
+
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index];
+    if (arg === "--") {
+      continue;
+    }
+    if (arg === "--allow-missing") {
+      parsed.allowMissing = true;
+      continue;
+    }
+    if (arg === "--baseline") {
+      parsed.baseline = readArgValue(args, ++index, arg);
+      continue;
+    }
+    if (arg.startsWith("--baseline=")) {
+      parsed.baseline = arg.slice("--baseline=".length);
+      continue;
+    }
+    if (arg === "--report") {
+      parsed.report = readArgValue(args, ++index, arg);
+      continue;
+    }
+    if (arg.startsWith("--report=")) {
+      parsed.report = arg.slice("--report=".length);
+      continue;
+    }
+    if (arg === "--suite" || arg === "--suites") {
+      parsed.suites = readArgValue(args, ++index, arg).split(",").filter(Boolean);
+      continue;
+    }
+    if (arg.startsWith("--suite=")) {
+      parsed.suites = arg.slice("--suite=".length).split(",").filter(Boolean);
+      continue;
+    }
+    if (arg.startsWith("--suites=")) {
+      parsed.suites = arg.slice("--suites=".length).split(",").filter(Boolean);
+      continue;
+    }
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+
+  return parsed;
+}
+
+function readArgValue(args, index, flag) {
+  const value = args[index];
+  if (!value) {
+    throw new Error(`${flag} requires a value`);
+  }
+  return value;
+}
+
+function readJsonFile(path) {
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function parseJsonReport(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const extracted = extractLastJsonObject(text);
+    if (extracted) {
+      return JSON.parse(extracted);
+    }
+    throw new Error("Could not parse report JSON. Pass a file produced by realworld.ts --json.");
+  }
+}
+
+function extractLastJsonObject(text) {
+  const trimmedLength = text.trimEnd().length;
+  let fallback = null;
+  for (let start = text.lastIndexOf("{"); start >= 0; start = text.lastIndexOf("{", start - 1)) {
+    const end = findJsonObjectEnd(text, start);
+    if (end === -1) {
+      continue;
+    }
+    const candidate = text.slice(start, end);
+    try {
+      const parsed = JSON.parse(candidate);
+      if (isRealworldReport(parsed)) {
+        if (end === trimmedLength) {
+          return candidate;
+        }
+        fallback ??= candidate;
+      }
+    } catch {
+      // Continue scanning earlier opening braces.
+    }
+  }
+  return fallback;
+}
+
+function findJsonObjectEnd(text, start) {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (char === "\\") {
+        escaped = true;
+      } else if (char === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (char === '"') {
+      inString = true;
+      continue;
+    }
+    if (char === "{") {
+      depth++;
+      continue;
+    }
+    if (char === "}") {
+      depth--;
+      if (depth === 0) {
+        return index + 1;
+      }
+    }
+  }
+  return -1;
+}
+
+function summaryFor(report, suite, dom) {
+  if (report.summaries?.[`${suite}\u0000${dom}`]) {
+    return report.summaries[`${suite}\u0000${dom}`];
+  }
+  const results = Array.isArray(report.results)
+    ? report.results.filter((result) => result.suite === suite && result.dom === dom)
+    : [];
+  const wallValues = results
+    .map((result) => result.wallMs)
+    .filter((value) => typeof value === "number");
+  if (wallValues.length === 0) {
+    return null;
+  }
+  return {
+    wallMs: summarize(wallValues)
+  };
+}
+
+function isRealworldReport(value) {
+  return Boolean(
+    value && typeof value === "object" && (value.summaries || Array.isArray(value.results))
+  );
+}
+
+function summarize(values) {
+  const sorted = [...values].sort((left, right) => left - right);
+  return {
+    count: sorted.length,
+    median: percentile(sorted, 0.5),
+    p95: percentile(sorted, 0.95),
+    min: sorted[0],
+    max: sorted[sorted.length - 1]
+  };
+}
+
+function percentile(sorted, percentileValue) {
+  const index = Math.min(sorted.length - 1, Math.ceil(sorted.length * percentileValue) - 1);
+  return sorted[Math.max(0, index)];
+}
+
+function printTable(headers, rows) {
+  const widths = headers.map((header, index) =>
+    Math.max(header.length, ...rows.map((row) => String(row[index] ?? "").length))
+  );
+  const line = (cells) => cells.map((cell, index) => String(cell).padEnd(widths[index])).join("  ");
+  console.log(line(headers));
+  console.log(line(widths.map((width) => "-".repeat(width))));
+  for (const row of rows) {
+    console.log(line(row));
+  }
+}
+
+function formatMs(value) {
+  if (typeof value !== "number") {
+    return "-";
+  }
+  return value >= 1000 ? `${(value / 1000).toFixed(2)}s` : `${Math.round(value)}ms`;
+}
+
+function printUsage() {
+  console.error(`Usage:
+  node scripts/check-realworld-baseline.mjs --report <realworld-json-output>
+
+Options:
+  --baseline <path>       Baseline JSON path. Defaults to benchmarks/realworld-baselines.json.
+  --suite <a,b>           Restrict to specific suites.
+  --allow-missing         Skip suites missing from the report.`);
+}

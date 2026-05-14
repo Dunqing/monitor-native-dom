@@ -18,6 +18,7 @@ pnpm --filter @native-dom/bench bench:real:list
 pnpm --filter @native-dom/bench bench:real
 pnpm --filter @native-dom/bench bench:real:extended
 pnpm --filter @native-dom/bench bench:real:raw
+pnpm --filter @native-dom/bench bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
 `bench`, `bench:json`, and `bench:history` rebuild the native core in release mode before running microbenchmarks.
@@ -82,3 +83,12 @@ pnpm --filter @native-dom/bench bench:real:list
 ```
 
 The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them.
+
+Use JSON output with the root guard before treating a result as a regression signal:
+
+```sh
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,grid-layout-plus-vue,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
+```
+
+Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions.
