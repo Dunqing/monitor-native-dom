@@ -82,7 +82,7 @@ List tracked suites:
 pnpm --filter @native-dom/bench bench:real:list
 ```
 
-The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them.
+The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them. Each Vitest command also gets `src/realworld-phase-reporter.ts`, which prints the absolute per-phase times; Vitest 5 shows them only as percentages in its Duration line.
 
 Use JSON output with the root guard before treating a result as a regression signal:
 

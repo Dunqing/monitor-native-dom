@@ -91,6 +91,7 @@ const happyDomVitestEnvironment = join(
   "src",
   "happy-dom-vitest-environment.ts"
 );
+const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-phase-reporter.ts");
 
 const suites: Suite[] = [
   {
@@ -382,7 +383,10 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
   if (!configuredCommand) {
     throw new Error(`Suite ${suite.name} does not define a ${dom} command`);
   }
-  const [command, ...args] = configuredCommand;
+  const [command, ...configuredArgs] = configuredCommand;
+  const args = configuredArgs.includes("vitest")
+    ? [...configuredArgs, `--reporter=${phaseReporter}`]
+    : configuredArgs;
   const start = performance.now();
   const result = spawnSync(command, args, {
     cwd: suite.cwd,
@@ -409,6 +413,7 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
     exitCode: result.status,
     wallMs,
     ...parseVitestDuration(output),
+    ...parseVitestPhases(output),
     ...nativeDomProfile,
     ...runtimeProfile,
     outputTail: tail(output, 80)
@@ -437,6 +442,34 @@ function parseVitestDuration(output: string): Partial<RunResult> {
   }
 
   return values;
+}
+
+// Absolute phase sums from realworld-phase-reporter.ts. They replace the
+// Duration line's phases, which Vitest 5 prints only as percentages.
+function parseVitestPhases(output: string): Partial<RunResult> {
+  const json = /\[native-dom:vitest-phases\]\s+(\{.*\})/.exec(output)?.[1];
+  if (!json) {
+    return {};
+  }
+  try {
+    const phases = JSON.parse(json) as Partial<Record<string, number>>;
+    const values: Partial<RunResult> = {};
+    for (const metric of [
+      "transformMs",
+      "setupMs",
+      "importMs",
+      "testsMs",
+      "environmentMs"
+    ] as const) {
+      const value = phases[metric];
+      if (typeof value === "number") {
+        values[metric] = value;
+      }
+    }
+    return values;
+  } catch {
+    return {};
+  }
 }
 
 function parseNativeDomProfiles(output: string): NativeDomVitestProfile[] {
