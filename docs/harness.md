@@ -84,6 +84,8 @@ pnpm --filter @native-dom/bench bench:real:list
 
 The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them. Each Vitest command also gets `src/realworld-phase-reporter.ts`, which prints the absolute per-phase times; Vitest 5 shows them only as percentages in its Duration line.
 
+Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom` or `happy-dom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path). A suite's `vitest.native-dom.config.ts` should read the latter when its config sets an environment that `--environment` does not override, such as per-project environments. A happy-dom run that still sets up native-dom fails with an error instead of being reported as happy-dom.
+
 Use JSON output with the root guard before treating a result as a regression signal:
 
 ```sh

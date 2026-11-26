@@ -42,6 +42,7 @@ interface RunResult {
   runtimeWrapperCacheHits?: number;
   runtimeWrapperDocumentHits?: number;
   runtimeWrapperKinds?: Record<string, number>;
+  environmentError?: string;
   outputTail: string;
 }
 
@@ -347,6 +348,11 @@ for (const suite of selectedSuites) {
       const label = isWarmup ? "warmup" : `run ${result.index}`;
       console.log(formatRun(label, result));
 
+      if (result.environmentError) {
+        console.error(`${suite.name} [${dom}]: ${result.environmentError}`);
+        process.exitCode = 1;
+        break;
+      }
       if (result.exitCode !== 0) {
         console.error(result.outputTail);
         process.exitCode = 1;
@@ -393,9 +399,15 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
     encoding: "utf8",
     env: {
       ...process.env,
-      ...(dom === "native-dom"
-        ? { NATIVE_DOM_VITEST_PROFILE: process.env.NATIVE_DOM_VITEST_PROFILE ?? "1" }
-        : {}),
+      // Enabled for both DOMs so a happy-dom run that actually loads native-dom
+      // is detected from its setup profiles.
+      NATIVE_DOM_VITEST_PROFILE: process.env.NATIVE_DOM_VITEST_PROFILE ?? "1",
+      // Lets a suite's config select the environment itself, for configs where
+      // the --environment flag does not apply, such as Vitest projects that set
+      // their own environment.
+      NATIVE_DOM_REALWORLD_DOM: dom,
+      NATIVE_DOM_REALWORLD_ENVIRONMENT:
+        dom === "native-dom" ? nativeDomVitestEnvironment : happyDomVitestEnvironment,
       ...(dom === "native-dom" && options.runtimeProfile ? { NATIVE_DOM_RUNTIME_STATS: "1" } : {}),
       ...suite.env?.[dom],
       ...options.env
@@ -415,6 +427,11 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),
     ...nativeDomProfile,
+    ...(dom === "happy-dom" && nativeDomProfile.nativeDomSetupCount
+      ? {
+          environmentError: `${nativeDomProfile.nativeDomSetupCount} test files set up native-dom in a happy-dom run; the suite's config overrides --environment`
+        }
+      : {}),
     ...runtimeProfile,
     outputTail: tail(output, 80)
   };
