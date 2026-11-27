@@ -34,13 +34,18 @@ interface Suite {
    * and are matched by full name, so new failures elsewhere still stop the run.
    */
   knownFailures?: KnownFailure[];
+  /**
+   * Test files left out of every environment, such as files that pin their
+   * own environment in a docblock and would run it under every label.
+   */
+  excludedFiles?: { glob: string; reason: string }[];
   /** Set for suites that never load a DOM, so native-dom runs set up nothing. */
   withoutDom?: boolean;
   description: string;
 }
 
 interface KnownFailure {
-  /** Full Vitest test name: describe blocks and test title joined by spaces. */
+  /** Full Vitest test name: describe blocks and test title joined by " > ". */
   test: string;
   reason: string;
 }
@@ -255,7 +260,7 @@ const suites: Suite[] = [
         reason: "spies on window.alert, which happy-dom does not define"
       }
     ],
-    commands: tldrawCommands([])
+    commands: vitestCommands([])
   },
   {
     name: "tldraw-ui",
@@ -272,7 +277,497 @@ const suites: Suite[] = [
     ],
     // No happy-dom command: four test files fail to load because they assign
     // navigator.clipboard, which happy-dom defines with a getter only.
-    commands: tldrawCommands(["src/test/ui"], ["native-dom", "jsdom"])
+    commands: vitestCommands(["src/test/ui"], ["native-dom", "jsdom"])
+  },
+  {
+    name: "element-plus",
+    ecosystem: "vue",
+    tier: "extended",
+    cwd: join(defaultRoot, "element-plus"),
+    description: "Element Plus component tests, overriding its default jsdom environment.",
+    // native-dom failures at d97102f4; jsdom passes all of them.
+    knownFailures: [
+      {
+        test: "avoid other test case affecting this test case > check strictly in single mode with first option",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue > value can be an empty string",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue > multiple mode",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue > check strictly in single mode",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue > check strictly in multiple mode",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue > no loaded nodes should not be checked",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue > no loaded nodes with checkStrictly should be selectable",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue - Virtual Scroll > Multiple Mode > virtual scroll multiple mode",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue - Virtual Scroll > Multiple Mode > virtual scroll multiple mode select all children",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue - Virtual Scroll > checkStrictly Mode > virtual scroll checkStrictly mode",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "CascaderPanel.vue - Virtual Scroll > checkStrictly Mode > virtual scroll checkStrictly multiple mode",
+        reason: "checkbox and radio checked state or change events"
+      },
+      { test: "Checkbox > create", reason: "checkbox and radio checked state or change events" },
+      {
+        test: "Checkbox > disabled > The disabled state of a component has higher priority than that of a form",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > change event > checkbox with label attribute",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > change event > checkbox with label as slot content",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > change event > checkbox is wrapped in label",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > checkbox group",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > checkbox group renders from options",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > checkbox group renders from options with checkbox-button",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > checkbox group with dynamic modelValue",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > checkbox group without modelValue",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > checkbox group change",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > nested group",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > true false label > with label attribute",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > true false label > with label as slot content",
+        reason: "checkbox and radio checked state or change events"
+      },
+      { test: "Checkbox > label", reason: "checkbox and radio checked state or change events" },
+      {
+        test: "Checkbox > value is object",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > value is object with initial values",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > should clear checked status when v-model is set to null",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Checkbox > should clear checked status when v-model is set to undefined",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "check-button > create",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "check-button > change event",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "check-button > button group change",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "check-button > button group props",
+        reason: "inline style colors serialize differently"
+      },
+      {
+        test: "check-button > button group min and max",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "check-button > button group exceed max",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "check-button > nested group",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "focus-trap utils > tryFocus > should be focus the disabled input element",
+        reason: "focus() on a disabled input"
+      },
+      {
+        test: "Image.vue > image preview close-on-press-escape",
+        reason: "an Escape keydown reaches the handler twice"
+      },
+      {
+        test: "<image-viewer /> > image preview close-on-press-escape",
+        reason: "an Escape keydown reaches the handler twice"
+      },
+      { test: "Input.vue > rows", reason: "textarea rows reads back as a string" },
+      {
+        test: "InputNumber.vue > set modelValue undefined to form validate",
+        reason: "an unset number input's value reads as an empty string"
+      },
+      {
+        test: "Loading > the reactivity of element-loading-* attributes",
+        reason: "element-loading-background is not applied as a style"
+      },
+      {
+        test: "menu > background-color",
+        reason: "CSS custom properties are missing from the computed style"
+      },
+      {
+        test: "other > should not generate more when width is sufficient, issue 15868",
+        reason: "the menu's overflow count depends on the tests before it; fails when run alone"
+      },
+      {
+        test: "Popconfirm.vue > should close the Popconfirm when pressing Escape",
+        reason: "Escape does not hide the popper with display: none"
+      },
+      {
+        test: "Popover.vue > should modify popover's style with width",
+        reason: "100vw resolves to a pixel width"
+      },
+      { test: "Radio > create", reason: "checkbox and radio checked state or change events" },
+      { test: "Radio > change event", reason: "checkbox and radio checked state or change events" },
+      { test: "Radio group > create", reason: "checkbox and radio checked state or change events" },
+      {
+        test: "Radio group > change event",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Radio group > renders el-radio-group using default option fields",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Radio group > renders el-radio-group with custom option fields",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Radio group > renders el-radio-group using default option fields with radio-button",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Radio group > renders el-radio-group with custom option fields and disabled using el-radio-button",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Radio Button > create",
+        reason: "checkbox and radio checked state or change events"
+      },
+      { test: "Radio Button > custom color", reason: "inline style colors serialize differently" },
+      {
+        test: "Radio Button > change event",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Radio Button > form item accessibility integration > value is number change event need checked",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Segmented.vue > should fire the change event until it is equal to model-value",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "table column > column attributes > change column configuration",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Table.vue > attributes > maxHeight",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Table.vue > tree > render tree structural data",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Table.vue > tree > tree-props & update expandRowKeys",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Table.vue > change columns order when use v-for & key to render table",
+        reason: "checkbox and radio checked state or change events"
+      },
+      { test: "Tour.vue > no target", reason: "100vw resolves to a pixel width" },
+      {
+        test: "Tree.vue > show checkbox",
+        reason: "checkbox and radio checked state or change events"
+      },
+      { test: "Tree.vue > check", reason: "checkbox and radio checked state or change events" },
+      {
+        test: "Tree.vue > setCheckedNodes",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Tree.vue > check strictly",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Tree.vue > should correctly handle checkbox state when disabled nodes exist",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Tree.vue > should not block descendant updates when a disabled non-leaf node exists",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Tree.vue > should correctly handle checkbox state in lazy mode when disabled nodes exist",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Tree.vue > should correctly handle checkbox state under default-checked-keys when disabled nodes exist",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Tree.vue > lazy load with check-strictly should not auto-check children",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "TreeSelect.vue > disabled",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Virtual Tree > showCheckbox",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Virtual Tree > should correctly handle checkbox state when disabled nodes exist",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Virtual Tree > checkStrictly",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Virtual Tree > events > check",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "Virtual Tree > methods > setCheckedKeys",
+        reason: "checkbox and radio checked state or change events"
+      },
+      {
+        test: "<fixed-size-grid /> > scroll testing > should scrollToItem with correct alignment",
+        reason: "grid scroll layout renders more cells"
+      },
+      { test: "virtual scrollbar > click track", reason: "MouseEvent.initMouseEvent is missing" },
+      {
+        test: "Watermark.vue > create",
+        reason: "serialized markup differs from the jsdom snapshot"
+      }
+    ],
+    excludedFiles: [
+      {
+        glob: "packages/components/select/__tests__/select.test.ts",
+        reason: "pins happy-dom in a docblock, which overrides --environment"
+      },
+      {
+        glob: "packages/components/autocomplete/__tests__/autocomplete.test.tsx",
+        reason: "pins happy-dom in a docblock, which overrides --environment"
+      }
+    ],
+    commands: vitestCommands([], ["native-dom", "jsdom"])
+  },
+  {
+    name: "reka-ui-core",
+    ecosystem: "vue",
+    tier: "extended",
+    cwd: join(defaultRoot, "reka-ui", "packages", "core"),
+    description: "Reka UI core component tests, overriding its default jsdom environment.",
+    // native-dom failures at 0f0dfe60; jsdom passes all of them.
+    knownFailures: [
+      {
+        test: "popups > popover: setOpen, and its fields are the page's",
+        reason: "the popover's buttons depend on the tests before it; fails when run alone"
+      },
+      {
+        test: "given a default AspectRatio > should render as snapshot",
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: "given an Avatar with fallback and a working image > should match after image loaded snapshot",
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: "given a Carousel with autoplay > advances on the interval",
+        reason: "autoplay timers and page visibility behave differently"
+      },
+      {
+        test: "given a Carousel with autoplay > rewinds after the last slide, or stops with stopOnLastSnap",
+        reason: "autoplay timers and page visibility behave differently"
+      },
+      {
+        test: "given a Carousel with autoplay > pauses while a finger is down on the track, and marks it paused",
+        reason: "autoplay timers and page visibility behave differently"
+      },
+      {
+        test: "given a Carousel with autoplay > pauses while a mouse hovers the carousel",
+        reason: "autoplay timers and page visibility behave differently"
+      },
+      {
+        test: "given a Carousel with autoplay > stops on interaction, unless stopOnInteraction is false",
+        reason: "autoplay timers and page visibility behave differently"
+      },
+      {
+        test: "given a Carousel with autoplay > keeps rotating when a controlled parent ignores a step",
+        reason: "autoplay timers and page visibility behave differently"
+      },
+      {
+        test: "given a Carousel with autoplay > starts paused in a hidden page",
+        reason: "autoplay timers and page visibility behave differently"
+      },
+      {
+        test: "isLayerExist > should recognize a nested layer from another realm as inside (#2949)",
+        reason: "elements from another realm are not told apart"
+      },
+      {
+        test: "given a Drawer with focus props > when the focus target belongs to another realm > focuses the given element on open",
+        reason: "elements from another realm are not told apart"
+      },
+      {
+        test: "given a FieldError > shows the native validation message by default when a constraint fails",
+        reason: "validationMessage is empty for a failed constraint"
+      },
+      {
+        test: "given a paused scope whose focused element is removed > should keep focus that was moved into a shadow root inside it before it resumed",
+        reason: "shadow DOM focus or retargeting differs"
+      },
+      {
+        test: "given a paused scope whose focused element is removed > should keep focus that was moved inside it before it resumed trapped there",
+        reason: "shadow DOM focus or retargeting differs"
+      },
+      {
+        test: "selectionSelector > answers as valueComparator does (by: undefined)",
+        reason: "JSON serialization of a DOM value hits a circular structure"
+      },
+      {
+        test: "selectionSelector > answers as valueComparator does (by: id)",
+        reason: "JSON serialization of a DOM value hits a circular structure"
+      },
+      {
+        test: "selectionSelector > answers as valueComparator does (by: name)",
+        reason: "JSON serialization of a DOM value hits a circular structure"
+      },
+      {
+        test: "selectionSelector > answers as valueComparator does (by: function)",
+        reason: "JSON serialization of a DOM value hits a circular structure"
+      },
+      {
+        test: "give default Popper > should render correctly and match snapshot",
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: "given a RadioGroup inside a closed shadow root > should select the item that arrow-key navigation focused",
+        reason: "shadow DOM focus or retargeting differs"
+      },
+      {
+        test: "given default ScrollArea > should render content, but not scrollbar",
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: "given default ScrollArea > on hover > should render scrollbar",
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: 'given prop:type="always" ScrollArea > should render content and scrollbar',
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: 'given prop:type="scroll" ScrollArea > should render content and scrollbar',
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: 'given prop:type="scroll" ScrollArea > on scroll > should render scrollbar',
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: "resize handle hover state next to an iframe (issue #2893) > should reset the handle to inactive when the pointer moves into an iframe",
+        reason: "pointer events moving into an iframe"
+      },
+      {
+        test: "resize handle hover state next to an iframe (issue #2893) > should ignore trailing mousemove events targeting the iframe",
+        reason: "pointer events moving into an iframe"
+      },
+      {
+        test: "given a multiple Select in a form > submits every selected value",
+        reason: "multiple select form submission and validity"
+      },
+      {
+        test: "given a multiple Select in a form > submits the new selection after the value is replaced or changed in place",
+        reason: "multiple select form submission and validity"
+      },
+      {
+        test: "given a multiple Select in a form > bubbles a `change` that reads the new selection",
+        reason: "multiple select form submission and validity"
+      },
+      {
+        test: "given a multiple Select in a form > is invalid when `required` and nothing is selected",
+        reason: "multiple select form submission and validity"
+      },
+      {
+        test: "given a multiple Select in a form > keeps the selection and reads it in `change` when `multiple` is turned on",
+        reason: "multiple select form submission and validity"
+      },
+      {
+        test: "ssr hydration > keeps the default output when ids do not diverge",
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: "given default Tree > should render snapshot",
+        reason: "serialized markup differs from the jsdom snapshot"
+      },
+      {
+        test: "act > waits for a parent that takes the value a moment later",
+        reason: "a parent's delayed value update is not observed"
+      },
+      {
+        test: "sixth review findings > 4: marks around a shadow host cover an app mounted in its shadow root",
+        reason: "shadow DOM focus or retargeting differs"
+      },
+      {
+        test: "isElement > accepts an element from another realm",
+        reason: "elements from another realm are not told apart"
+      }
+    ],
+    commands: vitestCommands([], ["native-dom", "jsdom"])
   },
   {
     name: "tanstack-query-core",
@@ -319,6 +814,9 @@ for (const suite of selectedSuites) {
   const suiteModules = doms.includes("native-dom")
     ? linkNativeDomForSuite(suite.name, suite.cwd)
     : undefined;
+  for (const file of suite.excludedFiles ?? []) {
+    console.log(`  excluded in every environment: ${file.glob} (${file.reason})`);
+  }
   for (const failure of suite.knownFailures ?? []) {
     console.log(
       `  known failure, skipped in every environment: ${failure.test} (${failure.reason})`
@@ -458,7 +956,7 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function tldrawCommands(
+function vitestCommands(
   paths: string[],
   doms: DomEnvironment[] = domEnvironments
 ): Partial<Record<DomEnvironment, string[]>> {
@@ -489,7 +987,12 @@ function runSuite(
   }
   const [command, ...configuredArgs] = configuredCommand.map(localPath);
   const args = configuredArgs.includes("vitest")
-    ? [...configuredArgs, ...knownFailureArgs(suite), `--reporter=${phaseReporter}`]
+    ? [
+        ...configuredArgs,
+        ...knownFailureArgs(suite),
+        ...(suite.excludedFiles ?? []).flatMap((file) => ["--exclude", file.glob]),
+        `--reporter=${phaseReporter}`
+      ]
     : configuredArgs;
   const start = performance.now();
   const result = spawnSync(command, args, {

@@ -6,7 +6,8 @@
     "These are manual regression budgets for local real-world harness reports.",
     "They are intentionally wider than single-run medians because external repos and machines vary.",
     "Use the guard on JSON output from packages/bench/src/realworld.ts with --json.",
-    "tldraw suites were measured on 2026-11-27 at tldraw 9a831f6d with the release binding, installed by bench:real:install, on a 4-core machine: 1 warmup and 3 interleaved runs per environment."
+    "tldraw suites were measured on 2026-11-27 at tldraw 9a831f6d with the release binding, installed by bench:real:install, on a 4-core machine: 1 warmup and 3 interleaved runs per environment.",
+    "element-plus (d97102f4) and reka-ui-core (reka-ui 0f0dfe60) were measured on 2026-11-27 the same way."
   ],
   "suites": {
     "nuxt-ui": {
@@ -34,6 +35,18 @@
       "baselineJsdomWallMedianMs": 54570,
       "maxNativeWallMedianMs": 60000,
       "minJsdomNativeRatio": 1.05
+    },
+    "element-plus": {
+      "baselineNativeWallMedianMs": 70890,
+      "baselineJsdomWallMedianMs": 102170,
+      "maxNativeWallMedianMs": 95700,
+      "minJsdomNativeRatio": 1.2
+    },
+    "reka-ui-core": {
+      "baselineNativeWallMedianMs": 152340,
+      "baselineJsdomWallMedianMs": 209510,
+      "maxNativeWallMedianMs": 205700,
+      "minJsdomNativeRatio": 1.15
     }
   }
 }

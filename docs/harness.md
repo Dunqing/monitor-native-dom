@@ -99,7 +99,7 @@ Before timing native-dom, the harness loads `@native-dom/native-core` the way th
 
 ### Known failures
 
-A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment.
+A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock.
 
 ### Phase timings
 
@@ -126,6 +126,18 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 pnpm --filter @native-dom/bench bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-editor,tldraw-ui
 ```
+
+### Element Plus and Reka UI
+
+`element-plus` runs element-plus/element-plus at `d97102f4`, and `reka-ui-core` runs unovue/reka-ui at `0f0dfe60` in `packages/core`. Both use jsdom by default and Vitest 5, and compare native-dom with jsdom.
+
+```sh
+cd /tmp/native-dom-realworld
+git clone https://github.com/element-plus/element-plus && (cd element-plus && git checkout d97102f4 && corepack pnpm install --frozen-lockfile --ignore-scripts)
+git clone https://github.com/unovue/reka-ui && (cd reka-ui && git checkout 0f0dfe60 && corepack pnpm install --frozen-lockfile --ignore-scripts)
+```
+
+Their `knownFailures` list native-dom's failures at those commits; jsdom passes every test. `element-plus` also excludes the select and autocomplete test files, which pin happy-dom in a docblock and would run it under every label.
 
 ### Regression guard
 
