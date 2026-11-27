@@ -6,12 +6,9 @@ import { populateGlobal } from "vitest/runtime";
 const require = createRequire(import.meta.url);
 const happyDomEntry = pathToFileURL(require.resolve("happy-dom")).href;
 
-type CompatEnvironment = Environment & { transformMode: "web" };
-
-export const environment: CompatEnvironment = {
+export const environment: Environment = {
   name: "happy-dom-local",
   viteEnvironment: "client",
-  transformMode: "web",
   async setup(global, options) {
     const { GlobalWindow, Window } = (await import(
       /* @vite-ignore */ happyDomEntry
