@@ -23,7 +23,7 @@ pnpm --filter @native-dom/bench bench:real:guard -- --report /tmp/native-dom-rea
 
 `bench`, `bench:json`, and `bench:history` rebuild the native core in release mode before running microbenchmarks.
 `bench:codspeed:release` rebuilds the native core in release mode before running the CodSpeed suite.
-`bench:real` and `bench:real:extended` rebuild the native debug binding, `@native-dom/runtime`, and `@native-dom/vitest` before running external suites so measurements cannot use stale `dist` artifacts. `bench:real:raw` skips that rebuild for harness-only iteration.
+`bench:real` and `bench:real:extended` rebuild the native release binding, `@native-dom/runtime`, and `@native-dom/vitest` before running external suites so measurements cannot use stale `dist` artifacts. `bench:real:raw` skips that rebuild for harness-only iteration; `pnpm -w check` and `pnpm -w test` leave a debug binding behind, so rebuild with `pnpm --filter @native-dom/native-core build:native` before timing with it.
 
 ## Test Coverage
 
@@ -87,6 +87,10 @@ pnpm --filter @native-dom/bench bench:real:list
 `--dom` takes a comma-separated list of `native-dom`, `happy-dom`, and `jsdom`; `--compare` runs all three. A suite runs only the environments it defines commands for. The jsdom runs use Vitest's built-in `jsdom` environment with the suite's own jsdom. The comparison table shows each environment's median wall time with its min-max spread, and the happy/native and jsdom/native ratios.
 
 Warmup runs come first, then the measured runs alternate between environments, rotating the order each round, so changes in machine load spread across all of them.
+
+### Release binding check
+
+Before timing native-dom, the harness loads `@native-dom/native-core` the way `@native-dom/runtime` does and checks the size of the `.node` file it picked: a debug build is over 20 MB, a release build about 2.5 MB, and anything over 10 MB counts as debug. Debug timings can be 30% slower on real suites and reverse a comparison, so the harness refuses to run with a debug binding. `--allow-debug-binding` runs anyway, with a loud warning. JSON reports record the binding under `nativeBinding`, and `bench:real:guard` fails reports that timed a debug build.
 
 ### Phase timings
 

@@ -20,6 +20,16 @@ const selectedSuites = options.suites ?? Object.keys(baseline.suites ?? {});
 const rows = [];
 const failures = [];
 
+// realworld.ts records the native binding it timed. Debug builds are much
+// slower, so their reports cannot be held against release baselines.
+if (report.nativeBinding?.profile === "debug") {
+  failures.push(
+    `report timed a debug native-dom binding (${report.nativeBinding.path}); rebuild with \`pnpm --filter @native-dom/native-core build:native\``
+  );
+} else if (!report.nativeBinding) {
+  console.warn("warning: report does not record its native-dom binding; it may predate the check");
+}
+
 for (const suite of selectedSuites) {
   const budget = baseline.suites?.[suite];
   if (!budget) {

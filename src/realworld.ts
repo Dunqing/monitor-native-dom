@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
@@ -20,6 +21,12 @@ interface Suite {
   /** Set for suites that never load a DOM, so native-dom runs set up nothing. */
   withoutDom?: boolean;
   description: string;
+}
+
+interface NativeBinding {
+  path: string;
+  bytes: number;
+  profile: "release" | "debug";
 }
 
 interface RunResult {
@@ -96,6 +103,8 @@ const happyDomVitestEnvironment = join(
   "src",
   "happy-dom-vitest-environment.ts"
 );
+// Debug bindings are over 20 MB and release ones about 2.5 MB; see checkNativeBinding.
+const debugBindingMinBytes = 10 * 1024 * 1024;
 const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-phase-reporter.ts");
 
 const suites: Suite[] = [
@@ -332,6 +341,9 @@ if (options.list) {
   process.exit(0);
 }
 const selectedSuites = selectSuites(options.suiteNames);
+const nativeBinding = options.domEnvironments.includes("native-dom")
+  ? checkNativeBinding(options.allowDebugBinding)
+  : undefined;
 const results: RunResult[] = [];
 
 for (const suite of selectedSuites) {
@@ -397,12 +409,67 @@ for (const suite of selectedSuites) {
 
 if (results.length > 0) {
   if (options.json) {
-    console.log(JSON.stringify({ results, summaries: summarizeSuites(results) }, null, 2));
+    console.log(
+      JSON.stringify({ nativeBinding, results, summaries: summarizeSuites(results) }, null, 2)
+    );
   } else {
     printSummary(results);
     printComparison(results);
     printRuntimeHotPaths(results);
   }
+}
+if (nativeBinding?.profile === "debug") {
+  console.error(debugBindingWarning(nativeBinding));
+}
+
+// The harness times the binding that @native-dom/runtime actually loads. A
+// debug build is roughly 10x larger than a release one (over 20 MB against
+// about 2.5 MB) and can be 30% slower on real suites, which is enough to
+// reverse a comparison, so timings with it are refused unless explicitly
+// allowed. The size is a proxy for the build profile: napi-rs bindings do
+// not report it, and a release build with debug info would be misread.
+function checkNativeBinding(allowDebug: boolean): NativeBinding {
+  const runtimeRequire = createRequire(join(projectRoot, "packages", "runtime", "package.json"));
+  const before = new Set(Object.keys(runtimeRequire.cache));
+  runtimeRequire("@native-dom/native-core");
+  const path = Object.keys(runtimeRequire.cache).find(
+    (file) => file.endsWith(".node") && !before.has(file)
+  );
+  if (!path) {
+    throw new Error("Could not locate the native-dom binding loaded by @native-dom/runtime");
+  }
+  const bytes = statSync(path).size;
+  const binding: NativeBinding = {
+    path,
+    bytes,
+    profile: bytes > debugBindingMinBytes ? "debug" : "release"
+  };
+  if (binding.profile === "debug") {
+    console.error(debugBindingWarning(binding));
+    if (!allowDebug) {
+      console.error(
+        "Rebuild it with `pnpm --filter @native-dom/native-core build:native`, or pass --allow-debug-binding to run anyway."
+      );
+      process.exit(1);
+    }
+  } else {
+    console.log(`native-dom binding: ${path} (${formatBytes(bytes)}, release)`);
+  }
+  return binding;
+}
+
+function debugBindingWarning(binding: NativeBinding): string {
+  return [
+    "",
+    "!".repeat(72),
+    `! native-dom binding is a DEBUG build (${formatBytes(binding.bytes)}): ${binding.path}`,
+    "! Its timings are not comparable with happy-dom, jsdom, or the baselines.",
+    "!".repeat(72)
+  ].join("\n");
+}
+
+function formatBytes(bytes: number): string {
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
 function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
@@ -715,6 +782,7 @@ function parseArguments(args: string[]): {
   json: boolean;
   list: boolean;
   runtimeProfile: boolean;
+  allowDebugBinding: boolean;
   env: Record<string, string>;
 } {
   const parsed = {
@@ -727,6 +795,7 @@ function parseArguments(args: string[]): {
     json: false,
     list: false,
     runtimeProfile: false,
+    allowDebugBinding: false,
     env: {} as Record<string, string>
   };
 
@@ -748,6 +817,10 @@ function parseArguments(args: string[]): {
     }
     if (arg === "--list") {
       parsed.list = true;
+      continue;
+    }
+    if (arg === "--allow-debug-binding") {
+      parsed.allowDebugBinding = true;
       continue;
     }
     if (arg === "--runtime-profile") {
