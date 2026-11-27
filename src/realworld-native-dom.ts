@@ -1,7 +1,18 @@
 // Where the real-world harness installs native-dom, and checks that the
 // installed copy still matches the workspace build.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import {
+  copyFileSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync
+} from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const projectRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -13,7 +24,7 @@ export const nativeDomPackages = [
   "@native-dom/vitest"
 ] as const;
 
-const installedModules = join(nativeDomInstallRoot, "node_modules");
+export const installedModules = join(nativeDomInstallRoot, "node_modules");
 export const installedNativeCore = join(installedModules, "@native-dom", "native-core");
 export const installedRuntime = join(installedModules, "@native-dom", "runtime");
 export const workspaceNativeCore = join(projectRoot, "packages", "native-core");
@@ -68,6 +79,65 @@ export function bindingDiffersFrom(installedBinding: string, isDebug: (bytes: nu
     return false;
   }
   return !sameContents(installedBinding, workspaceBinding);
+}
+
+/**
+ * Gives a suite its own copy of the installed packages, next to a link to the
+ * suite's own vitest, and returns that copy's node_modules.
+ *
+ * Users install native-dom into the project, where the environment's
+ * `vitest/...` imports resolve to the project's vitest. Vitest 4 imports a
+ * file-path environment through Node, which resolves those imports from the
+ * environment's real path, so the shared install, which has no vitest, would
+ * fail. The files are hard links, so a copy costs little and stays identical
+ * to the checked install; a symlink would resolve back to the shared install.
+ */
+export function linkNativeDomForSuite(suiteName: string, suiteCwd: string): string {
+  const modules = join(nativeDomInstallRoot, "suites", suiteName, "node_modules");
+  rmSync(modules, { recursive: true, force: true });
+  linkTree(join(installedModules, "@native-dom"), join(modules, "@native-dom"));
+  const vitest = findPackage(suiteCwd, "vitest");
+  if (!vitest) {
+    throw new Error(`Could not find vitest from ${suiteCwd}`);
+  }
+  symlinkSync(vitest, join(modules, "vitest"), "dir");
+  return modules;
+}
+
+/** Maps a path in the shared install to the same path in a suite's copy. */
+export function suiteInstallPath(path: string, suiteModules: string): string {
+  return path.startsWith(installedModules + "/")
+    ? join(suiteModules, relative(installedModules, path))
+    : path;
+}
+
+function linkTree(source: string, target: string): void {
+  mkdirSync(target, { recursive: true });
+  for (const entry of readdirSync(source, { withFileTypes: true })) {
+    const from = join(source, entry.name);
+    const to = join(target, entry.name);
+    if (entry.isDirectory()) {
+      linkTree(from, to);
+    } else {
+      try {
+        linkSync(from, to);
+      } catch {
+        copyFileSync(from, to);
+      }
+    }
+  }
+}
+
+function findPackage(start: string, name: string): string | undefined {
+  for (let directory = start; ; directory = dirname(directory)) {
+    const candidate = join(directory, "node_modules", name);
+    if (existsSync(join(candidate, "package.json"))) {
+      return realpathSync(candidate);
+    }
+    if (dirname(directory) === directory) {
+      return undefined;
+    }
+  }
 }
 
 function listJavaScript(directory: string, prefix = ""): string[] {

@@ -6,12 +6,14 @@ import { performance } from "node:perf_hooks";
 import {
   bindingDiffersFrom,
   installedRuntime,
+  linkNativeDomForSuite,
   nativeDomInstallRoot,
   nativeDomVitestEnvironment,
   nativeDomVitestLegacyEnvironment,
   projectRoot,
   realworldRoot,
-  staleInstalledFiles
+  staleInstalledFiles,
+  suiteInstallPath
 } from "./realworld-native-dom.js";
 
 type Ecosystem = "react" | "vue" | "solid" | "svelte" | "lit" | "non-ui";
@@ -415,6 +417,9 @@ for (const suite of selectedSuites) {
   }
 
   console.log(`\n${suite.name} [${doms.join(", ")}]`);
+  const suiteModules = doms.includes("native-dom")
+    ? linkNativeDomForSuite(suite.name, suite.cwd)
+    : undefined;
   for (const failure of suite.knownFailures ?? []) {
     console.log(
       `  known failure, skipped in every environment: ${failure.test} (${failure.reason})`
@@ -438,7 +443,7 @@ for (const suite of selectedSuites) {
   }
 
   for (const step of schedule) {
-    const result = runSuite(suite, step.dom, step.index);
+    const result = runSuite(suite, step.dom, step.index, suiteModules);
     const label = step.warmup ? "warmup" : `run ${result.index}`;
     console.log(`[${step.dom}] ${formatRun(label, result)}`);
 
@@ -571,12 +576,19 @@ function tldrawCommands(
   return Object.fromEntries(doms.map((dom) => [dom, command(environmentModule(dom))]));
 }
 
-function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
+function runSuite(
+  suite: Suite,
+  dom: DomEnvironment,
+  index: number,
+  suiteModules: string | undefined
+): RunResult {
+  // Native-dom paths point into the shared install; use the suite's copy.
+  const localPath = (path: string) => (suiteModules ? suiteInstallPath(path, suiteModules) : path);
   const configuredCommand = suite.commands[dom];
   if (!configuredCommand) {
     throw new Error(`Suite ${suite.name} does not define a ${dom} command`);
   }
-  const [command, ...configuredArgs] = configuredCommand;
+  const [command, ...configuredArgs] = configuredCommand.map(localPath);
   const args = configuredArgs.includes("vitest")
     ? [...configuredArgs, ...knownFailureArgs(suite), `--reporter=${phaseReporter}`]
     : configuredArgs;
@@ -594,7 +606,7 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
       // the --environment flag does not apply, such as Vitest projects that set
       // their own environment.
       NATIVE_DOM_REALWORLD_DOM: dom,
-      NATIVE_DOM_REALWORLD_ENVIRONMENT: environmentModule(dom),
+      NATIVE_DOM_REALWORLD_ENVIRONMENT: localPath(environmentModule(dom)),
       ...(dom === "native-dom" && options.runtimeProfile ? { NATIVE_DOM_RUNTIME_STATS: "1" } : {}),
       ...suite.env?.[dom],
       ...options.env
