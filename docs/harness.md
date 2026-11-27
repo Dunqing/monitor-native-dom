@@ -119,7 +119,7 @@ git checkout 9a831f6d
 corepack pnpm install --frozen-lockfile --ignore-scripts
 ```
 
-- `tldraw-editor` runs `packages/editor`. Three `TLLocalSyncClient.test.ts` tests spy on `window.alert`, which native-dom does not define, and are known failures.
+- `tldraw-editor` runs `packages/editor`. Three `TLLocalSyncClient.test.ts` tests spy on `window.alert`, which happy-dom does not define, and are known failures; native-dom and jsdom pass them.
 - `tldraw-ui` runs `packages/tldraw` scoped to `src/test/ui`. One `menuPaste.test.tsx` test expects `navigator.clipboard.read` to be undefined, as in jsdom, and is a known failure. It has no happy-dom command: four test files assign `navigator.clipboard`, which happy-dom defines with a getter only, and fail to load.
 
 ```sh

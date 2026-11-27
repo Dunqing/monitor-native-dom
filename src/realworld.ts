@@ -345,15 +345,15 @@ const suites: Suite[] = [
     knownFailures: [
       {
         test: "a failed close flush after close logs the error without disrupting the current page",
-        reason: "spies on window.alert, which native-dom does not define"
+        reason: "spies on window.alert, which happy-dom does not define"
       },
       {
         test: "a failed in-flight write after close logs the error without disrupting the current page",
-        reason: "spies on window.alert, which native-dom does not define"
+        reason: "spies on window.alert, which happy-dom does not define"
       },
       {
         test: "closing with no queued changes cancels a failed-write retry",
-        reason: "spies on window.alert, which native-dom does not define"
+        reason: "spies on window.alert, which happy-dom does not define"
       }
     ],
     commands: tldrawCommands([])
