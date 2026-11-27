@@ -95,7 +95,7 @@ The harness times native-dom installed from packed packages, as users get it. `b
 
 ### Release binding check
 
-Before timing native-dom, the harness loads `@native-dom/native-core` the way the installed `@native-dom/runtime` does and checks the size of the `.node` file it picked: a debug build is over 20 MB, a release build about 2.5 MB, and anything over 10 MB counts as debug. Debug timings can be 30% slower on real suites and reverse a comparison, so the harness refuses to run with a debug binding. `--allow-debug-binding` runs anyway, with a loud warning. JSON reports record the binding under `nativeBinding`, and `bench:real:guard` fails reports that timed a debug build.
+Before timing native-dom, the harness loads `@native-dom/native-core` the way the installed `@native-dom/runtime` does and checks the `.node` file it picked for Cargo's debug profile: debug builds enable overflow checks, so their panic messages ("attempt to add with overflow") are in the binary, and release builds leave them out. Size is no guide: a default release build is about 2.5 MB and a debug one over 20 MB, but a release build with `--features stylo` is about 13 MB. Debug timings can be 30% slower on real suites and reverse a comparison, so the harness refuses to run with a debug binding. `--allow-debug-binding` runs anyway, with a loud warning. JSON reports record the binding under `nativeBinding`, and `bench:real:guard` fails reports that timed a debug build.
 
 ### Known failures
 

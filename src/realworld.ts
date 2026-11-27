@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
   bindingDiffersFrom,
+  isDebugBinding,
   installedRuntime,
   linkNativeDomForSuite,
   nativeDomInstallRoot,
@@ -121,8 +122,6 @@ const happyDomVitestEnvironment = join(
   "src",
   "happy-dom-vitest-environment.ts"
 );
-// Debug bindings are over 20 MB and release ones about 2.5 MB; see checkNativeBinding.
-const debugBindingMinBytes = 10 * 1024 * 1024;
 const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
 const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-phase-reporter.ts");
 
@@ -839,15 +838,13 @@ if (nativeBinding?.profile === "debug") {
 // workspace build.
 //
 // It then checks the binding that the installed @native-dom/runtime loads. A
-// debug build is roughly 10x larger than a release one (over 20 MB against
-// about 2.5 MB) and can be 30% slower on real suites, which is enough to
-// reverse a comparison, so timings with it are refused unless explicitly
-// allowed. The size is a proxy for the build profile: napi-rs bindings do
-// not report it, and a release build with debug info would be misread.
+// debug build can be 30% slower on real suites, which is enough to reverse a
+// comparison, so timings with it are refused unless explicitly allowed. See
+// isDebugBinding for how a debug build is recognized.
 function checkNativeBinding(allowDebug: boolean): NativeBinding {
   const stale = staleInstalledFiles();
   const path = stale.length === 0 ? loadedBinding() : undefined;
-  if (path && bindingDiffersFrom(path, isDebugBinding)) {
+  if (path && bindingDiffersFrom(path)) {
     stale.push(`${path} differs from the workspace release binding`);
   }
   if (stale.length > 0) {
@@ -865,7 +862,7 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
   const binding: NativeBinding = {
     path,
     bytes,
-    profile: isDebugBinding(bytes) ? "debug" : "release"
+    profile: isDebugBinding(path) ? "debug" : "release"
   };
   if (binding.profile === "debug") {
     console.error(debugBindingWarning(binding));
@@ -890,10 +887,6 @@ function loadedBinding(): string | undefined {
   return Object.keys(runtimeRequire.cache).find(
     (file) => file.endsWith(".node") && !before.has(file)
   );
-}
-
-function isDebugBinding(bytes: number): boolean {
-  return bytes > debugBindingMinBytes;
 }
 
 function debugBindingWarning(binding: NativeBinding): string {

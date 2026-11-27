@@ -62,13 +62,24 @@ export function staleInstalledFiles(): string[] {
   return stale;
 }
 
+/**
+ * Whether a binding was built with Cargo's debug profile. Debug builds enable
+ * overflow checks, whose panic messages, such as "attempt to add with
+ * overflow", end up in the binary; release builds leave them out. Unlike the
+ * file size, this holds for release builds with large optional features, such
+ * as stylo (about 13 MB), and does not depend on debug info being stripped.
+ */
+export function isDebugBinding(path: string): boolean {
+  return readFileSync(path).includes("attempt to add with overflow");
+}
+
 /** Whether the workspace binding is a newer build than the installed one. */
-export function bindingDiffersFrom(installedBinding: string, isDebug: (bytes: number) => boolean) {
+export function bindingDiffersFrom(installedBinding: string) {
   const workspaceBinding = join(
     workspaceNativeCore,
     relative(installedNativeCore, installedBinding)
   );
-  if (!existsSync(workspaceBinding) || isDebug(statSync(workspaceBinding).size)) {
+  if (!existsSync(workspaceBinding) || isDebugBinding(workspaceBinding)) {
     return false;
   }
   return !sameContents(installedBinding, workspaceBinding);
