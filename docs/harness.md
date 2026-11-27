@@ -92,11 +92,35 @@ Warmup runs come first, then the measured runs alternate between environments, r
 
 Before timing native-dom, the harness loads `@native-dom/native-core` the way `@native-dom/runtime` does and checks the size of the `.node` file it picked: a debug build is over 20 MB, a release build about 2.5 MB, and anything over 10 MB counts as debug. Debug timings can be 30% slower on real suites and reverse a comparison, so the harness refuses to run with a debug binding. `--allow-debug-binding` runs anyway, with a loud warning. JSON reports record the binding under `nativeBinding`, and `bench:real:guard` fails reports that timed a debug build.
 
+### Known failures
+
+A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment.
+
 ### Phase timings
 
 The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them. Each Vitest command also gets `src/realworld-phase-reporter.ts`, which prints the absolute per-phase times; Vitest 5 shows them only as percentages in its Duration line.
 
 Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, or `jsdom` for Vitest's built-in environment). A suite's `vitest.native-dom.config.ts` should read the latter when its config sets an environment that `--environment` does not override, such as per-project environments. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
+
+### tldraw
+
+The `tldraw-editor` and `tldraw-ui` suites (extended tier) run tldraw at commit `9a831f6d`. Both packages use jsdom by default; the harness overrides it with `--environment` for each DOM.
+
+```sh
+cd /tmp/native-dom-realworld
+git clone https://github.com/tldraw/tldraw
+cd tldraw
+git checkout 9a831f6d
+corepack pnpm install --frozen-lockfile --ignore-scripts
+```
+
+- `tldraw-editor` runs `packages/editor`. Three `TLLocalSyncClient.test.ts` tests spy on `window.alert`, which native-dom does not define, and are known failures.
+- `tldraw-ui` runs `packages/tldraw` scoped to `src/test/ui`. One `menuPaste.test.tsx` test expects `navigator.clipboard.read` to be undefined, as in jsdom, and is a known failure. It has no happy-dom command: four test files assign `navigator.clipboard`, which happy-dom defines with a getter only, and fail to load.
+
+```sh
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-editor,tldraw-ui
+```
 
 ### Regression guard
 

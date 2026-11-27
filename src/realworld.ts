@@ -18,9 +18,21 @@ interface Suite {
   cwd: string;
   commands: Partial<Record<DomEnvironment, string[]>>;
   env?: Partial<Record<DomEnvironment, Record<string, string>>>;
+  /**
+   * Tests that fail in at least one environment for a known reason. They are
+   * skipped in every environment, so all environments run the same workload,
+   * and are matched by full name, so new failures elsewhere still stop the run.
+   */
+  knownFailures?: KnownFailure[];
   /** Set for suites that never load a DOM, so native-dom runs set up nothing. */
   withoutDom?: boolean;
   description: string;
+}
+
+interface KnownFailure {
+  /** Full Vitest test name: describe blocks and test title joined by spaces. */
+  test: string;
+  reason: string;
 }
 
 interface NativeBinding {
@@ -323,6 +335,45 @@ const suites: Suite[] = [
     }
   },
   {
+    name: "tldraw-editor",
+    ecosystem: "react",
+    tier: "extended",
+    cwd: join(defaultRoot, "tldraw", "packages", "editor"),
+    description: "tldraw editor package tests, overriding its default jsdom environment.",
+    knownFailures: [
+      {
+        test: "a failed close flush after close logs the error without disrupting the current page",
+        reason: "spies on window.alert, which native-dom does not define"
+      },
+      {
+        test: "a failed in-flight write after close logs the error without disrupting the current page",
+        reason: "spies on window.alert, which native-dom does not define"
+      },
+      {
+        test: "closing with no queued changes cancels a failed-write retry",
+        reason: "spies on window.alert, which native-dom does not define"
+      }
+    ],
+    commands: tldrawCommands([])
+  },
+  {
+    name: "tldraw-ui",
+    ecosystem: "react",
+    tier: "extended",
+    cwd: join(defaultRoot, "tldraw", "packages", "tldraw"),
+    description: "tldraw UI tests (src/test/ui), overriding its default jsdom environment.",
+    knownFailures: [
+      {
+        test: "hides Paste in the main menu when the browser cannot read the clipboard",
+        reason:
+          "expects navigator.clipboard.read to be undefined, as in jsdom; native-dom defines it"
+      }
+    ],
+    // No happy-dom command: four test files fail to load because they assign
+    // navigator.clipboard, which happy-dom defines with a getter only.
+    commands: tldrawCommands(["src/test/ui"], ["native-dom", "jsdom"])
+  },
+  {
     name: "tanstack-query-core",
     ecosystem: "non-ui",
     tier: "extended",
@@ -364,6 +415,11 @@ for (const suite of selectedSuites) {
   }
 
   console.log(`\n${suite.name} [${doms.join(", ")}]`);
+  for (const failure of suite.knownFailures ?? []) {
+    console.log(
+      `  known failure, skipped in every environment: ${failure.test} (${failure.reason})`
+    );
+  }
 
   // Warmups run first for every environment. Measured runs then alternate
   // between environments, rotating the order each round, so drift in machine
@@ -472,6 +528,23 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+function tldrawCommands(
+  paths: string[],
+  doms: DomEnvironment[] = domEnvironments
+): Partial<Record<DomEnvironment, string[]>> {
+  const command = (environment: string) => [
+    "pnpm",
+    "exec",
+    "vitest",
+    "run",
+    "--environment",
+    environment,
+    ...paths,
+    "--reporter=dot"
+  ];
+  return Object.fromEntries(doms.map((dom) => [dom, command(environmentModule(dom))]));
+}
+
 function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
   const configuredCommand = suite.commands[dom];
   if (!configuredCommand) {
@@ -479,7 +552,7 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
   }
   const [command, ...configuredArgs] = configuredCommand;
   const args = configuredArgs.includes("vitest")
-    ? [...configuredArgs, `--reporter=${phaseReporter}`]
+    ? [...configuredArgs, ...knownFailureArgs(suite), `--reporter=${phaseReporter}`]
     : configuredArgs;
   const start = performance.now();
   const result = spawnSync(command, args, {
@@ -553,6 +626,18 @@ function environmentCheck(
     };
   }
   return {};
+}
+
+// Skips the known failures by name with a negative lookahead on the full test
+// name, so the rest of their files still runs.
+function knownFailureArgs(suite: Suite): string[] {
+  if (!suite.knownFailures?.length) {
+    return [];
+  }
+  const names = suite.knownFailures.map((failure) =>
+    failure.test.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  );
+  return ["--testNamePattern", `^(?!(?:${names.join("|")})$)`];
 }
 
 function parseVitestDuration(output: string): Partial<RunResult> {
