@@ -220,8 +220,6 @@ const suites: Suite[] = [
         "exec",
         "vitest",
         "run",
-        "--config",
-        "vitest.config.ts",
         "--environment",
         nativeDomVitestEnvironment,
         "--reporter=dot"
@@ -231,8 +229,6 @@ const suites: Suite[] = [
         "exec",
         "vitest",
         "run",
-        "--config",
-        "vitest.config.ts",
         "--environment",
         happyDomVitestEnvironment,
         "--reporter=dot"
