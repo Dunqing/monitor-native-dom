@@ -18,12 +18,13 @@ pnpm --filter @native-dom/bench bench:real:list
 pnpm --filter @native-dom/bench bench:real
 pnpm --filter @native-dom/bench bench:real:extended
 pnpm --filter @native-dom/bench bench:real:raw
+pnpm --filter @native-dom/bench bench:real:install
 pnpm --filter @native-dom/bench bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
 `bench`, `bench:json`, and `bench:history` rebuild the native core in release mode before running microbenchmarks.
 `bench:codspeed:release` rebuilds the native core in release mode before running the CodSpeed suite.
-`bench:real` and `bench:real:extended` rebuild the native release binding, `@native-dom/runtime`, and `@native-dom/vitest` before running external suites so measurements cannot use stale `dist` artifacts. `bench:real:raw` skips that rebuild for harness-only iteration; `pnpm -w check` and `pnpm -w test` leave a debug binding behind, so rebuild with `pnpm --filter @native-dom/native-core build:native` before timing with it.
+`bench:real` and `bench:real:extended` rebuild the native release binding, `@native-dom/runtime`, and `@native-dom/vitest`, then install them for the harness with `bench:real:install`, so measurements cannot use stale `dist` artifacts. `bench:real:raw` skips that rebuild for harness-only iteration; `pnpm -w check` and `pnpm -w test` leave a debug binding behind, so rebuild with `pnpm --filter @native-dom/native-core build:native` and reinstall before timing.
 
 ## Test Coverage
 
@@ -88,9 +89,13 @@ pnpm --filter @native-dom/bench bench:real:list
 
 Warmup runs come first, then the measured runs alternate between environments, rotating the order each round, so changes in machine load spread across all of them.
 
+### Installed native-dom
+
+The harness times native-dom installed from packed packages, as users get it. `bench:real:install` packs `@native-dom/native-core`, `@native-dom/runtime`, and `@native-dom/vitest`, installs them with npm into `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, and copies in the workspace binding. Vitest imports an environment through its module runner, which leaves only modules under `node_modules` to Node. Loaded from the workspace, the runtime resolves to `packages/runtime/dist`, so Vite transforms and evaluates all of it in every worker: on `tldraw-editor` that added about 3.5 s of summed environment time and 7% wall time. Before running, the harness compares the installed JavaScript and release binding with the workspace build and refuses a stale install.
+
 ### Release binding check
 
-Before timing native-dom, the harness loads `@native-dom/native-core` the way `@native-dom/runtime` does and checks the size of the `.node` file it picked: a debug build is over 20 MB, a release build about 2.5 MB, and anything over 10 MB counts as debug. Debug timings can be 30% slower on real suites and reverse a comparison, so the harness refuses to run with a debug binding. `--allow-debug-binding` runs anyway, with a loud warning. JSON reports record the binding under `nativeBinding`, and `bench:real:guard` fails reports that timed a debug build.
+Before timing native-dom, the harness loads `@native-dom/native-core` the way the installed `@native-dom/runtime` does and checks the size of the `.node` file it picked: a debug build is over 20 MB, a release build about 2.5 MB, and anything over 10 MB counts as debug. Debug timings can be 30% slower on real suites and reverse a comparison, so the harness refuses to run with a debug binding. `--allow-debug-binding` runs anyway, with a loud warning. JSON reports record the binding under `nativeBinding`, and `bench:real:guard` fails reports that timed a debug build.
 
 ### Known failures
 
@@ -100,7 +105,7 @@ A suite can list `knownFailures` by full test name with a reason. The harness sk
 
 The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them. Each Vitest command also gets `src/realworld-phase-reporter.ts`, which prints the absolute per-phase times; Vitest 5 shows them only as percentages in its Duration line.
 
-Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, or `jsdom` for Vitest's built-in environment). A suite's `vitest.native-dom.config.ts` should read the latter when its config sets an environment that `--environment` does not override, such as per-project environments. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
+Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, which for native-dom is the installed copy, or `jsdom` for Vitest's built-in environment). A suite's `vitest.native-dom.config.ts` should read the latter when its config sets an environment that `--environment` does not override, such as per-project environments. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
 
 ### tldraw
 

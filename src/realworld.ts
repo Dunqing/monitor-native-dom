@@ -3,7 +3,16 @@ import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { fileURLToPath } from "node:url";
+import {
+  bindingDiffersFrom,
+  installedRuntime,
+  nativeDomInstallRoot,
+  nativeDomVitestEnvironment,
+  nativeDomVitestLegacyEnvironment,
+  projectRoot,
+  realworldRoot,
+  staleInstalledFiles
+} from "./realworld-native-dom.js";
 
 type Ecosystem = "react" | "vue" | "solid" | "svelte" | "lit" | "non-ui";
 type SuiteTier = "default" | "extended";
@@ -98,16 +107,7 @@ interface Summary {
   max: number;
 }
 
-const defaultRoot = process.env.NATIVE_DOM_REALWORLD_ROOT ?? "/tmp/native-dom-realworld";
-const projectRoot = fileURLToPath(new URL("../../..", import.meta.url));
-const nativeDomVitestEnvironment = join(projectRoot, "packages", "vitest", "dist", "index.js");
-const nativeDomVitestLegacyEnvironment = join(
-  projectRoot,
-  "packages",
-  "vitest",
-  "dist",
-  "legacy.js"
-);
+const defaultRoot = realworldRoot;
 const happyDomVitestEnvironment = join(
   projectRoot,
   "packages",
@@ -478,19 +478,30 @@ if (nativeBinding?.profile === "debug") {
   console.error(debugBindingWarning(nativeBinding));
 }
 
-// The harness times the binding that @native-dom/runtime actually loads. A
+// The harness times native-dom installed from packed packages, as users get
+// it (see realworld-install.ts), so first check that the install matches the
+// workspace build.
+//
+// It then checks the binding that the installed @native-dom/runtime loads. A
 // debug build is roughly 10x larger than a release one (over 20 MB against
 // about 2.5 MB) and can be 30% slower on real suites, which is enough to
 // reverse a comparison, so timings with it are refused unless explicitly
 // allowed. The size is a proxy for the build profile: napi-rs bindings do
 // not report it, and a release build with debug info would be misread.
 function checkNativeBinding(allowDebug: boolean): NativeBinding {
-  const runtimeRequire = createRequire(join(projectRoot, "packages", "runtime", "package.json"));
-  const before = new Set(Object.keys(runtimeRequire.cache));
-  runtimeRequire("@native-dom/native-core");
-  const path = Object.keys(runtimeRequire.cache).find(
-    (file) => file.endsWith(".node") && !before.has(file)
-  );
+  const stale = staleInstalledFiles();
+  const path = stale.length === 0 ? loadedBinding() : undefined;
+  if (path && bindingDiffersFrom(path, isDebugBinding)) {
+    stale.push(`${path} differs from the workspace release binding`);
+  }
+  if (stale.length > 0) {
+    console.error(`The native-dom install in ${nativeDomInstallRoot} is stale:`);
+    for (const problem of stale.slice(0, 5)) {
+      console.error(`- ${problem}`);
+    }
+    console.error("Reinstall it with `pnpm --filter @native-dom/bench bench:real:install`.");
+    process.exit(1);
+  }
   if (!path) {
     throw new Error("Could not locate the native-dom binding loaded by @native-dom/runtime");
   }
@@ -498,13 +509,13 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
   const binding: NativeBinding = {
     path,
     bytes,
-    profile: bytes > debugBindingMinBytes ? "debug" : "release"
+    profile: isDebugBinding(bytes) ? "debug" : "release"
   };
   if (binding.profile === "debug") {
     console.error(debugBindingWarning(binding));
     if (!allowDebug) {
       console.error(
-        "Rebuild it with `pnpm --filter @native-dom/native-core build:native`, or pass --allow-debug-binding to run anyway."
+        "Rebuild it with `pnpm --filter @native-dom/native-core build:native` and reinstall with `pnpm --filter @native-dom/bench bench:real:install`, or pass --allow-debug-binding to run anyway."
       );
       process.exit(1);
     }
@@ -512,6 +523,21 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
     console.log(`native-dom binding: ${path} (${formatBytes(bytes)}, release)`);
   }
   return binding;
+}
+
+// Loads @native-dom/native-core as the installed runtime does and returns the
+// binding file it picked.
+function loadedBinding(): string | undefined {
+  const runtimeRequire = createRequire(join(installedRuntime, "package.json"));
+  const before = new Set(Object.keys(runtimeRequire.cache));
+  runtimeRequire("@native-dom/native-core");
+  return Object.keys(runtimeRequire.cache).find(
+    (file) => file.endsWith(".node") && !before.has(file)
+  );
+}
+
+function isDebugBinding(bytes: number): boolean {
+  return bytes > debugBindingMinBytes;
 }
 
 function debugBindingWarning(binding: NativeBinding): string {

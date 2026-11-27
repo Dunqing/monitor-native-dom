@@ -6,7 +6,7 @@
     "These are manual regression budgets for local real-world harness reports.",
     "They are intentionally wider than single-run medians because external repos and machines vary.",
     "Use the guard on JSON output from packages/bench/src/realworld.ts with --json.",
-    "tldraw suites were measured on 2026-11-27 at tldraw 9a831f6d with the release binding on a 4-core machine: 1 warmup and 3 interleaved runs per environment."
+    "tldraw suites were measured on 2026-11-27 at tldraw 9a831f6d with the release binding, installed by bench:real:install, on a 4-core machine: 1 warmup and 3 interleaved runs per environment."
   ],
   "suites": {
     "nuxt-ui": {
@@ -27,17 +27,17 @@
       "minHappyNativeRatio": 0.85
     },
     "tldraw-editor": {
-      "baselineNativeWallMedianMs": 15340,
-      "baselineHappyWallMedianMs": 16890,
-      "baselineJsdomWallMedianMs": 29220,
-      "maxNativeWallMedianMs": 20700,
-      "minHappyNativeRatio": 0.95,
-      "minJsdomNativeRatio": 1.5
+      "baselineNativeWallMedianMs": 13170,
+      "baselineHappyWallMedianMs": 17160,
+      "baselineJsdomWallMedianMs": 28730,
+      "maxNativeWallMedianMs": 17800,
+      "minHappyNativeRatio": 1.1,
+      "minJsdomNativeRatio": 1.7
     },
     "tldraw-ui": {
-      "baselineNativeWallMedianMs": 43470,
-      "baselineJsdomWallMedianMs": 50510,
-      "maxNativeWallMedianMs": 58700,
+      "baselineNativeWallMedianMs": 44440,
+      "baselineJsdomWallMedianMs": 54570,
+      "maxNativeWallMedianMs": 60000,
       "minJsdomNativeRatio": 1.05
     }
   }
