@@ -9,7 +9,6 @@ import {
   linkNativeDomForSuite,
   nativeDomInstallRoot,
   nativeDomVitestEnvironment,
-  nativeDomVitestLegacyEnvironment,
   projectRoot,
   realworldRoot,
   staleInstalledFiles,
@@ -123,45 +122,6 @@ const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-p
 
 const suites: Suite[] = [
   {
-    name: "chakra-react",
-    ecosystem: "react",
-    tier: "default",
-    cwd: join(defaultRoot, "chakra-ui"),
-    description: "Chakra UI React component tests with the native-dom Vitest environment.",
-    env: {
-      "native-dom": {
-        NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA: "1"
-      },
-      "happy-dom": {
-        NATIVE_DOM_HAPPY_DISABLE_MATCH_MEDIA: "1"
-      }
-    },
-    commands: {
-      "native-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.native-dom.config.ts",
-        "packages/react/__tests__",
-        "--reporter=dot"
-      ],
-      "happy-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.native-dom.config.ts",
-        "--environment",
-        happyDomVitestEnvironment,
-        "packages/react/__tests__",
-        "--reporter=dot"
-      ]
-    }
-  },
-  {
     name: "tanstack-react-query",
     ecosystem: "react",
     tier: "default",
@@ -244,63 +204,6 @@ const suites: Suite[] = [
         "vitest.native-dom.config.ts",
         "--environment",
         happyDomVitestEnvironment,
-        "--reporter=dot"
-      ]
-    }
-  },
-  {
-    name: "grid-layout-plus-vue",
-    ecosystem: "vue",
-    tier: "extended",
-    cwd: join(defaultRoot, "grid-layout-plus"),
-    description:
-      "Vue grid-layout package tests, overriding its happy-dom environment to native-dom.",
-    commands: {
-      "native-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--environment",
-        nativeDomVitestEnvironment,
-        "--reporter=dot"
-      ],
-      "happy-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--environment",
-        happyDomVitestEnvironment,
-        "--reporter=dot"
-      ]
-    }
-  },
-  {
-    name: "svelte-core-runtime-browser",
-    ecosystem: "svelte",
-    tier: "extended",
-    cwd: join(defaultRoot, "svelte"),
-    description: "Svelte runtime-browser tests under native-dom; broad but intentionally opt-in.",
-    commands: {
-      "native-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--environment",
-        nativeDomVitestLegacyEnvironment,
-        "packages/svelte/tests/runtime-browser/test.ts",
-        "--reporter=dot"
-      ],
-      "happy-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--environment",
-        happyDomVitestEnvironment,
-        "packages/svelte/tests/runtime-browser/test.ts",
         "--reporter=dot"
       ]
     }

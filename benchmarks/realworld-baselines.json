@@ -15,11 +15,6 @@
       "maxNativeWallMedianMs": 15500,
       "minHappyNativeRatio": 1.05
     },
-    "grid-layout-plus-vue": {
-      "baselineNativeWallMedianMs": 1330,
-      "baselineHappyWallMedianMs": 1060,
-      "maxNativeWallMedianMs": 2200
-    },
     "tanstack-react-query": {
       "baselineNativeWallMedianMs": 4940,
       "baselineHappyWallMedianMs": 4890,

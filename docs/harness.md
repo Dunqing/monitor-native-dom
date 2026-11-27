@@ -91,7 +91,7 @@ Warmup runs come first, then the measured runs alternate between environments, r
 
 ### Installed native-dom
 
-The harness times native-dom installed from packed packages, as users get it. `bench:real:install` packs `@native-dom/native-core`, `@native-dom/runtime`, and `@native-dom/vitest`, installs them with npm into `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, and copies in the workspace binding. Vitest imports an environment through its module runner, which leaves only modules under `node_modules` to Node. Loaded from the workspace, the runtime resolves to `packages/runtime/dist`, so Vite transforms and evaluates all of it in every worker: on `tldraw-editor` that added about 3.5 s of summed environment time and 7% wall time. Each suite then gets its own copy under `.native-dom-install/suites/<suite>/node_modules`, made of hard links to the install plus a link to the suite's own `vitest`, so the environment's `vitest/...` imports resolve to the suite's Vitest as they would in a project. Vitest 4 imports a file-path environment through Node, so without that link it fails with `Cannot find package 'vitest'`. Before running, the harness compares the installed JavaScript and release binding with the workspace build and refuses a stale install.
+The harness times native-dom installed from packed packages, as users get it. `bench:real:install` packs `@native-dom/native-core`, `@native-dom/runtime`, and `@native-dom/vitest`, installs them with npm into `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, and copies in the workspace binding. Vitest imports an environment through its module runner, which leaves only modules under `node_modules` to Node. Loaded from the workspace, the runtime resolves to `packages/runtime/dist`, so Vite transforms and evaluates all of it in every worker: on `tldraw-editor` that added about 3.5 s of summed environment time and 7% wall time. Each suite then gets its own copy under `.native-dom-install/suites/<suite>/node_modules`, made of hard links to the install plus a link to the suite's own `vitest`, so the environment's `vitest/...` imports resolve to the suite's Vitest as they would in a project. Vitest imports an environment under `node_modules` through Node, so without that link forked workers fail to load it. Before running, the harness compares the installed JavaScript and release binding with the workspace build and refuses a stale install.
 
 ### Release binding check
 
@@ -132,7 +132,7 @@ pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-
 Use JSON output with the root guard before treating a result as a regression signal:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,grid-layout-plus-vue,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 

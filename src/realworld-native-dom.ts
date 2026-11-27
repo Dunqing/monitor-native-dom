@@ -35,13 +35,6 @@ export const nativeDomVitestEnvironment = join(
   "dist",
   "index.js"
 );
-export const nativeDomVitestLegacyEnvironment = join(
-  installedModules,
-  "@native-dom",
-  "vitest",
-  "dist",
-  "legacy.js"
-);
 
 /**
  * Lists the differences between the installed packages' JavaScript and the
@@ -86,10 +79,10 @@ export function bindingDiffersFrom(installedBinding: string, isDebug: (bytes: nu
  * suite's own vitest, and returns that copy's node_modules.
  *
  * Users install native-dom into the project, where the environment's
- * `vitest/...` imports resolve to the project's vitest. Vitest 4 imports a
- * file-path environment through Node, which resolves those imports from the
- * environment's real path, so the shared install, which has no vitest, would
- * fail. The files are hard links, so a copy costs little and stays identical
+ * `vitest/...` imports resolve to the project's vitest. Vitest imports an
+ * environment under node_modules through Node, which resolves those imports
+ * from the environment's real path, so in forked workers the shared install,
+ * which has no vitest, fails to load. The files are hard links, so a copy costs little and stays identical
  * to the checked install; a symlink would resolve back to the shared install.
  */
 export function linkNativeDomForSuite(suiteName: string, suiteCwd: string): string {
