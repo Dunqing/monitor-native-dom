@@ -82,9 +82,19 @@ List tracked suites:
 pnpm --filter @native-dom/bench bench:real:list
 ```
 
+### DOM environments
+
+`--dom` takes a comma-separated list of `native-dom`, `happy-dom`, and `jsdom`; `--compare` runs all three. A suite runs only the environments it defines commands for. The jsdom runs use Vitest's built-in `jsdom` environment with the suite's own jsdom. The comparison table shows each environment's median wall time with its min-max spread, and the happy/native and jsdom/native ratios.
+
+Warmup runs come first, then the measured runs alternate between environments, rotating the order each round, so changes in machine load spread across all of them.
+
+### Phase timings
+
 The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them. Each Vitest command also gets `src/realworld-phase-reporter.ts`, which prints the absolute per-phase times; Vitest 5 shows them only as percentages in its Duration line.
 
-Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom` or `happy-dom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path). A suite's `vitest.native-dom.config.ts` should read the latter when its config sets an environment that `--environment` does not override, such as per-project environments. A happy-dom run that still sets up native-dom fails with an error instead of being reported as happy-dom.
+Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, or `jsdom` for Vitest's built-in environment). A suite's `vitest.native-dom.config.ts` should read the latter when its config sets an environment that `--environment` does not override, such as per-project environments. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
+
+### Regression guard
 
 Use JSON output with the root guard before treating a result as a regression signal:
 
@@ -93,4 +103,4 @@ pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,grid-layout-pl
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
-Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions.
+Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from.

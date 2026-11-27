@@ -29,9 +29,10 @@ for (const suite of selectedSuites) {
 
   const native = summaryFor(report, suite, "native-dom");
   const happy = summaryFor(report, suite, "happy-dom");
+  const jsdom = summaryFor(report, suite, "jsdom");
   if (!native) {
     if (options.allowMissing) {
-      rows.push([suite, "missing", "-", "-", "-", "skip"]);
+      rows.push([suite, "missing", "-", "-", "-", "-", "-", "skip"]);
       continue;
     }
     failures.push(`${suite}: missing native-dom summary`);
@@ -40,6 +41,7 @@ for (const suite of selectedSuites) {
 
   const nativeMedian = native.wallMs?.median;
   const happyMedian = happy?.wallMs?.median;
+  const jsdomMedian = jsdom?.wallMs?.median;
   if (typeof nativeMedian !== "number") {
     failures.push(`${suite}: native-dom summary has no wallMs.median`);
     continue;
@@ -48,6 +50,8 @@ for (const suite of selectedSuites) {
   const limit = budget.maxNativeWallMedianMs;
   const ratio =
     typeof happyMedian === "number" && nativeMedian > 0 ? happyMedian / nativeMedian : undefined;
+  const jsdomRatio =
+    typeof jsdomMedian === "number" && nativeMedian > 0 ? jsdomMedian / nativeMedian : undefined;
   const problems = [];
   if (typeof limit === "number" && nativeMedian > limit) {
     problems.push(`native ${formatMs(nativeMedian)} > budget ${formatMs(limit)}`);
@@ -62,6 +66,16 @@ for (const suite of selectedSuites) {
     );
   }
 
+  if (
+    typeof budget.minJsdomNativeRatio === "number" &&
+    typeof jsdomRatio === "number" &&
+    jsdomRatio < budget.minJsdomNativeRatio
+  ) {
+    problems.push(
+      `jsdom/native ${jsdomRatio.toFixed(2)}x < budget ${budget.minJsdomNativeRatio.toFixed(2)}x`
+    );
+  }
+
   if (problems.length > 0) {
     failures.push(`${suite}: ${problems.join("; ")}`);
   }
@@ -72,12 +86,23 @@ for (const suite of selectedSuites) {
     formatMs(limit),
     typeof happyMedian === "number" ? formatMs(happyMedian) : "-",
     typeof ratio === "number" ? `${ratio.toFixed(2)}x` : "-",
+    typeof jsdomMedian === "number" ? formatMs(jsdomMedian) : "-",
+    typeof jsdomRatio === "number" ? `${jsdomRatio.toFixed(2)}x` : "-",
     problems.length === 0 ? "pass" : "fail"
   ]);
 }
 
 printTable(
-  ["suite", "native median", "native budget", "happy median", "happy/native", "status"],
+  [
+    "suite",
+    "native median",
+    "native budget",
+    "happy median",
+    "happy/native",
+    "jsdom median",
+    "jsdom/native",
+    "status"
+  ],
   rows
 );
 

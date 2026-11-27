@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 
 type Ecosystem = "react" | "vue" | "solid" | "svelte" | "lit" | "non-ui";
 type SuiteTier = "default" | "extended";
-type DomEnvironment = "native-dom" | "happy-dom";
+type DomEnvironment = "native-dom" | "happy-dom" | "jsdom";
+
+const domEnvironments: DomEnvironment[] = ["native-dom", "happy-dom", "jsdom"];
 
 interface Suite {
   name: string;
@@ -15,6 +17,8 @@ interface Suite {
   cwd: string;
   commands: Partial<Record<DomEnvironment, string[]>>;
   env?: Partial<Record<DomEnvironment, Record<string, string>>>;
+  /** Set for suites that never load a DOM, so native-dom runs set up nothing. */
+  withoutDom?: boolean;
   description: string;
 }
 
@@ -315,6 +319,7 @@ const suites: Suite[] = [
     tier: "extended",
     cwd: join(defaultRoot, "tanstack-query", "packages", "query-core"),
     description: "Framework-agnostic non-UI package tests, tracked as a control suite.",
+    withoutDom: true,
     commands: {
       "native-dom": ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
     }
@@ -335,37 +340,53 @@ for (const suite of selectedSuites) {
     continue;
   }
 
-  for (const dom of options.domEnvironments) {
+  const doms = options.domEnvironments.filter((dom) => {
     if (!suite.commands[dom]) {
       console.warn(`skip ${suite.name} [${dom}]: no command configured`);
-      continue;
+      return false;
     }
+    return true;
+  });
+  if (doms.length === 0) {
+    continue;
+  }
 
-    console.log(`\n${suite.name} [${dom}]`);
-    for (let runIndex = 0; runIndex < options.warmupRuns + options.runs; runIndex++) {
-      const isWarmup = runIndex < options.warmupRuns;
-      const result = runSuite(suite, dom, runIndex - options.warmupRuns + 1);
-      const label = isWarmup ? "warmup" : `run ${result.index}`;
-      console.log(formatRun(label, result));
+  console.log(`\n${suite.name} [${doms.join(", ")}]`);
 
-      if (result.environmentError) {
-        console.error(`${suite.name} [${dom}]: ${result.environmentError}`);
-        process.exitCode = 1;
-        break;
-      }
-      if (result.exitCode !== 0) {
-        console.error(result.outputTail);
-        process.exitCode = 1;
-        break;
-      }
-
-      if (!isWarmup) {
-        results.push(result);
-      }
+  // Warmups run first for every environment. Measured runs then alternate
+  // between environments, rotating the order each round, so drift in machine
+  // load spreads across all of them instead of landing on one.
+  const schedule: { dom: DomEnvironment; index: number; warmup: boolean }[] = [];
+  for (let warmup = 0; warmup < options.warmupRuns; warmup++) {
+    for (const dom of doms) {
+      schedule.push({ dom, index: warmup - options.warmupRuns + 1, warmup: true });
     }
+  }
+  for (let round = 0; round < options.runs; round++) {
+    for (let offset = 0; offset < doms.length; offset++) {
+      const dom = doms[(round + offset) % doms.length];
+      schedule.push({ dom, index: round + 1, warmup: false });
+    }
+  }
 
-    if (process.exitCode) {
+  for (const step of schedule) {
+    const result = runSuite(suite, step.dom, step.index);
+    const label = step.warmup ? "warmup" : `run ${result.index}`;
+    console.log(`[${step.dom}] ${formatRun(label, result)}`);
+
+    if (result.environmentError) {
+      console.error(`${suite.name} [${step.dom}]: ${result.environmentError}`);
+      process.exitCode = 1;
       break;
+    }
+    if (result.exitCode !== 0) {
+      console.error(result.outputTail);
+      process.exitCode = 1;
+      break;
+    }
+
+    if (!step.warmup) {
+      results.push(result);
     }
   }
 
@@ -399,15 +420,15 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
     encoding: "utf8",
     env: {
       ...process.env,
-      // Enabled for both DOMs so a happy-dom run that actually loads native-dom
-      // is detected from its setup profiles.
+      // Enabled for every DOM so a happy-dom or jsdom run that actually loads
+      // native-dom, or a native-dom run that does not, is detected from its
+      // setup profiles.
       NATIVE_DOM_VITEST_PROFILE: process.env.NATIVE_DOM_VITEST_PROFILE ?? "1",
       // Lets a suite's config select the environment itself, for configs where
       // the --environment flag does not apply, such as Vitest projects that set
       // their own environment.
       NATIVE_DOM_REALWORLD_DOM: dom,
-      NATIVE_DOM_REALWORLD_ENVIRONMENT:
-        dom === "native-dom" ? nativeDomVitestEnvironment : happyDomVitestEnvironment,
+      NATIVE_DOM_REALWORLD_ENVIRONMENT: environmentModule(dom),
       ...(dom === "native-dom" && options.runtimeProfile ? { NATIVE_DOM_RUNTIME_STATS: "1" } : {}),
       ...suite.env?.[dom],
       ...options.env
@@ -427,14 +448,44 @@ function runSuite(suite: Suite, dom: DomEnvironment, index: number): RunResult {
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),
     ...nativeDomProfile,
-    ...(dom === "happy-dom" && nativeDomProfile.nativeDomSetupCount
-      ? {
-          environmentError: `${nativeDomProfile.nativeDomSetupCount} test files set up native-dom in a happy-dom run; the suite's config overrides --environment`
-        }
-      : {}),
+    ...environmentCheck(suite, dom, result.status, nativeDomProfile.nativeDomSetupCount ?? 0),
     ...runtimeProfile,
     outputTail: tail(output, 80)
   };
+}
+
+function environmentModule(dom: DomEnvironment): string {
+  switch (dom) {
+    case "native-dom":
+      return nativeDomVitestEnvironment;
+    case "happy-dom":
+      return happyDomVitestEnvironment;
+    case "jsdom":
+      // Vitest's built-in environment, using the suite's own jsdom.
+      return "jsdom";
+  }
+}
+
+// A suite's config can set an environment that --environment does not
+// override, so check from the setup profiles which DOM the run really used.
+function environmentCheck(
+  suite: Suite,
+  dom: DomEnvironment,
+  exitCode: number | null,
+  nativeDomSetups: number
+): Pick<RunResult, "environmentError"> {
+  if (dom !== "native-dom" && nativeDomSetups > 0) {
+    return {
+      environmentError: `${nativeDomSetups} test files set up native-dom in a ${dom} run; the suite's config overrides --environment`
+    };
+  }
+  if (dom === "native-dom" && nativeDomSetups === 0 && exitCode === 0 && !suite.withoutDom) {
+    return {
+      environmentError:
+        "no test file set up native-dom in a native-dom run; the suite's config overrides --environment"
+    };
+  }
+  return {};
 }
 
 function parseVitestDuration(output: string): Partial<RunResult> {
@@ -692,7 +743,7 @@ function parseArguments(args: string[]): {
       continue;
     }
     if (arg === "--compare") {
-      parsed.domEnvironments = ["native-dom", "happy-dom"];
+      parsed.domEnvironments = [...domEnvironments];
       continue;
     }
     if (arg === "--list") {
@@ -737,7 +788,7 @@ function parseArguments(args: string[]): {
 }
 
 function parseDomEnvironments(value: string): DomEnvironment[] {
-  const valid = new Set<DomEnvironment>(["native-dom", "happy-dom"]);
+  const valid = new Set<DomEnvironment>(domEnvironments);
   const parsed = value
     .split(",")
     .filter(Boolean)
@@ -936,21 +987,41 @@ function printComparison(results: RunResult[]): void {
   const rows: string[][] = [];
   for (const [suite, byDom] of bySuiteAndDom) {
     const native = byDom.get("native-dom");
-    const happy = byDom.get("happy-dom");
-    if (!native || !happy) {
+    if (!native || byDom.size < 2) {
       continue;
     }
-    rows.push([
-      suite,
-      formatMs(native.median),
-      formatMs(happy.median),
-      `${(happy.median / native.median).toFixed(2)}x`
-    ]);
+    const cells = (dom: DomEnvironment) => {
+      const wall = byDom.get(dom);
+      return wall
+        ? [
+            formatSpread(wall),
+            dom === "native-dom" ? "" : `${(wall.median / native.median).toFixed(2)}x`
+          ]
+        : ["-", "-"];
+    };
+    const [nativeWall] = cells("native-dom");
+    const [happyWall, happyRatio] = cells("happy-dom");
+    const [jsdomWall, jsdomRatio] = cells("jsdom");
+    rows.push([suite, nativeWall, happyWall, jsdomWall, happyRatio, jsdomRatio]);
   }
 
   if (rows.length > 0) {
-    printTable(["suite", "native wall", "happy wall", "happy/native"], rows);
+    printTable(
+      [
+        "suite",
+        "native wall (min-max)",
+        "happy wall (min-max)",
+        "jsdom wall (min-max)",
+        "happy/native",
+        "jsdom/native"
+      ],
+      rows
+    );
   }
+}
+
+function formatSpread(summary: Summary): string {
+  return `${formatMs(summary.median)} (${formatMs(summary.min)}-${formatMs(summary.max)})`;
 }
 
 function suiteLabel(result: RunResult): string {
