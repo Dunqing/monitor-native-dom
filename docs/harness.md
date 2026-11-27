@@ -99,13 +99,13 @@ Before timing native-dom, the harness loads `@native-dom/native-core` the way th
 
 ### Known failures
 
-A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock.
+A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock. Suites with many known failures keep them in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason, and the harness adds them to the suite's list.
 
 ### Phase timings
 
 The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them. Each Vitest command also gets `src/realworld-phase-reporter.ts`, which prints the absolute per-phase times; Vitest 5 shows them only as percentages in its Duration line.
 
-Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, which for native-dom is the installed copy, or `jsdom` for Vitest's built-in environment). A suite's `vitest.native-dom.config.ts` should read the latter when its config sets an environment that `--environment` does not override, such as per-project environments. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
+Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, which for native-dom is the installed copy, or `jsdom` for Vitest's built-in environment). Where a suite's config sets an environment that `--environment` does not override, such as per-project environments, the suite runs a `vitest.native-dom.config.ts` that reads the latter. Those configs live in `benchmarks/realworld-configs/<suite>/`, and the harness copies them into the suite's directory before each suite. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
 
 ### tldraw
 
@@ -125,6 +125,16 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 ```sh
 pnpm --filter @native-dom/bench bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-editor,tldraw-ui
+```
+
+### Nuxt UI and TanStack Query
+
+`nuxt-ui` runs nuxt/ui at `657697d` and only its `vue` test project, which uses happy-dom upstream, so it compares native-dom with happy-dom. Its snapshots were recorded under happy-dom; the snapshot tests native-dom fails, mostly from deliberate serialization differences, are listed in `benchmarks/realworld-known-failures/nuxt-ui.json`. `tanstack-react-query` and `tanstack-solid-query` run TanStack/query at `635aad6` and compare all three environments, with typecheck turned off.
+
+```sh
+cd /tmp/native-dom-realworld
+git clone https://github.com/nuxt/ui nuxt-ui && (cd nuxt-ui && git checkout 657697d && corepack pnpm install --frozen-lockfile --ignore-scripts && corepack pnpm run dev:prepare)
+git clone https://github.com/TanStack/query tanstack-query && (cd tanstack-query && git checkout 635aad6 && corepack pnpm install --frozen-lockfile --ignore-scripts)
 ```
 
 ### Element Plus and Reka UI

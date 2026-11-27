@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -123,6 +123,7 @@ const happyDomVitestEnvironment = join(
 );
 // Debug bindings are over 20 MB and release ones about 2.5 MB; see checkNativeBinding.
 const debugBindingMinBytes = 10 * 1024 * 1024;
+const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
 const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-phase-reporter.ts");
 
 const suites: Suite[] = [
@@ -131,87 +132,24 @@ const suites: Suite[] = [
     ecosystem: "react",
     tier: "default",
     cwd: join(defaultRoot, "tanstack-query", "packages", "react-query"),
-    description: "TanStack Query React adapter tests with the native-dom Vitest environment.",
-    commands: {
-      "native-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.native-dom.config.ts",
-        "--reporter=dot"
-      ],
-      "happy-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.native-dom.config.ts",
-        "--environment",
-        happyDomVitestEnvironment,
-        "--reporter=dot"
-      ]
-    }
+    description: "TanStack Query React adapter tests at 635aad6, overriding its default jsdom.",
+    commands: realworldConfigCommands()
   },
   {
     name: "tanstack-solid-query",
     ecosystem: "solid",
     tier: "default",
     cwd: join(defaultRoot, "tanstack-query", "packages", "solid-query"),
-    description: "TanStack Query Solid adapter tests with the native-dom Vitest environment.",
-    commands: {
-      "native-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.native-dom.config.ts",
-        "--reporter=dot"
-      ],
-      "happy-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.native-dom.config.ts",
-        "--environment",
-        happyDomVitestEnvironment,
-        "--reporter=dot"
-      ]
-    }
+    description: "TanStack Query Solid adapter tests at 635aad6, overriding its default jsdom.",
+    commands: realworldConfigCommands()
   },
   {
     name: "nuxt-ui",
     ecosystem: "vue",
     tier: "default",
     cwd: join(defaultRoot, "nuxt-ui"),
-    description: "Nuxt UI Vue component/composable tests with the native-dom Vitest environment.",
-    commands: {
-      "native-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.native-dom.config.ts",
-        "--reporter=dot"
-      ],
-      "happy-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--config",
-        "vitest.native-dom.config.ts",
-        "--environment",
-        happyDomVitestEnvironment,
-        "--reporter=dot"
-      ]
-    }
+    description: "Nuxt UI's vue test project at 657697d, overriding its default happy-dom.",
+    commands: realworldConfigCommands(["native-dom", "happy-dom"])
   },
   {
     name: "tanstack-lit-query",
@@ -782,6 +720,22 @@ const suites: Suite[] = [
   }
 ];
 
+// Suites with too many known failures to list here keep them in
+// benchmarks/realworld-known-failures/<suite>.json, grouped by reason.
+for (const suite of suites) {
+  const file = join(projectRoot, "benchmarks", "realworld-known-failures", `${suite.name}.json`);
+  if (!existsSync(file)) {
+    continue;
+  }
+  const { groups } = JSON.parse(readFileSync(file, "utf8")) as {
+    groups: { reason: string; tests: string[] }[];
+  };
+  suite.knownFailures = [
+    ...(suite.knownFailures ?? []),
+    ...groups.flatMap(({ reason, tests }) => tests.map((test) => ({ test, reason })))
+  ];
+}
+
 const options = parseArguments(process.argv.slice(2));
 if (options.list) {
   printSuiteCatalog();
@@ -811,16 +765,16 @@ for (const suite of selectedSuites) {
   }
 
   console.log(`\n${suite.name} [${doms.join(", ")}]`);
+  copySuiteConfigs(suite);
   const suiteModules = doms.includes("native-dom")
     ? linkNativeDomForSuite(suite.name, suite.cwd)
     : undefined;
   for (const file of suite.excludedFiles ?? []) {
     console.log(`  excluded in every environment: ${file.glob} (${file.reason})`);
   }
-  for (const failure of suite.knownFailures ?? []) {
-    console.log(
-      `  known failure, skipped in every environment: ${failure.test} (${failure.reason})`
-    );
+  const knownFailures = suite.knownFailures ?? [];
+  if (knownFailures.length > 0) {
+    console.log(`  ${knownFailures.length} known failures, skipped in every environment`);
   }
 
   // Warmups run first for every environment. Measured runs then alternate
@@ -954,6 +908,37 @@ function debugBindingWarning(binding: NativeBinding): string {
 
 function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// Runs the suite with the config copied from benchmarks/realworld-configs,
+// which reads NATIVE_DOM_REALWORLD_ENVIRONMENT.
+function realworldConfigCommands(
+  doms: DomEnvironment[] = domEnvironments
+): Partial<Record<DomEnvironment, string[]>> {
+  const command = [
+    "pnpm",
+    "exec",
+    "vitest",
+    "run",
+    "--config",
+    "vitest.native-dom.config.ts",
+    "--reporter=dot"
+  ];
+  return Object.fromEntries(doms.map((dom) => [dom, command]));
+}
+
+// Suites whose upstream config cannot select the environment through
+// --environment get a config of their own from benchmarks/realworld-configs,
+// copied next to their upstream config before each run.
+function copySuiteConfigs(suite: Suite): void {
+  const directory = join(realworldConfigs, suite.name);
+  if (!existsSync(directory)) {
+    return;
+  }
+  for (const file of readdirSync(directory)) {
+    copyFileSync(join(directory, file), join(suite.cwd, file));
+    console.log(`  copied ${file} from benchmarks/realworld-configs/${suite.name}`);
+  }
 }
 
 function vitestCommands(
