@@ -630,6 +630,12 @@ const suites: Suite[] = [
         "given a Tree with `loop` > when virtualized > should not wrap at the end of the rendered window",
         "useSize > sets initial size from offsetWidth/offsetHeight on mount"
       ]),
+      {
+        test: "given a virtualized Listbox on initial mount > with `loop` > should not wrap at the end of the rendered window",
+        reason:
+          "assumes focus() never scrolls, as in jsdom; End focuses the last rendered item, which scrolls the listbox as in Chromium, so the virtualizer renders the next items",
+        bindingFeatures: ["layout"]
+      },
       ...[
         "resize handle in a deactivated <KeepAlive> page > should leave the hit test while deactivated and rejoin it when activated",
         "resize handles in two documents > should leave a handle in another document out of hit testing"
