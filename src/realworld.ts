@@ -636,6 +636,27 @@ const suites: Suite[] = [
       ...jsdomViewportFailures([
         "given tooltip within TooltipProvider > should use the provider content values"
       ]),
+      // Chromium fails both too (run in reka's browser config): when the focused toast is
+      // removed, it fires blur and focusout first, which jsdom does not.
+      ...[
+        "given toasts whose close timers are paused > when the last toast closes while hovered > should not leave the next toast paused after Escape",
+        "toastProvider pause options > should leave the next toast paused when the last toast closes while focused in a blurred window with false: true"
+      ].map((test) => ({
+        test,
+        reason:
+          "assumes removing the focused toast fires no blur or focusout, as in jsdom; Chromium fires both and fails the same way"
+      })),
+      ...[
+        "should return focus to the trigger",
+        "should leave focus alone when closeAutoFocus is only prevented",
+        "should keep the focus the closeAutoFocus listener moved"
+      ]
+        .flatMap((test) => ["Escape", "v-model"].map((by) => `${test} on close by ${by}`))
+        .map((test) => ({
+          test: `given a MenubarContent with a closeAutoFocus listener > ${test}`,
+          reason:
+            "an earlier test's menu, never unmounted, takes focus in an animation frame before the next test empties the body: native-dom runs frames on the next task, Chromium about 16ms later, after the test; the removal's blur then reaches the stale menu"
+        })),
       ...realLayoutFailures([
         "given stacked tooltips whose content covers another trigger > should not throw when elementsFromPoint is unavailable",
         "given a Tree with `loop` > when virtualized > should not wrap at the end of the rendered window",
