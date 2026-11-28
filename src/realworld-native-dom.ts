@@ -12,6 +12,7 @@ import {
   statSync,
   symlinkSync
 } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -71,6 +72,25 @@ export function staleInstalledFiles(): string[] {
  */
 export function isDebugBinding(path: string): boolean {
   return readFileSync(path).includes("attempt to add with overflow");
+}
+
+/**
+ * The optional Cargo features a binding was built with, as known failures can
+ * name them: "stylo" and "layout" add NativeDocument methods that the default
+ * build lacks.
+ */
+export function bindingFeatures(path: string): string[] {
+  const binding = createRequire(import.meta.url)(path) as {
+    NativeDocument?: { prototype: Record<string, unknown> };
+  };
+  const prototype = binding.NativeDocument?.prototype ?? {};
+  const markers: [feature: string, method: string][] = [
+    ["stylo", "styloSetSheets"],
+    ["layout", "layoutBox"]
+  ];
+  return markers
+    .filter(([, method]) => typeof prototype[method] === "function")
+    .map(([feature]) => feature);
 }
 
 /** Whether the workspace binding is a newer build than the installed one. */

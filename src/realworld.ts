@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
   bindingDiffersFrom,
+  bindingFeatures,
   isDebugBinding,
   installedRuntime,
   linkNativeDomForSuite,
@@ -49,12 +50,39 @@ interface KnownFailure {
   /** Full Vitest test name: describe blocks and test title joined by " > ". */
   test: string;
   reason: string;
+  /**
+   * Binding features, such as "layout", that the failure needs. It applies
+   * only when the native-dom binding was built with all of them, so tests
+   * that fail only with real layout still run on the default binding.
+   */
+  bindingFeatures?: string[];
+}
+
+// Tests calibrated to jsdom's zero geometry that fail once the binding lays the
+// page out. Chromium gives the same values as native-dom's layout.
+function realLayoutFailures(tests: string[]): KnownFailure[] {
+  return tests.map((test) => ({
+    test,
+    reason: "assumes jsdom's zero geometry; real layout matches Chromium",
+    bindingFeatures: ["layout"]
+  }));
+}
+
+// Tests calibrated to jsdom's 0×0 viewport. native-dom sizes the root element's
+// client area to the viewport, as Chromium does, for every binding.
+function jsdomViewportFailures(tests: string[]): KnownFailure[] {
+  return tests.map((test) => ({
+    test,
+    reason: "passes only with jsdom's 0×0 viewport (documentElement.clientWidth/Height 0)"
+  }));
 }
 
 interface NativeBinding {
   path: string;
   bytes: number;
   profile: "release" | "debug";
+  /** Optional Cargo features of the build; see bindingFeatures. */
+  features: string[];
 }
 
 interface RunResult {
@@ -210,7 +238,11 @@ const suites: Suite[] = [
         test: "hides Paste in the main menu when the browser cannot read the clipboard",
         reason:
           "expects navigator.clipboard.read to be undefined, as in jsdom; native-dom defines it"
-      }
+      },
+      ...realLayoutFailures([
+        "CommandPaletteShell > canvas click with selection before=false and after=true closes=false",
+        "pastes at the point where the menu was opened, not where the item was chosen"
+      ])
     ],
     // No happy-dom command: four test files fail to load because they assign
     // navigator.clipboard, which happy-dom defines with a getter only.
@@ -224,6 +256,18 @@ const suites: Suite[] = [
     description: "Element Plus component tests, overriding its default jsdom environment.",
     // native-dom failures at d97102f4; jsdom passes all of them.
     knownFailures: [
+      ...jsdomViewportFailures([
+        "Popconfirm.vue > should work with virtualTriggering and virtualRef",
+        "Slider > placement"
+      ]),
+      ...realLayoutFailures(
+        [
+          "should emit end-reached when native scrolling reaches bottom",
+          "should handle horizontal scroll correctly",
+          "should not double-emit end-reached when browser clamps scrollTop below maxOffset (DPR mismatch)",
+          "should render correct items to the dom"
+        ].map((test) => `<fixed-size-list /> > ${test}`)
+      ),
       {
         test: "avoid other test case affecting this test case > check strictly in single mode with first option",
         reason: "checkbox and radio checked state or change events"
@@ -551,6 +595,34 @@ const suites: Suite[] = [
     description: "Reka UI core component tests, overriding its default jsdom environment.",
     // native-dom failures at 0f0dfe60; jsdom passes all of them.
     knownFailures: [
+      ...jsdomViewportFailures(
+        [
+          "should keep the pointer position while closing",
+          "should move to the pointer when right-clicked while opened programmatically",
+          "should position relative to the trigger when opened programmatically",
+          "should position relative to the trigger when reopened programmatically",
+          "should reset pointer position when a controlled open request is rejected"
+        ].map(
+          (test) =>
+            `given controlled ContextMenu > when open state is changed programmatically > ${test}`
+        )
+      ),
+      ...jsdomViewportFailures([
+        "given tooltip within TooltipProvider > should use the provider content values"
+      ]),
+      ...realLayoutFailures([
+        "given stacked tooltips whose content covers another trigger > should not throw when elementsFromPoint is unavailable",
+        "given a Tree with `loop` > when virtualized > should not wrap at the end of the rendered window",
+        "useSize > sets initial size from offsetWidth/offsetHeight on mount"
+      ]),
+      ...[
+        "update:openComplete > emits true and then false when there is no animation to wait for",
+        "update:openComplete > emits nothing when the root unmounts"
+      ].map((test) => ({
+        test,
+        reason:
+          "asserts after one nextTick, relying on jsdom lacking getAnimations; with it, reka waits a frame as in browsers"
+      })),
       {
         test: "popups > popover: setOpen, and its fields are the page's",
         reason: "the popover's buttons depend on the tests before it; fails when run alone"
@@ -727,11 +799,13 @@ for (const suite of suites) {
     continue;
   }
   const { groups } = JSON.parse(readFileSync(file, "utf8")) as {
-    groups: { reason: string; tests: string[] }[];
+    groups: { reason: string; tests: string[]; bindingFeatures?: string[] }[];
   };
   suite.knownFailures = [
     ...(suite.knownFailures ?? []),
-    ...groups.flatMap(({ reason, tests }) => tests.map((test) => ({ test, reason })))
+    ...groups.flatMap(({ reason, tests, bindingFeatures }) =>
+      tests.map((test) => ({ test, reason, bindingFeatures }))
+    )
   ];
 }
 
@@ -771,7 +845,7 @@ for (const suite of selectedSuites) {
   for (const file of suite.excludedFiles ?? []) {
     console.log(`  excluded in every environment: ${file.glob} (${file.reason})`);
   }
-  const knownFailures = suite.knownFailures ?? [];
+  const knownFailures = applicableKnownFailures(suite);
   if (knownFailures.length > 0) {
     console.log(`  ${knownFailures.length} known failures, skipped in every environment`);
   }
@@ -862,7 +936,8 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
   const binding: NativeBinding = {
     path,
     bytes,
-    profile: isDebugBinding(path) ? "debug" : "release"
+    profile: isDebugBinding(path) ? "debug" : "release",
+    features: bindingFeatures(path)
   };
   if (binding.profile === "debug") {
     console.error(debugBindingWarning(binding));
@@ -873,7 +948,8 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
       process.exit(1);
     }
   } else {
-    console.log(`native-dom binding: ${path} (${formatBytes(bytes)}, release)`);
+    const features = binding.features.length > 0 ? `, ${binding.features.join("+")}` : "";
+    console.log(`native-dom binding: ${path} (${formatBytes(bytes)}, release${features})`);
   }
   return binding;
 }
@@ -1046,15 +1122,23 @@ function environmentCheck(
   return {};
 }
 
+// The known failures for this run's binding: entries scoped to binding
+// features apply only when native-dom runs with a binding that has them all.
+function applicableKnownFailures(suite: Suite): KnownFailure[] {
+  const features = new Set(nativeBinding?.features ?? []);
+  return (suite.knownFailures ?? []).filter((failure) =>
+    (failure.bindingFeatures ?? []).every((feature) => features.has(feature))
+  );
+}
+
 // Skips the known failures by name with a negative lookahead on the full test
 // name, so the rest of their files still runs.
 function knownFailureArgs(suite: Suite): string[] {
-  if (!suite.knownFailures?.length) {
+  const knownFailures = applicableKnownFailures(suite);
+  if (knownFailures.length === 0) {
     return [];
   }
-  const names = suite.knownFailures.map((failure) =>
-    failure.test.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  );
+  const names = knownFailures.map((failure) => failure.test.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   return ["--testNamePattern", `^(?!(?:${names.join("|")})$)`];
 }
 
