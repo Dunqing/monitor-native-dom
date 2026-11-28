@@ -289,6 +289,11 @@ const suites: Suite[] = [
           "should render correct items to the dom"
         ].map((test) => `<fixed-size-list /> > ${test}`)
       ),
+      ...["scrollTo method", "change event"].map((test) => ({
+        test: `Anchor.vue > ${test}`,
+        reason:
+          "relies on jsdom changing the hash a task after a link click; Chromium changes it at once, so the next test's Anchor mounts on the hash the previous one clicked"
+      })),
       {
         test: "avoid other test case affecting this test case > check strictly in single mode with first option",
         reason: "checkbox and radio checked state or change events"
