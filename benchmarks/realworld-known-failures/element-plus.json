@@ -66,7 +66,7 @@
       ]
     },
     {
-      "reason": "getComputedStyle of a detached element is empty in Chromium and happy-dom; the tests mount without attachTo, which jsdom styles. Visibility checks, the scrollbar mask's direction check, CSS variables and getComputedStyle-based size mocks then read \"\".",
+      "reason": "getComputedStyle of a detached element is empty in Chromium and happy-dom; the tests mount without attachTo, which jsdom styles. Visibility checks, the scrollbar mask's direction check, CSS variables and getComputedStyle-based size mocks then read \"\". The virtual scrollbar tests do not await their checks, so they fail as unhandled rejections.",
       "tests": [
         "Carousel > height is set to auto",
         "Carousel > set to automatic when item is of different height",
@@ -77,6 +77,8 @@
         "Divider.vue > line-solid",
         "Loading > parent's display is not block",
         "Scrollbar masks > hides horizontal masks when the viewport has no width",
+        "virtual scrollbar > horizontal inline style",
+        "virtual scrollbar > vertical inline style",
         "Scrollbar masks > does not reset end-reached state when the top mask hides",
         "Scrollbar masks > does not reset horizontal end-reached state when masks hide",
         "Scrollbar masks > does not use distance or reset end-reached state when hiding",
@@ -116,6 +118,10 @@
         "TableV2.vue > respects column flexShrink = 0"
       ],
       "bindingFeatures": ["stylo"]
+    },
+    {
+      "reason": "Elements reflect ARIA attributes as properties (ariaLabel, ariaExpanded, ariaSort), as in Chromium, so Vue sets TableV2's ariaLabel and ariaSort props through them and the attributes are aria-label and aria-sort. jsdom has no such properties, so Vue sets attributes named arialabel and ariasort, which the tests read.",
+      "tests": ["TableV2.vue > a11y > expand button", "TableV2.vue > a11y > sort button"]
     }
   ]
 }
