@@ -64,6 +64,58 @@
         "<fixed-size-grid /> > scroll testing > should scroll correctly",
         "Select > should trigger end-reached when dropdown scroll reaches bottom"
       ]
+    },
+    {
+      "reason": "getComputedStyle of a detached element is empty in Chromium and happy-dom; the tests mount without attachTo, which jsdom styles. Visibility checks, the scrollbar mask's direction check, CSS variables and getComputedStyle-based size mocks then read \"\".",
+      "tests": [
+        "Carousel > height is set to auto",
+        "Carousel > set to automatic when item is of different height",
+        "Header > header height",
+        "Aside > aside width",
+        "Footer > footer height",
+        "Divider.vue > line-dashed",
+        "Divider.vue > line-solid",
+        "Loading > parent's display is not block",
+        "Scrollbar masks > hides horizontal masks when the viewport has no width",
+        "Scrollbar masks > does not reset end-reached state when the top mask hides",
+        "Scrollbar masks > does not reset horizontal end-reached state when masks hide",
+        "Scrollbar masks > does not use distance or reset end-reached state when hiding",
+        "Scrollbar masks > hides horizontal masks without overflow (scrollWidth=0)",
+        "Scrollbar masks > hides horizontal masks without overflow (scrollWidth=100)",
+        "Scrollbar masks > hides horizontal masks without overflow (scrollWidth=200)",
+        "Scrollbar masks > hides horizontal masks without overflow (scrollWidth=201)",
+        "Scrollbar masks > positive RTL offsets with native=false > tracks physical edges with positive-ascending offsets",
+        "Scrollbar masks > positive RTL offsets with native=false > tracks physical edges with positive-descending offsets",
+        "Scrollbar masks > positive RTL offsets with native=true > tracks physical edges with positive-ascending offsets",
+        "Scrollbar masks > positive RTL offsets with native=true > tracks physical edges with positive-descending offsets",
+        "Scrollbar masks > supports RTL horizontal masks with native=false",
+        "Scrollbar masks > supports RTL horizontal masks with native=true",
+        "Scrollbar masks > supports a top mask independently with native=false",
+        "Scrollbar masks > supports a top mask independently with native=true",
+        "Scrollbar masks > supports manual updates with noresize",
+        "Scrollbar masks > tracks horizontal edges and switches mask modes with native=false",
+        "Scrollbar masks > tracks horizontal edges and switches mask modes with native=true",
+        "Scrollbar masks > tracks scrolling and fractional bottom positions with native=false",
+        "Scrollbar masks > tracks scrolling and fractional bottom positions with native=true",
+        "Scrollbar masks > tracks vertical edges and switches between vertical mask modes",
+        "Scrollbar masks > updates after view or wrap resizes",
+        "Scrollbar masks > stays hidden without vertical overflow (scrollHeight=0)",
+        "Scrollbar masks > stays hidden without vertical overflow (scrollHeight=100)",
+        "Scrollbar masks > stays hidden without vertical overflow (scrollHeight=200)",
+        "Scrollbar masks > updates after transitionend with noresize",
+        "Scrollbar masks > updates after animationend with noresize",
+        "Slider > range > marks"
+      ],
+      "bindingFeatures": ["stylo"]
+    },
+    {
+      "reason": "Inline styles serialize as Chromium does: row-gap and column-gap fold into gap: 0px 16px, calc(60vh - 0px) simplifies to calc(0px + 60vh), and flex-grow/flex-shrink/flex-basis fold into flex: 0 0 auto. The tests expect jsdom's serialization.",
+      "tests": [
+        "Space.vue > sizes",
+        "Table.vue > attributes > maxHeight uses special units",
+        "TableV2.vue > respects column flexShrink = 0"
+      ],
+      "bindingFeatures": ["stylo"]
     }
   ]
 }
