@@ -85,7 +85,7 @@ export function bindingFeatures(path: string): string[] {
   };
   const prototype = binding.NativeDocument?.prototype ?? {};
   const markers: [feature: string, method: string][] = [
-    ["stylo", "styloSetSheets"],
+    ["stylo", "styloQueueSheet"],
     ["layout", "layoutBox"]
   ];
   return markers
