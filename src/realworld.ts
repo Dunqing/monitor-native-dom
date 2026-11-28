@@ -1,5 +1,13 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -111,6 +119,13 @@ interface RunResult {
   runtimeWrapperKinds?: Record<string, number>;
   environmentError?: string;
   outputTail: string;
+  /**
+   * Every failing test Vitest's summary names, as "file > test" lines. The tail
+   * alone can hide them: long snapshot diffs push earlier failures out of it.
+   */
+  failedTests: string[];
+  /** The whole output of a failing run, under tmp/realworld. */
+  outputFile?: string;
 }
 
 interface NativeDomVitestProfile {
@@ -616,6 +631,15 @@ const suites: Suite[] = [
         "useSize > sets initial size from offsetWidth/offsetHeight on mount"
       ]),
       ...[
+        "resize handle in a deactivated <KeepAlive> page > should leave the hit test while deactivated and rejoin it when activated",
+        "resize handles in two documents > should leave a handle in another document out of hit testing"
+      ].map((test) => ({
+        test,
+        reason:
+          "moves the mouse to (0,0) and relies on jsdom's zero rects; real layout places the handle mid-viewport, as Chromium does",
+        bindingFeatures: ["layout"]
+      })),
+      ...[
         "update:openComplete > emits true and then false when there is no animation to wait for",
         "update:openComplete > emits nothing when the root unmounts"
       ].map((test) => ({
@@ -878,6 +902,15 @@ for (const suite of selectedSuites) {
     }
     if (result.exitCode !== 0) {
       console.error(result.outputTail);
+      if (result.failedTests.length > 0) {
+        console.error(`\n${result.failedTests.length} failing tests:`);
+        for (const test of result.failedTests) {
+          console.error(`  ${test}`);
+        }
+      }
+      if (result.outputFile) {
+        console.error(`full output: ${result.outputFile}`);
+      }
       process.exitCode = 1;
       break;
     }
@@ -1071,6 +1104,14 @@ function runSuite(
   });
   const wallMs = performance.now() - start;
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+  // Keep a failing run's whole output, with every failure's assertion.
+  let outputFile: string | undefined;
+  if (result.status !== 0) {
+    const directory = join(projectRoot, "tmp", "realworld");
+    mkdirSync(directory, { recursive: true });
+    outputFile = join(directory, `${suite.name}-${dom}-${index}.log`);
+    writeFileSync(outputFile, output);
+  }
   const nativeDomProfile = summarizeNativeDomProfiles(parseNativeDomProfiles(output));
   const runtimeProfile = summarizeRuntimeProfiles(parseRuntimeProfiles(output));
   return {
@@ -1084,8 +1125,22 @@ function runSuite(
     ...nativeDomProfile,
     ...environmentCheck(suite, dom, result.status, nativeDomProfile.nativeDomSetupCount ?? 0),
     ...runtimeProfile,
-    outputTail: tail(output, 80)
+    outputTail: tail(output, 80),
+    failedTests: failedTestLines(output),
+    outputFile
   };
+}
+
+// Vitest's summary lists each failure once as " FAIL  [|project| ]file > test".
+function failedTestLines(output: string): string[] {
+  const failed = new Set<string>();
+  for (const line of output.split("\n")) {
+    const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
+    if (match) {
+      failed.add(match[1].trim());
+    }
+  }
+  return [...failed];
 }
 
 function environmentModule(dom: DomEnvironment): string {

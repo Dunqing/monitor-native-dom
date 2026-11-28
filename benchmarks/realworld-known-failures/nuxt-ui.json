@@ -677,6 +677,14 @@
         "Tabs > renders with valueKey correctly",
         "Tabs > renders without content correctly"
       ]
+    },
+    {
+      "reason": "Inline styles serialize as Chromium does under Stylo, such as translate(0px, -200%) for translate(0, -200%); snapshots were recorded under happy-dom.",
+      "bindingFeatures": ["stylo"],
+      "tests": [
+        "Tooltip > renders with content slot correctly",
+        "Tooltip > renders with default slot correctly"
+      ]
     }
   ]
 }
