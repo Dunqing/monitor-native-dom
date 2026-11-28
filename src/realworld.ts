@@ -5,14 +5,17 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { analyzeOwnCost, type OwnCostProfile, packageClosure } from "./realworld-own-cost.js";
 import {
   bindingDiffersFrom,
+  findPackage,
   bindingFeatures,
   isDebugBinding,
   installedRuntime,
@@ -134,6 +137,30 @@ interface RunResult {
   outputFile?: string;
 }
 
+/** One CPU-profiled run of an --own-cost pass. */
+interface OwnCostRun extends OwnCostProfile {
+  suite: string;
+  dom: DomEnvironment;
+  index: number;
+  wallMs: number;
+  environmentMs?: number;
+}
+
+/** A suite's own cost under one DOM, from the timed and the profiled runs. */
+interface OwnCostSummary {
+  /** Median summed environment setup time of the timed runs. */
+  environmentMs: number;
+  /** Median DOM-library CPU time of the profiled runs, outside environment setup. */
+  domCpuMs: number;
+  /** Median of the profiled runs' domSelfCpuMs. */
+  domSelfCpuMs: number;
+  /** Median worker on-CPU time of the profiled runs. */
+  workerCpuMs: number;
+  profiledRuns: number;
+  /** environmentMs + domCpuMs. */
+  ownCostMs: number;
+}
+
 interface NativeDomVitestProfile {
   phase?: string;
   totalMs?: number;
@@ -173,6 +200,7 @@ const happyDomVitestEnvironment = join(
 );
 const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
 const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-phase-reporter.ts");
+const cpuProfileExit = join(projectRoot, "packages", "bench", "src", "realworld-cpu-prof-exit.cjs");
 
 const suites: Suite[] = [
   {
@@ -889,6 +917,7 @@ if (options.layout && !nativeBinding?.features.includes("layout")) {
   process.exit(1);
 }
 const results: RunResult[] = [];
+const ownCostRuns: OwnCostRun[] = [];
 
 for (const suite of selectedSuites) {
   if (!existsSync(suite.cwd)) {
@@ -938,40 +967,66 @@ for (const suite of selectedSuites) {
 
   for (const step of schedule) {
     const result = runSuite(suite, step.dom, step.index, suiteModules);
-    if (
-      result.exitCode !== 0 &&
-      // Unhandled errors still fail the run.
-      !/^\s+Errors\s+\d/m.test(result.outputTail) &&
-      onlyAcceptedFailures(suite, result.failedTests)
-    ) {
-      console.log(`  accepted known failures: ${result.failedTests.join(", ")}`);
-      result.exitCode = 0;
-    }
-    const label = step.warmup ? "warmup" : `run ${result.index}`;
-    console.log(`[${step.dom}] ${formatRun(label, result)}`);
-
-    if (result.environmentError) {
-      console.error(`${suite.name} [${step.dom}]: ${result.environmentError}`);
-      process.exitCode = 1;
+    if (!checkRun(suite, result, step.warmup ? "warmup" : `run ${result.index}`)) {
       break;
     }
-    if (result.exitCode !== 0) {
-      console.error(result.outputTail);
-      if (result.failedTests.length > 0) {
-        console.error(`\n${result.failedTests.length} failing tests:`);
-        for (const test of result.failedTests) {
-          console.error(`  ${test}`);
-        }
-      }
-      if (result.outputFile) {
-        console.error(`full output: ${result.outputFile}`);
-      }
-      process.exitCode = 1;
-      break;
-    }
-
     if (!step.warmup) {
       results.push(result);
+    }
+  }
+
+  // The profiled runs come after the timed ones, so the profiler's overhead
+  // stays out of the wall times, and alternate between environments the same
+  // way.
+  for (
+    let round = 0;
+    options.ownCost && !process.exitCode && round < options.ownCostRuns;
+    round++
+  ) {
+    for (let offset = 0; offset < doms.length && !process.exitCode; offset++) {
+      const dom = doms[(round + offset) % doms.length];
+      const directory = join(
+        projectRoot,
+        "tmp",
+        "realworld",
+        "cpu-prof",
+        `${suite.name}-${dom}-${round + 1}`
+      );
+      rmSync(directory, { recursive: true, force: true });
+      mkdirSync(directory, { recursive: true });
+      const result = runSuite(suite, dom, round + 1, suiteModules, {
+        NODE_OPTIONS: [
+          process.env.NODE_OPTIONS,
+          `--require=${cpuProfileExit}`,
+          "--cpu-prof",
+          `--cpu-prof-dir=${directory}`
+        ]
+          .filter(Boolean)
+          .join(" ")
+      });
+      if (!checkRun(suite, result, `profiled run ${round + 1}`)) {
+        break;
+      }
+      const profile = analyzeOwnCost(directory, domLibraryDirs(suite, dom, suiteModules));
+      if (profile.workerProfiles === 0) {
+        console.error(`${suite.name} [${dom}]: the profiled run wrote no worker CPU profile`);
+        process.exitCode = 1;
+        break;
+      }
+      ownCostRuns.push({
+        suite: suite.name,
+        dom,
+        index: round + 1,
+        wallMs: result.wallMs,
+        environmentMs: result.environmentMs,
+        ...profile
+      });
+      console.log(`[${dom}] ${formatOwnCostRun(profile)}`);
+      if (options.keepProfiles) {
+        console.log(`  profiles kept in ${directory}`);
+      } else {
+        rmSync(directory, { recursive: true, force: true });
+      }
     }
   }
 
@@ -983,12 +1038,26 @@ for (const suite of selectedSuites) {
 if (results.length > 0) {
   if (options.json) {
     console.log(
-      JSON.stringify({ nativeBinding, results, summaries: summarizeSuites(results) }, null, 2)
+      JSON.stringify(
+        {
+          nativeBinding,
+          results,
+          summaries: summarizeSuites(results),
+          ...(options.ownCost
+            ? { ownCost: { runs: ownCostRuns, suites: summarizeOwnCost(results, ownCostRuns) } }
+            : {})
+        },
+        null,
+        2
+      )
     );
   } else {
     printSummary(results);
     printComparison(results);
     printRuntimeHotPaths(results);
+    if (options.ownCost) {
+      printOwnCost(summarizeOwnCost(results, ownCostRuns));
+    }
   }
 }
 if (nativeBinding?.profile === "debug") {
@@ -1122,7 +1191,8 @@ function runSuite(
   suite: Suite,
   dom: DomEnvironment,
   index: number,
-  suiteModules: string | undefined
+  suiteModules: string | undefined,
+  extraEnv: Record<string, string> = {}
 ): RunResult {
   // Native-dom paths point into the shared install; use the suite's copy.
   const localPath = (path: string) => (suiteModules ? suiteInstallPath(path, suiteModules) : path);
@@ -1157,7 +1227,8 @@ function runSuite(
       ...(dom === "native-dom" && options.runtimeProfile ? { NATIVE_DOM_RUNTIME_STATS: "1" } : {}),
       ...(dom === "native-dom" && options.layout ? { NATIVE_DOM_LAYOUT: "1" } : {}),
       ...suite.env?.[dom],
-      ...options.env
+      ...options.env,
+      ...extraEnv
     },
     maxBuffer: 128 * 1024 * 1024
   });
@@ -1188,6 +1259,156 @@ function runSuite(
     failedTests: failedTestLines(output),
     outputFile
   };
+}
+
+// Logs a run and reports whether it passed, accepting known failures that run
+// in place. A failing run sets the exit code.
+function checkRun(suite: Suite, result: RunResult, label: string): boolean {
+  if (
+    result.exitCode !== 0 &&
+    // Unhandled errors still fail the run.
+    !/^\s+Errors\s+\d/m.test(result.outputTail) &&
+    onlyAcceptedFailures(suite, result.failedTests)
+  ) {
+    console.log(`  accepted known failures: ${result.failedTests.join(", ")}`);
+    result.exitCode = 0;
+  }
+  console.log(`[${result.dom}] ${formatRun(label, result)}`);
+
+  if (result.environmentError) {
+    console.error(`${suite.name} [${result.dom}]: ${result.environmentError}`);
+    process.exitCode = 1;
+    return false;
+  }
+  if (result.exitCode !== 0) {
+    console.error(result.outputTail);
+    if (result.failedTests.length > 0) {
+      console.error(`\n${result.failedTests.length} failing tests:`);
+      for (const test of result.failedTests) {
+        console.error(`  ${test}`);
+      }
+    }
+    if (result.outputFile) {
+      console.error(`full output: ${result.outputFile}`);
+    }
+    process.exitCode = 1;
+    return false;
+  }
+  return true;
+}
+
+// The package directories whose frames count as the DOM library's in an
+// --own-cost profile: the library the run's environment loads and the closure
+// of its dependencies.
+function domLibraryDirs(
+  suite: Suite,
+  dom: DomEnvironment,
+  suiteModules: string | undefined
+): string[] {
+  let root: string | undefined;
+  switch (dom) {
+    case "native-dom":
+      // @native-dom/vitest, the runtime and native-core, as the suite installs them.
+      root = suiteModules ? join(suiteModules, "@native-dom", "vitest") : undefined;
+      break;
+    case "happy-dom":
+      root = findPackage(dirname(happyDomVitestEnvironment), "happy-dom");
+      break;
+    case "jsdom": {
+      // Vitest's jsdom environment imports the jsdom its own package resolves.
+      const vitest = findPackage(suite.cwd, "vitest");
+      root = (vitest && findPackage(vitest, "jsdom")) ?? findPackage(suite.cwd, "jsdom");
+      break;
+    }
+  }
+  if (!root) {
+    throw new Error(`Could not find the ${dom} package for ${suite.name}`);
+  }
+  return packageClosure([root]);
+}
+
+function summarizeOwnCost(
+  results: RunResult[],
+  runs: OwnCostRun[]
+): Record<string, Partial<Record<DomEnvironment, OwnCostSummary>>> {
+  const summaries: Record<string, Partial<Record<DomEnvironment, OwnCostSummary>>> = {};
+  const median = (values: number[]) => summarize(values).median;
+  for (const [label, profiled] of groupResults(runs)) {
+    const [suite, dom] = splitSuiteLabel(label);
+    // Environment setup from the timed runs, which the profiler does not slow
+    // down; from the profiled runs when there were none.
+    const timed = results
+      .filter((result) => result.suite === suite && result.dom === dom)
+      .map((result) => result.environmentMs)
+      .filter((value): value is number => typeof value === "number");
+    const environment = timed.length > 0 ? timed : profiled.map((run) => run.environmentMs ?? 0);
+    const environmentMs = median(environment);
+    const domCpuMs = median(profiled.map((run) => run.domCpuMs));
+    summaries[suite] ??= {};
+    summaries[suite][dom] = {
+      environmentMs,
+      domCpuMs,
+      domSelfCpuMs: median(profiled.map((run) => run.domSelfCpuMs)),
+      workerCpuMs: median(profiled.map((run) => run.workerCpuMs)),
+      profiledRuns: profiled.length,
+      ownCostMs: environmentMs + domCpuMs
+    };
+  }
+  return summaries;
+}
+
+function printOwnCost(
+  summaries: Record<string, Partial<Record<DomEnvironment, OwnCostSummary>>>
+): void {
+  const rows: string[][] = [];
+  for (const [suite, byDom] of Object.entries(summaries)) {
+    const native = byDom["native-dom"];
+    for (const dom of domEnvironments) {
+      const summary = byDom[dom];
+      if (!summary) {
+        continue;
+      }
+      rows.push([
+        suite,
+        dom,
+        formatMs(summary.environmentMs),
+        formatMs(summary.domCpuMs),
+        formatMs(summary.domSelfCpuMs),
+        formatMs(summary.workerCpuMs),
+        formatMs(summary.ownCostMs),
+        native && dom !== "native-dom" && native.ownCostMs > 0
+          ? `${(summary.ownCostMs / native.ownCostMs).toFixed(2)}x`
+          : ""
+      ]);
+    }
+  }
+  if (rows.length > 0) {
+    printTable(
+      [
+        "suite",
+        "dom",
+        "env setup",
+        "dom cpu",
+        "dom self cpu",
+        "worker cpu",
+        "own cost",
+        "vs native"
+      ],
+      rows
+    );
+  }
+}
+
+function formatOwnCostRun(profile: OwnCostProfile): string {
+  return [
+    "own cost profile:",
+    `workers=${profile.workerProfiles}`,
+    `workerCpu=${formatMs(profile.workerCpuMs)}`,
+    `envSetupCpu=${formatMs(profile.environmentSetupCpuMs)}`,
+    `domCpu=${formatMs(profile.domCpuMs)}`,
+    `domSelfCpu=${formatMs(profile.domSelfCpuMs)}`,
+    `domInEnvSetup=${formatMs(profile.domInEnvironmentSetupCpuMs)}`
+  ].join(" ");
 }
 
 // Vitest's summary lists each failure once as " FAIL  [|project| ]file > test".
@@ -1513,6 +1734,10 @@ function parseArguments(args: string[]): {
   json: boolean;
   list: boolean;
   runtimeProfile: boolean;
+  /** Adds CPU-profiled runs that measure each DOM library's own cost. */
+  ownCost: boolean;
+  ownCostRuns: number;
+  keepProfiles: boolean;
   allowDebugBinding: boolean;
   /** Lays out native-dom windows (NATIVE_DOM_LAYOUT=1); needs a layout binding. */
   layout: boolean;
@@ -1528,6 +1753,9 @@ function parseArguments(args: string[]): {
     json: false,
     list: false,
     runtimeProfile: false,
+    ownCost: false,
+    ownCostRuns: 1,
+    keepProfiles: false,
     allowDebugBinding: false,
     layout: false,
     env: {} as Record<string, string>
@@ -1561,6 +1789,14 @@ function parseArguments(args: string[]): {
       parsed.runtimeProfile = true;
       continue;
     }
+    if (arg === "--own-cost") {
+      parsed.ownCost = true;
+      continue;
+    }
+    if (arg === "--keep-profiles") {
+      parsed.keepProfiles = true;
+      continue;
+    }
     if (arg === "--layout") {
       parsed.layout = true;
       continue;
@@ -1569,6 +1805,10 @@ function parseArguments(args: string[]): {
     switch (name) {
       case "--runs":
         parsed.runs = positiveInteger(value, "--runs");
+        break;
+      case "--own-cost-runs":
+        parsed.ownCost = true;
+        parsed.ownCostRuns = positiveInteger(value, "--own-cost-runs");
         break;
       case "--warmup":
         parsed.warmupRuns = positiveInteger(value, "--warmup");
@@ -1678,8 +1918,10 @@ function summarizeSuites(results: RunResult[]): Record<string, Record<string, Su
   return summaries;
 }
 
-function groupResults(results: RunResult[]): Map<string, RunResult[]> {
-  const bySuite = new Map<string, RunResult[]>();
+function groupResults<T extends { suite: string; dom: DomEnvironment }>(
+  results: T[]
+): Map<string, T[]> {
+  const bySuite = new Map<string, T[]>();
   for (const result of results) {
     const key = suiteLabel(result);
     const suiteResults = bySuite.get(key) ?? [];
@@ -1835,7 +2077,7 @@ function formatSpread(summary: Summary): string {
   return `${formatMs(summary.median)} (${formatMs(summary.min)}-${formatMs(summary.max)})`;
 }
 
-function suiteLabel(result: RunResult): string {
+function suiteLabel(result: { suite: string; dom: DomEnvironment }): string {
   return `${result.suite}\0${result.dom}`;
 }
 

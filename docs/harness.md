@@ -109,6 +109,26 @@ The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup
 
 Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, which for native-dom is the installed copy, or `jsdom` for Vitest's built-in environment). Where a suite's config sets an environment that `--environment` does not override, such as per-project environments, the suite runs a `vitest.native-dom.config.ts` that reads the latter. Those configs live in `benchmarks/realworld-configs/<suite>/`, and the harness copies them into the suite's directory before each suite. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
 
+### Own cost
+
+The real-world target in [`docs/design/defaults.md`](../../docs/design/defaults.md) ("Performance targets") is on native-dom's own cost, not wall time: Vitest's module loading takes most of the workers' CPU under every DOM and caps the wall-time ratio. A DOM library's own cost is Vitest's environment setup time plus the on-CPU time of samples with a DOM-library frame on the stack, both summed over workers.
+
+Every run reports the first part: `environmentMs` is the sum of Vitest's per-file `environmentLoad` (loading the environment module and its `setup`), printed as "env med" and kept in the JSON summaries. `--own-cost` adds the second. After the timed runs of each suite, the harness runs it once more per environment (`--own-cost-runs=N` for more, alternating as the timed runs do) with `NODE_OPTIONS="--cpu-prof --cpu-prof-dir=..."` and `src/realworld-cpu-prof-exit.cjs` preloaded, which exits workers on the SIGTERM Vitest's forks pool stops them with, so they write their profiles. `src/realworld-own-cost.ts` then reads the profiles of the processes that ran test files (those with a `runBaseTests` frame) and sums, per environment:
+
+- `workerCpuMs`: every sample except `(idle)`;
+- `domCpuMs`: samples with a frame from the DOM library on the stack, outside environment setup, whose time is already in `environmentMs`. Setup awaits module loading and the environment's promises, and their continuations run without Vitest's `setupBaseEnvironment` on the stack, so setup is told apart by time: in each worker, from its start, or from a sample under `setupBaseEnvironment` or `loadEnvironment`, until the first sample under the test runner (`runBaseTests`, `startTests`, `collectTests`, `runFiles`, `runSuite`, `runTest`, `callSuiteHook`). The library is the package the environment loads and the closure of its `dependencies`: `@native-dom/vitest`, `@native-dom/runtime` and `@native-dom/native-core` from the suite's install; the workspace's `happy-dom`; and the `jsdom` the suite's Vitest resolves. Native code reached through a binding, and Node builtins, count through the JavaScript frame that called them;
+- `domSelfCpuMs`: the part of `domCpuMs` whose nearest JavaScript frame is the library's. It leaves out callbacks the library runs, such as event listeners and observer callbacks, which `domCpuMs` counts because a library frame is on their stack;
+- `environmentSetupCpuMs` and `domInEnvironmentSetupCpuMs`: all samples, and DOM-library samples, before the runner starts, for reference. The first includes worker startup.
+
+Own cost is the median `environmentMs` of the timed runs plus the median `domCpuMs` of the profiled runs, and the profiled runs do not count toward wall times. Garbage collection samples carry no stack, so no DOM library is charged for them. The profiler slows the profiled runs, so their wall times are not timings. Profiles are deleted after they are read; `--keep-profiles` keeps them under `tmp/realworld/cpu-prof/`. The JSON report puts the profiled runs and the per-suite summaries under `ownCost`, and the text output prints an own-cost table.
+
+`bench:real:guard` prints an own-cost table for reports that have it: each suite's own cost per environment, the happy/native and jsdom/native ratios, and the gap to `ownCostTarget.minHappyNativeRatio` in `realworld-baselines.json` (2x): how much native-dom's own cost must fall to meet it. The target is aspirational and the guard does not fail on it; the wall budgets remain the regression gate.
+
+```sh
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json > /tmp/realworld.json
+pnpm bench:real:guard -- --report /tmp/realworld.json --suite tanstack-solid-query
+```
+
 ### tldraw
 
 The `tldraw-editor` and `tldraw-ui` suites (extended tier) run tldraw at commit `9a831f6d`. Both packages use jsdom by default; the harness overrides it with `--environment` for each DOM.

@@ -116,6 +116,8 @@ printTable(
   rows
 );
 
+printOwnCost(report, baseline, selectedSuites);
+
 if (failures.length > 0) {
   console.error("\nReal-world performance guard failed:");
   for (const failure of failures) {
@@ -326,4 +328,63 @@ Options:
   --baseline <path>       Baseline JSON path. Defaults to benchmarks/realworld-baselines.json.
   --suite <a,b>           Restrict to specific suites.
   --allow-missing         Skip suites missing from the report.`);
+}
+
+// Own cost (docs/design/defaults.md, "Performance targets"): environment
+// setup plus DOM-library CPU time, from a report made with --own-cost. The
+// target is aspirational, so this prints each suite's gap and never fails;
+// the wall budgets above remain the regression gate.
+function printOwnCost(report, baseline, suites) {
+  const target = baseline.ownCostTarget?.minHappyNativeRatio;
+  const ownCost = report.ownCost?.suites;
+  if (!ownCost) {
+    if (typeof target === "number") {
+      console.log("\nNo own-cost data in the report; run the harness with --own-cost to check it.");
+    }
+    return;
+  }
+  const rows = [];
+  for (const suite of suites) {
+    const native = ownCost[suite]?.["native-dom"];
+    const happy = ownCost[suite]?.["happy-dom"];
+    const jsdom = ownCost[suite]?.jsdom;
+    if (!native || (!happy && !jsdom)) {
+      continue;
+    }
+    const ratio = happy && native.ownCostMs > 0 ? happy.ownCostMs / native.ownCostMs : undefined;
+    // How far native-dom's own cost must fall to meet the target.
+    const gap =
+      typeof ratio === "number" && typeof target === "number"
+        ? native.ownCostMs - happy.ownCostMs / target
+        : undefined;
+    rows.push([
+      suite,
+      formatMs(native.ownCostMs),
+      `${formatMs(native.environmentMs)} + ${formatMs(native.domCpuMs)}`,
+      happy ? formatMs(happy.ownCostMs) : "-",
+      typeof ratio === "number" ? `${ratio.toFixed(2)}x` : "-",
+      jsdom ? formatMs(jsdom.ownCostMs) : "-",
+      jsdom && native.ownCostMs > 0 ? `${(jsdom.ownCostMs / native.ownCostMs).toFixed(2)}x` : "-",
+      typeof gap === "number" ? (gap <= 0 ? "met" : `-${formatMs(gap)}`) : "-"
+    ]);
+  }
+  if (rows.length === 0) {
+    return;
+  }
+  console.log(
+    `\nOwn cost: environment setup + DOM-library CPU, summed over workers. Target: happy/native >= ${typeof target === "number" ? `${target.toFixed(2)}x` : "-"} (not enforced).`
+  );
+  printTable(
+    [
+      "suite",
+      "native own",
+      "env + dom cpu",
+      "happy own",
+      "happy/native",
+      "jsdom own",
+      "jsdom/native",
+      "gap to target"
+    ],
+    rows
+  );
 }

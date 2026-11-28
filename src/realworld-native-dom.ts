@@ -152,7 +152,7 @@ function linkTree(source: string, target: string): void {
   }
 }
 
-function findPackage(start: string, name: string): string | undefined {
+export function findPackage(start: string, name: string): string | undefined {
   for (let directory = start; ; directory = dirname(directory)) {
     const candidate = join(directory, "node_modules", name);
     if (existsSync(join(candidate, "package.json"))) {
