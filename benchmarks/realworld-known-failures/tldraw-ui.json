@@ -1,0 +1,21 @@
+{
+  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either.",
+  "groups": [
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: mocks getBoundingClientRect for a zero-height palette; real layout gives it its height, as Chromium does.",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "CommandPaletteShell > bottom position > leaves the toolbar for the top on touch devices",
+        "CommandPaletteShell > bottom position > sits above a horizontal toolbar at its width",
+        "CommandPaletteShell > bottom position > updates its position and width when the toolbar or container resizes"
+      ]
+    },
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: fireEvent at client (0,0): with real bounds the 8 px body margin puts it on empty canvas, so the editor deselects, as in Chromium (order-dependent).",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "CommandPaletteShell > canvas click with selection before=false and after=true closes=false"
+      ]
+    }
+  ]
+}

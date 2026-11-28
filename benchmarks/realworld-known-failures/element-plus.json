@@ -1,0 +1,69 @@
+{
+  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either.",
+  "groups": [
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: mocks clientHeight/scrollHeight getters, then sets scrollTop on a box that does not scroll (no component CSS) or has no real overflow; Chromium clamps scrollTop to the real range.",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "InfiniteScroll > custom scroll distance",
+        "InfiniteScroll > limited scroll with `disabled` option",
+        "InfiniteScroll > scrollable container is document.documentElement",
+        "InfiniteScroll > scrollable container is the element to which the directive is bound",
+        "ScrollBar > both vertical and horizontal",
+        "ScrollBar > horizontal",
+        "ScrollBar > set scrollTop & scrollLeft",
+        "ScrollBar > should emit end-reached event foreach direction",
+        "ScrollBar > vertical",
+        "Scrollbar masks > does not reset end-reached state when the top mask hides",
+        "Scrollbar masks > does not reset horizontal end-reached state when masks hide",
+        "Scrollbar masks > does not use distance or reset end-reached state when hiding",
+        "Scrollbar masks > enables all four masks with a bare mask attribute",
+        "Scrollbar masks > hides horizontal masks without overflow (scrollWidth=0)",
+        "Scrollbar masks > hides horizontal masks without overflow (scrollWidth=100)",
+        "Scrollbar masks > hides horizontal masks without overflow (scrollWidth=200)",
+        "Scrollbar masks > hides horizontal masks without overflow (scrollWidth=201)",
+        "Scrollbar masks > positive RTL offsets with native=false > tracks physical edges with positive-ascending offsets",
+        "Scrollbar masks > positive RTL offsets with native=false > tracks physical edges with positive-descending offsets",
+        "Scrollbar masks > positive RTL offsets with native=true > tracks physical edges with positive-ascending offsets",
+        "Scrollbar masks > positive RTL offsets with native=true > tracks physical edges with positive-descending offsets",
+        "Scrollbar masks > supports RTL horizontal masks with native=false",
+        "Scrollbar masks > supports RTL horizontal masks with native=true",
+        "Scrollbar masks > supports a top mask independently with native=false",
+        "Scrollbar masks > supports a top mask independently with native=true",
+        "Scrollbar masks > supports manual updates with noresize",
+        "Scrollbar masks > tracks horizontal edges and switches mask modes with native=false",
+        "Scrollbar masks > tracks horizontal edges and switches mask modes with native=true",
+        "Scrollbar masks > tracks scrolling and fractional bottom positions with native=false",
+        "Scrollbar masks > tracks scrolling and fractional bottom positions with native=true",
+        "Scrollbar masks > tracks vertical edges and switches between vertical mask modes",
+        "Scrollbar masks > updates after view or wrap resizes"
+      ]
+    },
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: expects jsdom's zero geometry (caret mirror, append row, overflow detection); real layout follows Chromium.",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "Mention.vue > should ensure the cursor position is correct",
+        "Table.vue > show-overflow-tooltip should detect overflow under a subtle transform",
+        "Table.vue > table append is visible in viewport if height is 100%"
+      ]
+    },
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: stacks messages by offsetHeight, 0 in jsdom; real layout gives them heights.",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "Message on command > correct space when set offset",
+        "Message on command > it should render vnode function"
+      ]
+    },
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: scrolls a detached or mock-sized list; Chromium leaves scrollTop at 0 on a box-less element or clamps it to real layout.",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "<dynamic-size-list /> > scroll functionality > should emit end-reached when native scrolling reaches bottom",
+        "<fixed-size-grid /> > scroll testing > should scroll correctly",
+        "Select > should trigger end-reached when dropdown scroll reaches bottom"
+      ]
+    }
+  ]
+}

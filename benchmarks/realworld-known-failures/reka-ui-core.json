@@ -1,0 +1,50 @@
+{
+  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either.",
+  "groups": [
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: fails in Chromium too (ran the jsdom file in Chromium 153 with reka-ui's browser setup).",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "given a Carousel rendered on the server > renders snapCount and the controls from itemCount",
+        "given a Carousel that loses every slide > counts no snaps, whatever itemCount says",
+        "given a Carousel that loses slides > moves the current index onto the last remaining snap (fade: false)",
+        "given a Carousel that reports where it rests > emits settle once per change, with the new snap",
+        "given a Carousel that reports where it rests > sets the progress and the autoplay interval as CSS variables on the root",
+        "given a Carousel with autoplay > does not rotate when the user prefers reduced motion",
+        "given a Carousel with autoplay > leaves autoplay running when the page gets the wheel at an end",
+        "given a Carousel with autoplay > toggles rotation with the rotation control",
+        "given a Carousel with grouped indicators > gives two groups their own tab ids, and labels the panels by the first one",
+        "given a Carousel with grouped indicators > moves between the indicators with the arrows, Home and End, and shows their slide",
+        "given a Carousel with grouped indicators > points a tab at every slide of its snap",
+        "given a Carousel with grouped indicators > renders a tablist with the current indicator as its only tab stop",
+        "given a Carousel with grouped indicators > turns the slides into the tab panels its tabs control",
+        "given a Carousel with options > maps the arrow keys to the reading direction in RTL",
+        "given a Carousel with options > moves by groups with slidesToScroll",
+        "given a Carousel with options > uses the vertical arrow keys when vertical",
+        "given a Carousel with options > wraps around with loop",
+        "given a controlled Carousel > follows modelValue",
+        "given a controlled Carousel > starts on defaultValue",
+        "given a default Carousel > disables next on the last slide",
+        "given a default Carousel > goes back",
+        "given a default Carousel > goes to the next slide",
+        "given a default Carousel > ignores keys coming from inside a slide",
+        "given a default Carousel > jumps to an indicator",
+        "given a default Carousel > makes the viewport focusable and navigates with the keyboard",
+        "given a default Carousel > renders one indicator per snap, the current one marked",
+        "given a default Carousel > starts on the first slide with previous disabled",
+        "given nested Drawers > exposes its own height while no nested drawer is open, also after reopening",
+        "given nested Drawers > exposes the nested drawer height as `--drawer-frontmost-height` on the parent",
+        "given nested Drawers > falls back to its own height, never `0px`, once the nested drawer closes",
+        "resize handle hover state next to an iframe (issue #2893) > should keep the hover state on mouseout to a regular element",
+        "resize handle hover state next to an iframe (issue #2893) > should not interrupt a drag when the pointer passes over an iframe",
+        "scroll area thumb frame loop > extends the idle deadline on position changes without starting duplicate loops",
+        "scroll area thumb frame loop > keeps tracking scrollLeft changes without further scroll events",
+        "scroll area thumb frame loop > keeps tracking scrollTop changes without further scroll events",
+        "scroll area thumb frame loop > processes a position change before checking the idle deadline on a delayed frame",
+        "scroll area thumb frame loop > rebinds to a replacement viewport and cancels the old loop",
+        "scroll area thumb frame loop > restarts and tracks scrollLeft after an idle period",
+        "scroll area thumb frame loop > restarts and tracks scrollTop after an idle period"
+      ]
+    }
+  ]
+}

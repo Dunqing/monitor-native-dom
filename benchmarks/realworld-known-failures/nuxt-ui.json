@@ -685,6 +685,11 @@
         "Tooltip > renders with content slot correctly",
         "Tooltip > renders with default slot correctly"
       ]
+    },
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: pointer at a stubbed rect offset; real layout moves the card, as in Chromium.",
+      "bindingFeatures": ["layout"],
+      "tests": ["useSpotlight > positions the spotlight of a card"]
     }
   ]
 }
