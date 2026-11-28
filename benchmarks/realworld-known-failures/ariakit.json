@@ -1,0 +1,132 @@
+{
+  "source": "native-dom failures at ariakit 5ad09adb with the release binding (e2746ed); happy-dom, the project's default, passes every test.",
+  "groups": [
+    {
+      "reason": "label activation clicks a disabled control: @ariakit/test disables the input while it clicks the label, then clicks the input itself, so native-dom toggles it twice (Chromium skips the disabled control)",
+      "tests": [
+        "click forwards the gesture init from a label to its control",
+        "click forwards the pointer identity from a label to its control",
+        "click(label) fires the associated control's click only once",
+        "disables the other topics at the limit and tells why",
+        "enables the other topics again when a topic is cleared",
+        "follows the state of the items",
+        "names a card by its label and describes it by its description",
+        "names a checkbox group by its legend",
+        "names a field by its label and describes it by its description",
+        "names each amenity with its word, not its icon, and toggles it",
+        "names each photo with its label, not its picture",
+        "names the cards of a grid by the group around it",
+        "shows all roles without a filter",
+        "shows the roles of the checked teams",
+        "supports a custom visually hidden checkbox",
+        "supports uncontrolled, controlled, store, and valued checkboxes",
+        "toggles each checkbox on its own",
+        "toggles the other categories",
+        "turns a card's switch on and off with a click on the card",
+        "turns a switch on and off with a click on its label"
+      ]
+    },
+    {
+      "reason": "role or accessible name query fails: testing-library computes them from styles (pseudo-element content, visibility) that native-dom resolves from the loaded stylesheets and happy-dom ignores (needs triage against Chromium)",
+      "tests": [
+        "describes a link by its description without ids",
+        "filters one list and names each tab with its count",
+        "focus trap elements can redirect focus",
+        "keeps a bare fragment label separate from its description and badge",
+        "keeps a disclosure badge beside the label without a description",
+        "keeps a disclosure step's checked state in its name",
+        "keeps a trailing badge beside the label",
+        "keeps button slots accessible unless explicitly hidden",
+        "keeps the Arabic version in its own group",
+        "marks the answers with words after a wrong check",
+        "moves focus into the next question and back to the answer",
+        "names the status of each day and time in words",
+        "preserves explicit aria-labelledby when aria-label is passed",
+        "preserves render replacement and framework wrapping",
+        "reads the badge after the add-on name and the price last",
+        "reads the badge after the plan name and the price as a description",
+        "sends the answers as a reply and changes them",
+        "tells why a card is disabled and skips it with the arrow keys",
+        "typing on the textarea"
+      ]
+    },
+    {
+      "reason": "combobox select renderer: the framework setup hook times out under native-dom (cause not yet found)",
+      "tests": [
+        "ComboboxRenderer > forwards horizontal orientation to the item layout",
+        "ComboboxRenderer > sets sequential option positions across groups and leaves",
+        "SelectRenderer > forwards horizontal orientation to the item layout",
+        "SelectRenderer > sets sequential option positions across groups and leaves",
+        "renders every selected value when options share a value"
+      ]
+    },
+    {
+      "reason": "Scroll lock measures the scrollbar as innerWidth - documentElement.clientWidth: happy-dom's clientWidth is 0, native-dom's is the viewport width, as in Chromium without a scrollbar, so no gutter or padding is added",
+      "tests": [
+        "fall back to body padding without scrollbar-gutter support",
+        "fallback scroll lock also hides the html overflow",
+        "scroll lock preserves the html element's inline overflow-y",
+        "show dialog and hide with escape",
+        "show nested dialog and hide with escape",
+        "show nested dismiss dialog and hide with escape",
+        "show nested no backdrop dialog and hide by clicking outside",
+        "show nested no portal dialog and hide with escape",
+        "show nested no portal portal dialog and hide with escape",
+        "show nested unmount dialog and hide with escape",
+        "show sibling dialog and hide with escape",
+        "show sibling dismiss dialog and hide with escape",
+        "show sibling dismiss unmount dialog and hide with escape",
+        "show sibling no backdrop dialog and hide by clicking outside",
+        "show sibling no portal dialog and hide with escape",
+        "show sibling no portal portal dialog and hide with escape",
+        "show sibling unmount dialog and hide with escape"
+      ]
+    },
+    {
+      "reason": "validationMessage is always empty, so native constraint messages are missing",
+      "tests": [
+        "fix error on change",
+        "focus on input with error on submit",
+        "preserves native validation messages for input controls",
+        "preserves native validation messages for select controls",
+        "preserves native validation messages for textarea controls",
+        "show error on blur",
+        "show error on submit",
+        "show error on tabbing through select button",
+        "show error only on blur both the select button and the popover",
+        "submit button is disabled when the form becomes invalid",
+        "submit failed",
+        "validation on async input",
+        "validation on sync input"
+      ]
+    },
+    {
+      "reason": "Solid warns \"multiple instances of Solid\" under native-dom only (cause not yet found); the warning comes from a module import and lands on whichever test runs first, so these run in place",
+      "runInPlace": true,
+      "tests": [
+        "documented zero-argument Solid hooks return usable props",
+        "focus trap elements participate in tab order",
+        "render horizontal separator",
+        "renders native Role helpers and forwards refs and props",
+        "resets a function-typed ref to its initial value",
+        "uses aria-label instead of GroupLabel for the group name"
+      ]
+    },
+    {
+      "reason": "Enter on an image submitter submits the form twice",
+      "tests": [
+        "press.Enter activates an image submitter for implicit submission",
+        "press.Enter does not resubmit an image submitter after validation",
+        "press.Enter submits an image submitter before queued click microtasks"
+      ]
+    },
+    {
+      "reason": "native-dom-only failure, cause not yet classified",
+      "tests": ["keeps the keyboard event constructor's contract while patching it"]
+    },
+    {
+      "reason": "PointerEvent.getCoalescedEvents is missing",
+      "tests": ["fireClickEvent resets the pointer contact the caller passes"]
+    }
+  ]
+}

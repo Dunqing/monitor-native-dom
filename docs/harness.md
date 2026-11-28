@@ -99,7 +99,7 @@ Before timing native-dom, the harness loads `@native-dom/native-core` the way th
 
 ### Known failures
 
-A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock. Suites with many known failures keep them in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason, and the harness adds them to the suite's list. A group with `"runInPlace": true` runs its tests instead of skipping them and accepts their failures, for tests whose failure depends on what ran before them in the file, where skipping one moves the failure to the next.
+A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock. Suites with many known failures keep them in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason, and the harness adds them to the suite's list. A group with `"runInPlace": true` runs its tests instead of skipping them and accepts their failures, for tests whose failure depends on what ran before them in the file, where skipping one moves the failure to the next. A group can list `patterns` instead of `tests`: regular expressions that must match a whole name, for shared tests that fail under every component of a suite, where listing each name would pass the command-line length limit.
 
 An entry can name `bindingFeatures`, such as `["layout"]` or `["stylo"]`, for tests that fail only with that feature: it then applies only when the run uses a binding with all of them. The harness reads the features from the NativeDocument methods those builds add, and prints them on the binding line. Layout counts only when the run lays windows out: the environments keep layout off by default, even on a layout binding, and `--layout` turns it on by passing `NATIVE_DOM_LAYOUT=1` to native-dom runs. `--layout` is refused on a binding without the feature, and the binding line reads "layout on" or "layout off". A failing run prints every failing test and writes its whole output to `tmp/realworld/<suite>-<dom>-<run>.log`.
 
@@ -171,6 +171,31 @@ git clone https://github.com/unovue/reka-ui && (cd reka-ui && git checkout 0f0df
 ```
 
 Their `knownFailures` list native-dom's failures at those commits; jsdom passes every test. `element-plus` also excludes the select and autocomplete test files, which pin happy-dom in a docblock and would run it under every label.
+
+### MUI, Lexical, VueUse, Ariakit and Mantine
+
+These suites (extended tier) were added together. Each is pinned to a commit, installed with its own lockfile and `--ignore-scripts`, and runs on Vitest 5 except Mantine, which runs on Jest 30.
+
+| Suite          | Repository and commit         | Runs                                                        | Environments          |
+| -------------- | ----------------------------- | ----------------------------------------------------------- | --------------------- |
+| `mui-material` | mui/material-ui `a26374c0`    | `packages/mui-material`, with `TZ=UTC`                      | native-dom, jsdom     |
+| `lexical`      | facebook/lexical `b753a6ad`   | the `unit` project, through a config in `realworld-configs` | native-dom, jsdom     |
+| `vueuse`       | vueuse/vueuse `6680e578`      | the `unit` project, through a config in `realworld-configs` | all three             |
+| `ariakit`      | ariakit/ariakit `5ad09adb`    | the `dom`, `react` and `solid` projects, through a config   | native-dom, happy-dom |
+| `mantine`      | mantinedev/mantine `49e2bcbf` | every Jest test, `--testEnvironment` per environment        | native-dom, jsdom     |
+
+```sh
+cd /tmp/native-dom-realworld
+git clone https://github.com/mui/material-ui mui && (cd mui && git checkout a26374c0ffa5e7e574ca2bea93fe6770d414bfe3 && corepack pnpm install --frozen-lockfile --ignore-scripts)
+git clone https://github.com/facebook/lexical && (cd lexical && git checkout b753a6ad65674e06784459fb7e63bdd2b1850788 && corepack pnpm install --frozen-lockfile --ignore-scripts)
+git clone https://github.com/vueuse/vueuse && (cd vueuse && git checkout 6680e578f1499c2071dcbf2c8e94dd0aa235745c && corepack pnpm install --frozen-lockfile --ignore-scripts)
+git clone https://github.com/ariakit/ariakit && (cd ariakit && git checkout 5ad09adbacaeedf770ff40c395d2e7285b28db7c && corepack pnpm install --frozen-lockfile --ignore-scripts)
+git clone https://github.com/mantinedev/mantine && (cd mantine && git checkout 49e2bcbfe10f2b231370cd7761d7e777dcca5f16 && corepack yarn install --immutable)
+```
+
+- `lexical` leaves out `packages/lexical-y`, which pins jsdom in docblocks, and `packages/lexical-devtools`, which needs the tsconfig WXT generates in a postinstall step. Vitest's `--exclude` does not reach projects, so the config sets both.
+- `ariakit` leaves out `*.jsdom.test` files the same way. Its happy-dom settings need happy-dom 21, so its happy-dom runs use Vitest's built-in environment with the suite's own happy-dom (`ownHappyDom`); 196 tests rely on happy-dom, so it has no jsdom command.
+- `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns are empty, and `--own-cost` does not cover it: the profile analysis recognizes Vitest workers only.
 
 ### Regression guard
 

@@ -21,6 +21,7 @@ import {
   installedRuntime,
   linkNativeDomForSuite,
   nativeDomInstallRoot,
+  nativeDomJestEnvironment,
   nativeDomVitestEnvironment,
   projectRoot,
   realworldRoot,
@@ -54,6 +55,17 @@ interface Suite {
   excludedFiles?: { glob: string; reason: string }[];
   /** Set for suites that never load a DOM, so native-dom runs set up nothing. */
   withoutDom?: boolean;
+  /**
+   * The suite's test runner; Vitest when unset. Jest suites run through
+   * @native-dom/jest-environment and report no Vitest phases or setup profiles.
+   */
+  runner?: "vitest" | "jest";
+  /**
+   * Run happy-dom runs on Vitest's built-in happy-dom environment with the
+   * suite's own happy-dom, for suites whose settings the harness's happy-dom
+   * does not know.
+   */
+  ownHappyDom?: boolean;
   description: string;
 }
 
@@ -73,6 +85,12 @@ interface KnownFailure {
    * one only moves the failure to the next test.
    */
   runInPlace?: boolean;
+  /**
+   * Treat `test` as a regular expression that must match the whole name, for
+   * suites whose shared tests fail under every component; listing each name
+   * would exceed the command-line length limit.
+   */
+  pattern?: boolean;
 }
 
 // Tests calibrated to jsdom's zero geometry that fail once the binding lays the
@@ -201,6 +219,75 @@ const happyDomVitestEnvironment = join(
 const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
 const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-phase-reporter.ts");
 const cpuProfileExit = join(projectRoot, "packages", "bench", "src", "realworld-cpu-prof-exit.cjs");
+
+// Mantine test files left out of every environment, as path regexps under
+// packages/; see the mantine suite's excludedFiles.
+const mantineCrashFiles = [
+  // Each crashed one run of eight; the crash depends on timing, and other
+  // React test files can hit it until the environment keeps window defined.
+  "@mantine/core/src/components/Collapse/Collapse\\.test\\.tsx",
+  "@mantine/emoji/src/components/EmojiPicker/EmojiPicker\\.test\\.tsx",
+  "@mantine/charts/src/AreaChart/AreaChart\\.test\\.tsx",
+  "@mantine/charts/src/BarChart/BarChart\\.test\\.tsx",
+  "@mantine/charts/src/BubbleChart/BubbleChart\\.test\\.tsx",
+  "@mantine/charts/src/CandlestickChart/CandlestickChart\\.test\\.tsx",
+  "@mantine/charts/src/CompositeChart/CompositeChart\\.test\\.tsx",
+  "@mantine/charts/src/DonutChart/DonutChart\\.test\\.tsx",
+  "@mantine/charts/src/FunnelChart/FunnelChart\\.test\\.tsx",
+  "@mantine/charts/src/LineChart/LineChart\\.test\\.tsx",
+  "@mantine/charts/src/PieChart/PieChart\\.test\\.tsx",
+  "@mantine/charts/src/RadarChart/RadarChart\\.test\\.tsx",
+  "@mantine/charts/src/RadialBarChart/RadialBarChart\\.test\\.tsx",
+  "@mantine/charts/src/SankeyChart/SankeyChart\\.test\\.tsx",
+  "@mantine/charts/src/ScatterChart/ScatterChart\\.test\\.tsx",
+  "@mantine/charts/src/Sparkline/Sparkline\\.test\\.tsx",
+  "@mantine/charts/src/SunburstChart/SunburstChart\\.test\\.tsx",
+  "@mantine/code-highlight/src/CodeHighlightProvider/CodeHighlightProvider\\.test\\.tsx",
+  "@mantine/core/src/components/ColorInput/ColorInput\\.disabled\\.test\\.tsx",
+  "@mantine/core/src/components/ColorInput/ColorInput\\.test\\.tsx",
+  "@mantine/core/src/components/ComboboxPopover/ComboboxPopover\\.test\\.tsx",
+  "@mantine/core/src/components/MultiSelect/MultiSelect\\.test\\.tsx",
+  "@mantine/core/src/components/PhoneInput/PhoneInput\\.test\\.tsx",
+  "@mantine/core/src/components/Scroller/Scroller\\.test\\.tsx",
+  "@mantine/core/src/components/Select/Select\\.test\\.tsx",
+  "@mantine/core/src/components/Slider/RangeSlider/RangeSlider\\.test\\.tsx",
+  "@mantine/core/src/components/TagsInput/TagsInput\\.test\\.tsx",
+  "@mantine/core/src/components/Tooltip/Tooltip\\.test\\.tsx",
+  "@mantine/core/src/components/Tour/Tour\\.test\\.tsx",
+  "@mantine/core/src/components/TreeSelect/TreeSelect\\.test\\.tsx",
+  "@mantine/dates/src/components/DateInput/DateInput\\.test\\.tsx",
+  "@mantine/dates/src/components/DatePickerInput/DatePickerInput\\.disabled\\.test\\.tsx",
+  "@mantine/dates/src/components/MonthPickerInput/MonthPickerInput\\.test\\.tsx",
+  "@mantine/dates/src/components/QuarterPickerInput/QuarterPickerInput\\.test\\.tsx",
+  "@mantine/dates/src/components/WeekPickerInput/WeekPickerInput\\.test\\.tsx",
+  "@mantine/dates/src/components/YearPickerInput/YearPickerInput\\.test\\.tsx",
+  "@mantine/emoji/src/components/EmojiPickerInput/EmojiPickerInput\\.test\\.tsx",
+  "@mantine/hooks/src/use-mask/use-mask\\.test\\.ts",
+  "@mantine/hooks/src/use-scroller/use-scroller\\.test\\.tsx"
+];
+const mantineActFiles = [
+  "@mantine/code-highlight/src/JsonViewer/JsonViewer\\.test\\.tsx",
+  "@mantine/core/src/components/Autocomplete/Autocomplete\\.test\\.tsx",
+  "@mantine/core/src/components/Cascader/Cascader\\.test\\.tsx",
+  "@mantine/core/src/components/HoverCard/HoverCard\\.test\\.tsx",
+  "@mantine/core/src/components/Mentions/Mentions\\.test\\.tsx",
+  "@mantine/core/src/components/Menu/Menu\\.test\\.tsx",
+  "@mantine/core/src/components/Menubar/Menubar\\.test\\.tsx",
+  "@mantine/core/src/components/PhoneInput/PhoneInput\\.extension\\.test\\.tsx",
+  "@mantine/core/src/components/Popover/Popover\\.test\\.tsx",
+  "@mantine/dates/src/components/DatePickerInput/DatePickerInput\\.test\\.tsx",
+  "@mantine/dates/src/components/DateTimePicker/DateTimePicker\\.test\\.tsx",
+  "@mantine/dates/src/components/PickerInputBase/PickerInputBase\\.test\\.tsx",
+  "@mantine/emoji/src/components/EmojiPickerPopover/EmojiPickerPopover\\.test\\.tsx",
+  "@mantine/schedule/src/components/MonthView/MonthView\\.test\\.tsx",
+  "@mantine/schedule/src/components/MoreEvents/MoreEvents\\.test\\.tsx",
+  "@mantine/schedule/src/components/ScheduleHeader/MonthYearSelect/MonthYearSelect\\.test\\.tsx",
+  "@mantine/schedule/src/components/YearView/YearView\\.test\\.tsx"
+];
+
+function mantineFiles(files: string[]): string {
+  return `/packages/(?:${files.join("|")})$`;
+}
 
 const suites: Suite[] = [
   {
@@ -869,6 +956,73 @@ const suites: Suite[] = [
     commands: vitestCommands([], ["native-dom", "jsdom"])
   },
   {
+    name: "mui-material",
+    ecosystem: "react",
+    tier: "extended",
+    cwd: join(defaultRoot, "mui", "packages", "mui-material"),
+    description: "MUI's @mui/material tests at a26374c0, overriding its default jsdom.",
+    // The package's test:unit script sets TZ=UTC.
+    env: Object.fromEntries(domEnvironments.map((dom) => [dom, { TZ: "UTC" }])),
+    // No happy-dom command: the project tests on jsdom, and 256 tests fail on happy-dom.
+    commands: vitestCommands([], ["native-dom", "jsdom"])
+  },
+  {
+    name: "lexical",
+    ecosystem: "react",
+    tier: "extended",
+    cwd: join(defaultRoot, "lexical"),
+    // The config leaves out packages/lexical-y, which pins jsdom in docblocks.
+    description: "Lexical's unit project at b753a6ad, overriding its default jsdom.",
+    // No happy-dom command: 304 tests fail on happy-dom, which also takes four times as long.
+    commands: realworldConfigCommands(["native-dom", "jsdom"])
+  },
+  {
+    name: "vueuse",
+    ecosystem: "vue",
+    tier: "extended",
+    cwd: join(defaultRoot, "vueuse"),
+    description: "VueUse's unit project at 6680e578, overriding its default jsdom.",
+    commands: realworldConfigCommands()
+  },
+  {
+    name: "ariakit",
+    ecosystem: "react",
+    tier: "extended",
+    cwd: join(defaultRoot, "ariakit"),
+    // The config leaves out *.jsdom.test files, which pin jsdom in docblocks.
+    // Its happy-dom settings need happy-dom 21, newer than the harness's.
+    ownHappyDom: true,
+    description:
+      "Ariakit's dom, react and solid projects at 5ad09adb, overriding its default happy-dom.",
+    // No jsdom command: 196 tests rely on happy-dom, the project's default.
+    commands: realworldConfigCommands(["native-dom", "happy-dom"])
+  },
+  {
+    name: "mantine",
+    ecosystem: "react",
+    tier: "extended",
+    runner: "jest",
+    cwd: join(defaultRoot, "mantine"),
+    description: "Mantine's Jest tests at 49e2bcbf, overriding its default jsdom.",
+    excludedFiles: [
+      {
+        glob: String.raw`schedule/src/.*(\.dst\.test|get-slot-label-date\.test)\.tsx?$`,
+        reason: "pins a jsdom-based timezone environment in a docblock"
+      },
+      {
+        glob: mantineFiles(mantineCrashFiles),
+        reason:
+          "crashes the Jest worker under native-dom: teardown removes window while React's scheduler still has a task queued, which then throws a ReferenceError"
+      },
+      {
+        glob: mantineFiles(mantineActFiles),
+        reason:
+          "logs act() warnings under native-dom, which Mantine's setup turns into failures of whichever test runs next: Floating UI and ScrollArea reposition against native-dom's 1024x768 viewport, as in Chromium, where jsdom's 0x0 viewport changes nothing"
+      }
+    ],
+    commands: jestCommands([])
+  },
+  {
     name: "tanstack-query-core",
     ecosystem: "non-ui",
     tier: "extended",
@@ -889,13 +1043,20 @@ for (const suite of suites) {
     continue;
   }
   const { groups } = JSON.parse(readFileSync(file, "utf8")) as {
-    groups: { reason: string; tests: string[]; bindingFeatures?: string[]; runInPlace?: boolean }[];
+    groups: {
+      reason: string;
+      tests?: string[];
+      patterns?: string[];
+      bindingFeatures?: string[];
+      runInPlace?: boolean;
+    }[];
   };
   suite.knownFailures = [
     ...(suite.knownFailures ?? []),
-    ...groups.flatMap(({ reason, tests, bindingFeatures, runInPlace }) =>
-      tests.map((test) => ({ test, reason, bindingFeatures, runInPlace }))
-    )
+    ...groups.flatMap(({ reason, tests = [], patterns = [], bindingFeatures, runInPlace }) => [
+      ...tests.map((test) => ({ test, reason, bindingFeatures, runInPlace })),
+      ...patterns.map((test) => ({ test, reason, bindingFeatures, pattern: true }))
+    ])
   ];
 }
 
@@ -939,7 +1100,11 @@ for (const suite of selectedSuites) {
   console.log(`\n${suite.name} [${doms.join(", ")}]`);
   copySuiteConfigs(suite);
   const suiteModules = doms.includes("native-dom")
-    ? linkNativeDomForSuite(suite.name, suite.cwd)
+    ? linkNativeDomForSuite(
+        suite.name,
+        suite.cwd,
+        suite.runner === "jest" ? "jest-environment-node" : "vitest"
+      )
     : undefined;
   for (const file of suite.excludedFiles ?? []) {
     console.log(`  excluded in every environment: ${file.glob} (${file.reason})`);
@@ -1187,6 +1352,30 @@ function vitestCommands(
   return Object.fromEntries(doms.map((dom) => [dom, command(environmentModule(dom))]));
 }
 
+// Jest suites name the environment with --testEnvironment, which overrides
+// the project's config. No happy-dom command: @happy-dom/jest-environment is
+// not part of these projects' installs.
+function jestCommands(
+  paths: string[],
+  doms: DomEnvironment[] = ["native-dom", "jsdom"]
+): Partial<Record<DomEnvironment, string[]>> {
+  const environment = (dom: DomEnvironment) =>
+    dom === "native-dom" ? nativeDomJestEnvironment : "jest-environment-jsdom";
+  return Object.fromEntries(
+    doms.map((dom) => [
+      dom,
+      [
+        "node",
+        "node_modules/jest/bin/jest.js",
+        "--ci",
+        "--testEnvironment",
+        environment(dom),
+        ...paths
+      ]
+    ])
+  );
+}
+
 function runSuite(
   suite: Suite,
   dom: DomEnvironment,
@@ -1201,14 +1390,27 @@ function runSuite(
     throw new Error(`Suite ${suite.name} does not define a ${dom} command`);
   }
   const [command, ...configuredArgs] = configuredCommand.map(localPath);
-  const args = configuredArgs.includes("vitest")
-    ? [
-        ...configuredArgs,
-        ...knownFailureArgs(suite),
-        ...(suite.excludedFiles ?? []).flatMap((file) => ["--exclude", file.glob]),
-        `--reporter=${phaseReporter}`
-      ]
-    : configuredArgs;
+  const args =
+    suite.runner === "jest"
+      ? [
+          ...configuredArgs,
+          ...knownFailureArgs(suite),
+          // Jest's excludedFiles globs are path regexps. The flag replaces the
+          // config's ignore patterns, so node_modules is ignored again.
+          ...(suite.excludedFiles?.length
+            ? ["/node_modules/", ...suite.excludedFiles.map((file) => file.glob)].flatMap(
+                (pattern) => ["--testPathIgnorePatterns", pattern]
+              )
+            : [])
+        ]
+      : configuredArgs.includes("vitest")
+        ? [
+            ...configuredArgs,
+            ...knownFailureArgs(suite),
+            ...(suite.excludedFiles ?? []).flatMap((file) => ["--exclude", file.glob]),
+            `--reporter=${phaseReporter}`
+          ]
+        : configuredArgs;
   const start = performance.now();
   const result = spawnSync(command, args, {
     cwd: suite.cwd,
@@ -1223,7 +1425,8 @@ function runSuite(
       // the --environment flag does not apply, such as Vitest projects that set
       // their own environment.
       NATIVE_DOM_REALWORLD_DOM: dom,
-      NATIVE_DOM_REALWORLD_ENVIRONMENT: localPath(environmentModule(dom)),
+      NATIVE_DOM_REALWORLD_ENVIRONMENT:
+        dom === "happy-dom" && suite.ownHappyDom ? "happy-dom" : localPath(environmentModule(dom)),
       ...(dom === "native-dom" && options.runtimeProfile ? { NATIVE_DOM_RUNTIME_STATS: "1" } : {}),
       ...(dom === "native-dom" && options.layout ? { NATIVE_DOM_LAYOUT: "1" } : {}),
       ...suite.env?.[dom],
@@ -1256,7 +1459,7 @@ function runSuite(
     ...environmentCheck(suite, dom, result.status, nativeDomProfile.nativeDomSetupCount ?? 0),
     ...runtimeProfile,
     outputTail: tail(output, 80),
-    failedTests: failedTestLines(output),
+    failedTests: suite.runner === "jest" ? failedJestTests(output) : failedTestLines(output),
     outputFile
   };
 }
@@ -1308,15 +1511,26 @@ function domLibraryDirs(
   let root: string | undefined;
   switch (dom) {
     case "native-dom":
-      // @native-dom/vitest, the runtime and native-core, as the suite installs them.
-      root = suiteModules ? join(suiteModules, "@native-dom", "vitest") : undefined;
+      // @native-dom/vitest (or jest-environment), the runtime and native-core,
+      // as the suite installs them.
+      root = suiteModules
+        ? join(suiteModules, "@native-dom", suite.runner === "jest" ? "jest-environment" : "vitest")
+        : undefined;
       break;
-    case "happy-dom":
-      root = findPackage(dirname(happyDomVitestEnvironment), "happy-dom");
+    case "happy-dom": {
+      const vitest = suite.ownHappyDom ? findPackage(suite.cwd, "vitest") : undefined;
+      root = vitest
+        ? (findPackage(vitest, "happy-dom") ?? findPackage(suite.cwd, "happy-dom"))
+        : findPackage(dirname(happyDomVitestEnvironment), "happy-dom");
       break;
+    }
     case "jsdom": {
-      // Vitest's jsdom environment imports the jsdom its own package resolves.
-      const vitest = findPackage(suite.cwd, "vitest");
+      // Vitest's (or jest-environment-jsdom's) jsdom environment imports the
+      // jsdom its own package resolves.
+      const vitest = findPackage(
+        suite.cwd,
+        suite.runner === "jest" ? "jest-environment-jsdom" : "vitest"
+      );
       root = (vitest && findPackage(vitest, "jsdom")) ?? findPackage(suite.cwd, "jsdom");
       break;
     }
@@ -1423,6 +1637,26 @@ function failedTestLines(output: string): string[] {
   return [...failed];
 }
 
+// Jest prints "● describe › test" headers for each failure. They are turned
+// into "file > describe > test" names, as failedTestLines gives for Vitest,
+// using the FAIL line of the file they follow.
+function failedJestTests(output: string): string[] {
+  const failed = new Set<string>();
+  let file = "";
+  for (const line of output.split("\n")) {
+    const fileMatch = /^FAIL +(\S+)/.exec(line);
+    if (fileMatch) {
+      file = fileMatch[1];
+      continue;
+    }
+    const match = /^ {2}● (.+ › .+|[^›]+)$/.exec(line);
+    if (match && !match[1].startsWith("Console")) {
+      failed.add(`${file} > ${match[1].trim().split(" › ").join(" > ")}`);
+    }
+  }
+  return [...failed];
+}
+
 function environmentModule(dom: DomEnvironment): string {
   switch (dom) {
     case "native-dom":
@@ -1448,7 +1682,15 @@ function environmentCheck(
       environmentError: `${nativeDomSetups} test files set up native-dom in a ${dom} run; the suite's config overrides --environment`
     };
   }
-  if (dom === "native-dom" && nativeDomSetups === 0 && exitCode === 0 && !suite.withoutDom) {
+  if (
+    dom === "native-dom" &&
+    nativeDomSetups === 0 &&
+    exitCode === 0 &&
+    !suite.withoutDom &&
+    // @native-dom/jest-environment prints no setup profiles; the command names
+    // the environment with --testEnvironment, which a Jest config cannot override.
+    suite.runner !== "jest"
+  ) {
     return {
       environmentError:
         "no test file set up native-dom in a native-dom run; the suite's config overrides --environment"
@@ -1484,9 +1726,19 @@ function knownFailureArgs(suite: Suite): string[] {
   if (knownFailures.length === 0) {
     return [];
   }
+  // Jest matches the pattern against the describe blocks and test title
+  // joined by spaces, not by " > ".
+  const separator = suite.runner === "jest" ? " " : " > ";
   const names = knownFailures
     .filter((failure) => !failure.runInPlace)
-    .map((failure) => failure.test.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    .map((failure) =>
+      failure.pattern
+        ? failure.test.split(" > ").join(separator)
+        : failure.test
+            .split(" > ")
+            .join(separator)
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    );
   if (names.length === 0) {
     return [];
   }

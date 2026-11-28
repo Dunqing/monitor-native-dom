@@ -22,7 +22,9 @@ export const nativeDomInstallRoot = join(realworldRoot, ".native-dom-install");
 export const nativeDomPackages = [
   "@native-dom/native-core",
   "@native-dom/runtime",
-  "@native-dom/vitest"
+  "@native-dom/vitest",
+  "@native-dom/register",
+  "@native-dom/jest-environment"
 ] as const;
 
 export const installedModules = join(nativeDomInstallRoot, "node_modules");
@@ -33,6 +35,13 @@ export const nativeDomVitestEnvironment = join(
   installedModules,
   "@native-dom",
   "vitest",
+  "dist",
+  "index.js"
+);
+export const nativeDomJestEnvironment = join(
+  installedModules,
+  "@native-dom",
+  "jest-environment",
   "dist",
   "index.js"
 );
@@ -48,7 +57,7 @@ export function staleInstalledFiles(): string[] {
     return [`${nativeDomInstallRoot} is missing`];
   }
   const stale: string[] = [];
-  for (const name of ["runtime", "vitest"]) {
+  for (const name of ["runtime", "vitest", "register", "jest-environment"]) {
     const installed = join(installedModules, "@native-dom", name, "dist");
     const workspace = join(projectRoot, "packages", name, "dist");
     const installedFiles = new Set(listJavaScript(installed));
@@ -107,7 +116,8 @@ export function bindingDiffersFrom(installedBinding: string) {
 
 /**
  * Gives a suite its own copy of the installed packages, next to a link to the
- * suite's own vitest, and returns that copy's node_modules.
+ * suite's own test runner package (vitest, or jest-environment-node for Jest
+ * suites), and returns that copy's node_modules.
  *
  * Users install native-dom into the project, where the environment's
  * `vitest/...` imports resolve to the project's vitest. Vitest imports an
@@ -116,15 +126,19 @@ export function bindingDiffersFrom(installedBinding: string) {
  * which has no vitest, fails to load. The files are hard links, so a copy costs little and stays identical
  * to the checked install; a symlink would resolve back to the shared install.
  */
-export function linkNativeDomForSuite(suiteName: string, suiteCwd: string): string {
+export function linkNativeDomForSuite(
+  suiteName: string,
+  suiteCwd: string,
+  runnerPackage: "vitest" | "jest-environment-node" = "vitest"
+): string {
   const modules = join(nativeDomInstallRoot, "suites", suiteName, "node_modules");
   rmSync(modules, { recursive: true, force: true });
   linkTree(join(installedModules, "@native-dom"), join(modules, "@native-dom"));
-  const vitest = findPackage(suiteCwd, "vitest");
-  if (!vitest) {
-    throw new Error(`Could not find vitest from ${suiteCwd}`);
+  const runner = findPackage(suiteCwd, runnerPackage);
+  if (!runner) {
+    throw new Error(`Could not find ${runnerPackage} from ${suiteCwd}`);
   }
-  symlinkSync(vitest, join(modules, "vitest"), "dir");
+  symlinkSync(runner, join(modules, runnerPackage), "dir");
   return modules;
 }
 

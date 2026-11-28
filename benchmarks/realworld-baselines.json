@@ -8,7 +8,9 @@
     "Use the guard on JSON output from packages/bench/src/realworld.ts with --json.",
     "tldraw suites were measured on 2026-11-27 at tldraw 9a831f6d with the release binding, installed by bench:real:install, on a 4-core machine: 1 warmup and 3 interleaved runs per environment.",
     "element-plus (d97102f4) and reka-ui-core (reka-ui 0f0dfe60) were measured on 2026-11-27 the same way.",
-    "nuxt-ui (657697d, vue project) and the TanStack Query suites (635aad6) were remeasured on 2026-11-27 the same way, with the configs in benchmarks/realworld-configs; they replace baselines from an unrecorded commit and config."
+    "nuxt-ui (657697d, vue project) and the TanStack Query suites (635aad6) were remeasured on 2026-11-27 the same way, with the configs in benchmarks/realworld-configs; they replace baselines from an unrecorded commit and config.",
+    "mui-material (mui a26374c0), lexical (b753a6ad), vueuse (6680e578), ariakit (5ad09adb) and mantine (49e2bcbf, Jest) were measured on 2026-11-28 at e2746ed with the t08 harness, the release binding (stylo, layout off), on a 4-core machine: 1 warmup and 3 interleaved runs per environment (2 for lexical and ariakit). mui-material runs about 900 browser-only tests on native-dom that MUI skips on jsdom by userAgent, so its jsdom/native ratio understates native-dom.",
+    "Own-cost baselines (baseline*OwnCostMs) for those suites come from one --own-cost round at 35b076c with the t08 harness, after 3c973a5 changed own cost to a library's own frames; the guard prints own cost but does not budget it. mantine has none: the own-cost analysis recognizes Vitest workers only."
   ],
   "ownCostTarget": {
     "minHappyNativeRatio": 2,
@@ -62,6 +64,47 @@
       "maxNativeWallMedianMs": 5500,
       "minHappyNativeRatio": 1.05,
       "minJsdomNativeRatio": 1.5
+    },
+    "vueuse": {
+      "baselineNativeWallMedianMs": 24530,
+      "baselineHappyWallMedianMs": 33140,
+      "baselineJsdomWallMedianMs": 49540,
+      "maxNativeWallMedianMs": 33100,
+      "minHappyNativeRatio": 1.15,
+      "minJsdomNativeRatio": 1.7,
+      "baselineNativeOwnCostMs": 9710,
+      "baselineHappyOwnCostMs": 31240,
+      "baselineJsdomOwnCostMs": 82630
+    },
+    "mui-material": {
+      "baselineNativeWallMedianMs": 77000,
+      "baselineJsdomWallMedianMs": 113370,
+      "maxNativeWallMedianMs": 103900,
+      "minJsdomNativeRatio": 1.25,
+      "baselineNativeOwnCostMs": 30400,
+      "baselineJsdomOwnCostMs": 130190
+    },
+    "lexical": {
+      "baselineNativeWallMedianMs": 149270,
+      "baselineJsdomWallMedianMs": 231370,
+      "maxNativeWallMedianMs": 201500,
+      "minJsdomNativeRatio": 1.3,
+      "baselineNativeOwnCostMs": 49500,
+      "baselineJsdomOwnCostMs": 263700
+    },
+    "ariakit": {
+      "baselineNativeWallMedianMs": 290020,
+      "baselineHappyWallMedianMs": 306810,
+      "maxNativeWallMedianMs": 391500,
+      "minHappyNativeRatio": 0.9,
+      "baselineNativeOwnCostMs": 114420,
+      "baselineHappyOwnCostMs": 203870
+    },
+    "mantine": {
+      "baselineNativeWallMedianMs": 106600,
+      "baselineJsdomWallMedianMs": 113230,
+      "maxNativeWallMedianMs": 143900,
+      "minJsdomNativeRatio": 0.9
     }
   }
 }
