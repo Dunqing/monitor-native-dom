@@ -2,8 +2,11 @@
 // library, from the V8 profiles `--cpu-prof` writes for every process.
 //
 // A DOM library's own cost (docs/design/defaults.md, "Performance targets") is
-// Vitest's summed environment setup time plus the on-CPU time of samples with
-// a DOM-library frame on the stack. Environment setup is the time Vitest
+// Vitest's summed environment setup time plus the on-CPU time the library
+// spends itself: samples whose nearest JavaScript frame is the library's, which
+// includes the native code and Node builtins it calls but not the test and app
+// callbacks it runs from its timers, microtasks and event dispatch. Environment
+// setup is the time Vitest
 // reports as `environmentLoad`, measured around `setupBaseEnvironment`, so DOM
 // samples taken during it are left out here: they are already in the setup
 // time. Setup awaits module loading and the environment's own promises, whose
@@ -23,18 +26,22 @@ export interface OwnCostProfile {
   /** On-CPU time before the test runner starts: worker startup and environment setup. */
   environmentSetupCpuMs: number;
   /**
-   * On-CPU time of samples with a DOM-library frame on the stack, outside
-   * environment setup. This is the profiled part of own cost.
+   * On-CPU time of samples whose nearest JavaScript frame is the DOM
+   * library's, outside environment setup: the library's own frames and the
+   * native code and Node builtins they call. Callbacks the library runs, such
+   * as timers, event listeners and observers, count for their own code. This
+   * is the profiled part of own cost.
    */
   domCpuMs: number;
-  /**
-   * The part of domCpuMs whose nearest JavaScript frame is the DOM library's,
-   * which leaves out callbacks the library runs, such as event listeners and
-   * observers. Native code and Node builtins count for the frame that called
-   * them.
-   */
+  /** The part of domCpuMs in the library's own JavaScript frames, without the native code and builtins they call. */
   domSelfCpuMs: number;
-  /** DOM-library samples during environment setup, for reference. */
+  /**
+   * On-CPU time of samples with a DOM-library frame anywhere on the stack,
+   * outside environment setup, for reference. It also counts the callbacks
+   * the library runs, so it charges test and app code to the library.
+   */
+  domStackCpuMs: number;
+  /** DOM-library samples, as domCpuMs counts them, during environment setup, for reference. */
   domInEnvironmentSetupCpuMs: number;
 }
 
@@ -107,6 +114,7 @@ export function analyzeOwnCost(profileDirectory: string, libraryDirs: string[]):
     environmentSetupCpuMs: 0,
     domCpuMs: 0,
     domSelfCpuMs: 0,
+    domStackCpuMs: 0,
     domInEnvironmentSetupCpuMs: 0
   };
   for (const file of readdirSync(profileDirectory)) {
@@ -217,14 +225,17 @@ function addProfile(
     }
     if (inSetup) {
       total.environmentSetupCpuMs += ms;
-      if (value & LIBRARY) {
+      if (value & LIBRARY_SELF) {
         total.domInEnvironmentSetupCpuMs += ms;
       }
       continue;
     }
     if (value & LIBRARY) {
+      total.domStackCpuMs += ms;
+    }
+    if (value & LIBRARY_SELF) {
       total.domCpuMs += ms;
-      if (value & LIBRARY_SELF) {
+      if (isLibrary(node.callFrame.url)) {
         total.domSelfCpuMs += ms;
       }
     }
