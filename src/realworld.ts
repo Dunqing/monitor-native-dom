@@ -64,6 +64,12 @@ interface KnownFailure {
    * that fail only with real layout still run on the default binding.
    */
   bindingFeatures?: string[];
+  /**
+   * Run the test instead of skipping it, and accept its failure. For tests
+   * whose failure depends on what ran before them in the file, where skipping
+   * one only moves the failure to the next test.
+   */
+  runInPlace?: boolean;
 }
 
 // Tests calibrated to jsdom's zero geometry that fail once the binding lays the
@@ -829,12 +835,12 @@ for (const suite of suites) {
     continue;
   }
   const { groups } = JSON.parse(readFileSync(file, "utf8")) as {
-    groups: { reason: string; tests: string[]; bindingFeatures?: string[] }[];
+    groups: { reason: string; tests: string[]; bindingFeatures?: string[]; runInPlace?: boolean }[];
   };
   suite.knownFailures = [
     ...(suite.knownFailures ?? []),
-    ...groups.flatMap(({ reason, tests, bindingFeatures }) =>
-      tests.map((test) => ({ test, reason, bindingFeatures }))
+    ...groups.flatMap(({ reason, tests, bindingFeatures, runInPlace }) =>
+      tests.map((test) => ({ test, reason, bindingFeatures, runInPlace }))
     )
   ];
 }
@@ -906,6 +912,15 @@ for (const suite of selectedSuites) {
 
   for (const step of schedule) {
     const result = runSuite(suite, step.dom, step.index, suiteModules);
+    if (
+      result.exitCode !== 0 &&
+      // Unhandled errors still fail the run.
+      !/^\s+Errors\s+\d/m.test(result.outputTail) &&
+      onlyAcceptedFailures(suite, result.failedTests)
+    ) {
+      console.log(`  accepted known failures: ${result.failedTests.join(", ")}`);
+      result.exitCode = 0;
+    }
     const label = step.warmup ? "warmup" : `run ${result.index}`;
     console.log(`[${step.dom}] ${formatRun(label, result)}`);
 
@@ -1222,8 +1237,27 @@ function knownFailureArgs(suite: Suite): string[] {
   if (knownFailures.length === 0) {
     return [];
   }
-  const names = knownFailures.map((failure) => failure.test.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const names = knownFailures
+    .filter((failure) => !failure.runInPlace)
+    .map((failure) => failure.test.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (names.length === 0) {
+    return [];
+  }
   return ["--testNamePattern", `^(?!(?:${names.join("|")})$)`];
+}
+
+// Whether a failed run failed only in known failures that run in place.
+// failedTests start with the file, which the known-failure names leave out.
+function onlyAcceptedFailures(suite: Suite, failedTests: string[]): boolean {
+  const accepted = new Set(
+    applicableKnownFailures(suite)
+      .filter((failure) => failure.runInPlace)
+      .map((failure) => failure.test)
+  );
+  return (
+    failedTests.length > 0 &&
+    failedTests.every((test) => accepted.has(test.slice(test.indexOf(" > ") + 3)))
+  );
 }
 
 function parseVitestDuration(output: string): Partial<RunResult> {
