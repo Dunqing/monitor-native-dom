@@ -101,6 +101,8 @@ Before timing native-dom, the harness loads `@native-dom/native-core` the way th
 
 A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock. Suites with many known failures keep them in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason, and the harness adds them to the suite's list.
 
+An entry can name `bindingFeatures`, such as `["layout"]` or `["stylo"]`, for tests that fail only with that feature: it then applies only when the run uses a binding with all of them. The harness reads the features from the NativeDocument methods those builds add, and prints them on the binding line. Layout counts only when the run lays windows out: the environments keep layout off by default, even on a layout binding, and `--layout` turns it on by passing `NATIVE_DOM_LAYOUT=1` to native-dom runs. `--layout` is refused on a binding without the feature, and the binding line reads "layout on" or "layout off". A failing run prints every failing test and writes its whole output to `tmp/realworld/<suite>-<dom>-<run>.log`.
+
 ### Phase timings
 
 The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them. Each Vitest command also gets `src/realworld-phase-reporter.ts`, which prints the absolute per-phase times; Vitest 5 shows them only as percentages in its Duration line.

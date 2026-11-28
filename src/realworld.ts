@@ -842,6 +842,14 @@ const selectedSuites = selectSuites(options.suiteNames);
 const nativeBinding = options.domEnvironments.includes("native-dom")
   ? checkNativeBinding(options.allowDebugBinding)
   : undefined;
+if (options.layout && !nativeBinding?.features.includes("layout")) {
+  console.error(
+    nativeBinding
+      ? "--layout needs a binding built with the layout feature; this one has none."
+      : "--layout applies to native-dom runs; add native-dom to --dom."
+  );
+  process.exit(1);
+}
 const results: RunResult[] = [];
 
 for (const suite of selectedSuites) {
@@ -982,7 +990,10 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
     }
   } else {
     const features = binding.features.length > 0 ? `, ${binding.features.join("+")}` : "";
-    console.log(`native-dom binding: ${path} (${formatBytes(bytes)}, release${features})`);
+    const layout = binding.features.includes("layout")
+      ? `, layout ${layoutEnabled() ? "on" : "off"}`
+      : "";
+    console.log(`native-dom binding: ${path} (${formatBytes(bytes)}, release${features}${layout})`);
   }
   return binding;
 }
@@ -1097,6 +1108,7 @@ function runSuite(
       NATIVE_DOM_REALWORLD_DOM: dom,
       NATIVE_DOM_REALWORLD_ENVIRONMENT: localPath(environmentModule(dom)),
       ...(dom === "native-dom" && options.runtimeProfile ? { NATIVE_DOM_RUNTIME_STATS: "1" } : {}),
+      ...(dom === "native-dom" && options.layout ? { NATIVE_DOM_LAYOUT: "1" } : {}),
       ...suite.env?.[dom],
       ...options.env
     },
@@ -1177,10 +1189,21 @@ function environmentCheck(
   return {};
 }
 
+// The binding's features as the run uses them: windows are laid out only when
+// the binding has layout and the run turns it on, as the environments keep
+// layout off by default (see docs/design/defaults.md).
+function effectiveFeatures(binding: NativeBinding | undefined): string[] {
+  return (binding?.features ?? []).filter((feature) => feature !== "layout" || layoutEnabled());
+}
+
+function layoutEnabled(): boolean {
+  return (options.env.NATIVE_DOM_LAYOUT ?? process.env.NATIVE_DOM_LAYOUT) === "1" || options.layout;
+}
+
 // The known failures for this run's binding: entries scoped to binding
 // features apply only when native-dom runs with a binding that has them all.
 function applicableKnownFailures(suite: Suite): KnownFailure[] {
-  const features = new Set(nativeBinding?.features ?? []);
+  const features = new Set(effectiveFeatures(nativeBinding));
   return (suite.knownFailures ?? []).filter((failure) =>
     (failure.bindingFeatures ?? []).every((feature) => features.has(feature))
   );
@@ -1425,6 +1448,8 @@ function parseArguments(args: string[]): {
   list: boolean;
   runtimeProfile: boolean;
   allowDebugBinding: boolean;
+  /** Lays out native-dom windows (NATIVE_DOM_LAYOUT=1); needs a layout binding. */
+  layout: boolean;
   env: Record<string, string>;
 } {
   const parsed = {
@@ -1438,6 +1463,7 @@ function parseArguments(args: string[]): {
     list: false,
     runtimeProfile: false,
     allowDebugBinding: false,
+    layout: false,
     env: {} as Record<string, string>
   };
 
@@ -1467,6 +1493,10 @@ function parseArguments(args: string[]): {
     }
     if (arg === "--runtime-profile") {
       parsed.runtimeProfile = true;
+      continue;
+    }
+    if (arg === "--layout") {
+      parsed.layout = true;
       continue;
     }
     const [name, value] = splitOption(arg);
