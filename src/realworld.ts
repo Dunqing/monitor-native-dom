@@ -11,7 +11,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
   analyzeOwnCost,
@@ -37,9 +37,13 @@ import {
 
 type Ecosystem = "react" | "vue" | "solid" | "svelte" | "lit" | "non-ui";
 type SuiteTier = "default" | "extended";
-type DomEnvironment = "native-dom" | "happy-dom" | "jsdom";
+type DomEnvironment = "native-dom" | "happy-dom" | "jsdom" | "turbo-dom";
 
+// The environments --compare runs. turbo-dom, a third-party DOM, runs only when
+// --dom names it, from the package directory in NATIVE_DOM_REALWORLD_TURBO_DOM;
+// the workspace does not install it.
 const domEnvironments: DomEnvironment[] = ["native-dom", "happy-dom", "jsdom"];
+const allDomEnvironments: DomEnvironment[] = [...domEnvironments, "turbo-dom"];
 
 interface Suite {
   name: string;
@@ -1295,7 +1299,7 @@ function realworldConfigCommands(
     "vitest.native-dom.config.ts",
     "--reporter=dot"
   ];
-  return Object.fromEntries(doms.map((dom) => [dom, command]));
+  return Object.fromEntries([...doms, "turbo-dom"].map((dom) => [dom, command]));
 }
 
 // Suites whose upstream config cannot select the environment through
@@ -1326,7 +1330,9 @@ function vitestCommands(
     ...paths,
     "--reporter=dot"
   ];
-  return Object.fromEntries(doms.map((dom) => [dom, command(environmentModule(dom))]));
+  return Object.fromEntries(
+    doms.map((dom) => [dom, command(environmentModule(dom))] as [DomEnvironment, string[]])
+  );
 }
 
 // Jest suites name the environment with --testEnvironment, which overrides
@@ -1503,6 +1509,9 @@ function domLibraryDirs(
         : findPackage(dirname(happyDomVitestEnvironment), "happy-dom");
       break;
     }
+    case "turbo-dom":
+      root = turboDomPackage();
+      break;
     case "jsdom": {
       // Vitest's (or jest-environment-jsdom's) jsdom environment imports the
       // jsdom its own package resolves.
@@ -1565,7 +1574,7 @@ function printOwnCost(
   const rows: string[][] = [];
   for (const [suite, byDom] of Object.entries(summaries)) {
     const native = byDom["native-dom"];
-    for (const dom of domEnvironments) {
+    for (const dom of allDomEnvironments) {
       const summary = byDom[dom];
       if (!summary) {
         continue;
@@ -1656,7 +1665,21 @@ function environmentModule(dom: DomEnvironment): string {
     case "jsdom":
       // Vitest's built-in environment, using the suite's own jsdom.
       return "jsdom";
+    case "turbo-dom":
+      // Vitest 5 takes an environment as a name or path; the object form in
+      // turbo-dom's README is ignored and leaves the run on node.
+      return join(turboDomPackage(), "src", "environment", "vitest.mjs");
   }
+}
+
+function turboDomPackage(): string {
+  const directory = process.env.NATIVE_DOM_REALWORLD_TURBO_DOM;
+  if (!directory || !existsSync(join(directory, "src", "environment", "vitest.mjs"))) {
+    throw new Error(
+      "turbo-dom runs need NATIVE_DOM_REALWORLD_TURBO_DOM, the directory of an installed @miaskiewicz/turbo-dom"
+    );
+  }
+  return realpathSync(directory);
 }
 
 // A suite's config can set an environment that --environment does not
@@ -1704,9 +1727,25 @@ function layoutEnabled(): boolean {
 // features apply only when native-dom runs with a binding that has them all.
 function applicableKnownFailures(suite: Suite): KnownFailure[] {
   const features = new Set(effectiveFeatures(nativeBinding));
-  return (suite.knownFailures ?? []).filter((failure) =>
-    (failure.bindingFeatures ?? []).every((feature) => features.has(feature))
-  );
+  return [
+    ...(suite.knownFailures ?? []).filter((failure) =>
+      (failure.bindingFeatures ?? []).every((feature) => features.has(feature))
+    ),
+    ...skippedTests(suite)
+  ];
+}
+
+// --skip-tests=<file>: a JSON object of suite name -> full test names to skip
+// in every environment for this run only, so a comparison with a DOM that fails
+// tests the suite's known failures don't list still runs the same tests.
+function skippedTests(suite: Suite): KnownFailure[] {
+  if (!options.skipTests) {
+    return [];
+  }
+  const names = (JSON.parse(readFileSync(options.skipTests, "utf8")) as Record<string, string[]>)[
+    suite.name
+  ];
+  return (names ?? []).map((test) => ({ test, reason: `listed in ${options.skipTests}` }));
 }
 
 // Skips the known failures by name with a negative lookahead on the full test
@@ -1983,6 +2022,8 @@ function parseArguments(args: string[]): {
   allowDebugBinding: boolean;
   /** Lays out native-dom windows (NATIVE_DOM_LAYOUT=1); needs a layout binding. */
   layout: boolean;
+  /** A JSON file of extra tests to skip per suite in this run; see skippedTests. */
+  skipTests: string | undefined;
   env: Record<string, string>;
 } {
   const parsed = {
@@ -2000,6 +2041,7 @@ function parseArguments(args: string[]): {
     keepProfiles: false,
     allowDebugBinding: false,
     layout: false,
+    skipTests: undefined as string | undefined,
     env: {} as Record<string, string>
   };
 
@@ -2064,6 +2106,9 @@ function parseArguments(args: string[]): {
       case "--dom":
         parsed.domEnvironments = parseDomEnvironments(value);
         break;
+      case "--skip-tests":
+        parsed.skipTests = resolve(value);
+        break;
       case "--env": {
         const separator = value.indexOf("=");
         if (separator === -1) {
@@ -2081,7 +2126,7 @@ function parseArguments(args: string[]): {
 }
 
 function parseDomEnvironments(value: string): DomEnvironment[] {
-  const valid = new Set<DomEnvironment>(domEnvironments);
+  const valid = new Set<DomEnvironment>(allDomEnvironments);
   const parsed = value
     .split(",")
     .filter(Boolean)
@@ -2279,6 +2324,7 @@ function printComparison(results: RunResult[]): void {
     bySuiteAndDom.set(suite, byDom);
   }
 
+  const withTurboDom = options.domEnvironments.includes("turbo-dom");
   const rows: string[][] = [];
   for (const [suite, byDom] of bySuiteAndDom) {
     const native = byDom.get("native-dom");
@@ -2297,7 +2343,8 @@ function printComparison(results: RunResult[]): void {
     const [nativeWall] = cells("native-dom");
     const [happyWall, happyRatio] = cells("happy-dom");
     const [jsdomWall, jsdomRatio] = cells("jsdom");
-    rows.push([suite, nativeWall, happyWall, jsdomWall, happyRatio, jsdomRatio]);
+    const row = [suite, nativeWall, happyWall, jsdomWall, happyRatio, jsdomRatio];
+    rows.push(withTurboDom ? [...row, ...cells("turbo-dom")] : row);
   }
 
   if (rows.length > 0) {
@@ -2308,7 +2355,8 @@ function printComparison(results: RunResult[]): void {
         "happy wall (min-max)",
         "jsdom wall (min-max)",
         "happy/native",
-        "jsdom/native"
+        "jsdom/native",
+        ...(withTurboDom ? ["turbo wall (min-max)", "turbo/native"] : [])
       ],
       rows
     );

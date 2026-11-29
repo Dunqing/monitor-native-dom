@@ -87,6 +87,8 @@ pnpm --filter @native-dom/bench bench:real:list
 
 `--dom` takes a comma-separated list of `native-dom`, `happy-dom`, and `jsdom`; `--compare` runs all three. A suite runs only the environments it defines commands for. The jsdom runs use Vitest's built-in `jsdom` environment with the suite's own jsdom. The comparison table shows each environment's median wall time with its min-max spread, and the happy/native and jsdom/native ratios.
 
+`--dom` also takes `turbo-dom`, a third-party DOM ([@miaskiewicz/turbo-dom](https://www.npmjs.com/package/@miaskiewicz/turbo-dom)), which `--compare` leaves out. The workspace does not install it. Install it in a separate directory with `npm install --ignore-scripts`, and set `NATIVE_DOM_REALWORLD_TURBO_DOM` to its package directory. Suites run through a config in `benchmarks/realworld-configs` take it there as a path, since Vitest 5 ignores the environment object its README shows. Its own cost counts the frames of that package. turbo-dom fails tests the suites' known failures don't list. `--skip-tests=<file>` reads a JSON object of suite name to full test names and skips them in every environment for that run, so all environments still run the same tests.
+
 Warmup runs come first, then the measured runs alternate between environments, rotating the order each round, so changes in machine load spread across all of them.
 
 ### Installed native-dom
