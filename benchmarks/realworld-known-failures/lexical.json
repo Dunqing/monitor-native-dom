@@ -2,29 +2,6 @@
   "source": "native-dom failures at lexical b753a6ad with the release binding (e2746ed); jsdom, the project's default, passes every test. Causes were split with a run that stops selectionchange in a capture listener.",
   "groups": [
     {
-      "reason": "text-emphasis declarations are dropped: native-dom's Stylo build leaves the property's Servo pref (layout.css.text-emphasis.enabled) off, though CSS.supports() reports it; Chromium keeps text-emphasis: filled (native-dom bug, fix in src/stylo)",
-      "tests": [
-        "$patchStyleText > can patch a reversed selection that ends on an element",
-        "$patchStyleText > can patch a selection anchored to the end of a TextNode at the end of a paragraph",
-        "$patchStyleText > can patch a selection anchored to the end of a TextNode before an inline element",
-        "$patchStyleText > can patch a selection that ends on an element",
-        "$patchStyleText > can patch a selection that starts and ends on an element"
-      ]
-    },
-    {
-      "reason": "the zoom property is not supported: native-dom's Stylo build leaves its Servo pref (layout.css.zoom.enabled) off, so getComputedStyle(...).zoom is \"\" where Chromium gives \"1\"; Lexical's calculateZoomLevel then divides clientX by 0 and the checklist hit test misses (native-dom bug, fix in src/stylo)",
-      "tests": [
-        "CheckListExtension mobile tap toggle > a tap that moves a few pixels still toggles the item",
-        "CheckListExtension mobile tap toggle > pointerup followed by a synthesized click does not double-toggle",
-        "CheckListExtension mobile tap toggle > rapid taps on two different items toggle both within the dedup window",
-        "CheckListExtension mobile tap toggle > rapid touch taps on the same item are throttled (mobile preserved)",
-        "CheckListExtension mobile tap toggle > touch pointerup over the marker area toggles the item",
-        "task items in bullet and number lists > a click on a check list item still goes through toggleChecked()",
-        "task items in bullet and number lists > in a bullet list > toggles a task item on a click on its checkbox, but not a plain item",
-        "task items in bullet and number lists > in a number list > toggles a task item on a click on its checkbox, but not a plain item"
-      ]
-    },
-    {
       "reason": "an error thrown in a queueMicrotask callback is reported to the window's error event, as in Chromium; the test listens for Node's uncaughtException, which jsdom's setup reaches",
       "tests": [
         "LexicalEditor tests > Detects infinite recursivity on update listeners (dev: default onWarn throws)"
