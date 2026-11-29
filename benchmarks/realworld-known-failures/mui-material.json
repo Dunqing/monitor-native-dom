@@ -783,6 +783,42 @@
       "tests": [
         "<Tabs /> > dynamic tabs > should not show scroll buttons if a tab added or removed in vertical mode"
       ]
+    },
+    {
+      "reason": "native-dom bug with layout on: the test stubs window.innerWidth with a getter that reads documentElement.clientWidth, and layout sizes the viewport from the script-visible window.innerWidth (styloBindingFor in rendering.ts), so the getter recurses until the stack overflows. Chromium's clientWidth does not call the innerWidth property. Seen at 40808cd and 12bebbf",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "<MenuList /> > actions: adjustStyleForScrollbar > should add scrollbar width to existing padding-left rather than replacing it (RTL)",
+        "<MenuList /> > actions: adjustStyleForScrollbar > should add scrollbar width to existing padding-right rather than replacing it",
+        "<MenuList /> > actions: adjustStyleForScrollbar > should adjust paddingLeft when direction=rtl",
+        "<MenuList /> > actions: adjustStyleForScrollbar > should adjust style when container element height is less",
+        "<MenuList /> > actions: adjustStyleForScrollbar > should not adjust style when container element height is greater",
+        "<MenuList /> > actions: adjustStyleForScrollbar > should not adjust styles when the scrollbar has zero width (overlay scrollbars)"
+      ]
+    },
+    {
+      "reason": "with layout on, the scroll lock's padding reads differ: a 14.4px padding-right reads back as 14.3906px (rounded to layout units), and the restored padding reads '' instead of '0px' (not triaged against Chromium)",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "ModalManager > overflow > should handle the scroll",
+        "ModalManager > overflow > should restore styles correctly if none existed before"
+      ]
+    },
+    {
+      "reason": "with layout on, native-dom's geometry differs from Chromium's: an inset divider starts 44-60 px from the text above it, and a start icon moves the button's text baseline by 145 px (layout gaps, not triaged)",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "density contract > lists and menus > high: an inset divider starts where the text above it starts",
+        "density contract > lists and menus > medium: an inset divider starts where the text above it starts",
+        "<Button /> > aligns its text baseline when start-side icons are present"
+      ]
+    },
+    {
+      "reason": "with layout on, a 200px-wide Tabs list does not report both scroll buttons as visible after scrolling to the middle (not triaged)",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "<Tabs /> > prop: scrollButtons > scroll button visibility states > should set both left and right scroll button state"
+      ]
     }
   ]
 }

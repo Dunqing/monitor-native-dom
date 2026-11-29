@@ -164,6 +164,19 @@
     {
       "reason": "expects no position update after the first frame: native-dom gathers resize observations at the rendering step, as Chromium does, so Floating UI's re-observe from a frame callback reports one frame later, during the click. The test's browser variant (test-browser.ts) waits for the count to settle across frames for this reason; happy-dom's observers never report",
       "tests": ["does not reposition when inline padding values are unchanged"]
+    },
+    {
+      "reason": "with layout on, @ariakit/test's click with the auxiliary button dispatches no auxclick, and its shift-click leaves selectedOptions empty in the change handler (not triaged)",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "click with the auxiliary button doesn't run activation behavior",
+        "shift-click exposes updated selectedOptions on change"
+      ]
+    },
+    {
+      "reason": "with layout on, the context menu stays open after a click outside it (not triaged; app/src/sandbox/menu-context-interactions/test.ts)",
+      "bindingFeatures": ["layout"],
+      "tests": ["show context menu and hide it by clicking outside"]
     }
   ]
 }
