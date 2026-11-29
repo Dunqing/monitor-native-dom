@@ -97,6 +97,10 @@
         "exposes the dispatched event on window.event while listeners run",
         "restores window.event around a nested dispatch"
       ]
+    },
+    {
+      "reason": "expects no position update after the first frame: native-dom gathers resize observations at the rendering step, as Chromium does, so Floating UI's re-observe from a frame callback reports one frame later, during the click. The test's browser variant (test-browser.ts) waits for the count to settle across frames for this reason; happy-dom's observers never report",
+      "tests": ["does not reposition when inline padding values are unchanged"]
     }
   ]
 }
