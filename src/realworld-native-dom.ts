@@ -1,18 +1,20 @@
 // Where the real-world harness installs native-dom, and checks that the
 // installed copy still matches the workspace build.
+import { execFileSync } from "node:child_process";
 import {
+  closeSync,
   copyFileSync,
   existsSync,
   linkSync,
   mkdirSync,
+  openSync,
   readdirSync,
-  readFileSync,
+  readSync,
   realpathSync,
   rmSync,
   statSync,
   symlinkSync
 } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -80,26 +82,40 @@ export function staleInstalledFiles(): string[] {
  * as stylo (about 13 MB), and does not depend on debug info being stripped.
  */
 export function isDebugBinding(path: string): boolean {
-  return readFileSync(path).includes("attempt to add with overflow");
+  return fileIncludes(path, "attempt to add with overflow");
 }
 
 /**
- * The optional Cargo features a binding was built with, as known failures can
- * name them: "stylo" and "layout" add NativeDocument methods that the default
- * build lacks.
+ * The binding the installed @native-dom/runtime loads, and the optional Cargo
+ * features it was built with, as known failures can name them: "stylo" and
+ * "layout" add NativeDocument methods that the default build lacks.
+ *
+ * The binding is loaded in a child process. Loaded in the harness, it stays
+ * mapped and initialized for the whole run, and the harness process is part
+ * of the tree whose memory a run is measured by: with that and the file
+ * buffers of the checks, the harness was 25-60 MB larger in native-dom runs
+ * than in happy-dom or jsdom runs.
  */
-export function bindingFeatures(path: string): string[] {
-  const binding = createRequire(import.meta.url)(path) as {
-    NativeDocument?: { prototype: Record<string, unknown> };
-  };
-  const prototype = binding.NativeDocument?.prototype ?? {};
-  const markers: [feature: string, method: string][] = [
-    ["stylo", "styloQueueSheet"],
-    ["layout", "layoutBox"]
-  ];
-  return markers
-    .filter(([, method]) => typeof prototype[method] === "function")
-    .map(([feature]) => feature);
+export function inspectInstalledBinding(): { path: string; features: string[] } | undefined {
+  const script = `
+    const runtimeRequire = require("node:module").createRequire(process.argv[1]);
+    const before = new Set(Object.keys(runtimeRequire.cache));
+    const binding = runtimeRequire("@native-dom/native-core");
+    const path = Object.keys(runtimeRequire.cache).find((file) => file.endsWith(".node") && !before.has(file));
+    const prototype = binding.NativeDocument?.prototype ?? {};
+    const features = [["stylo", "styloQueueSheet"], ["layout", "layoutBox"]]
+      .filter(([, method]) => typeof prototype[method] === "function")
+      .map(([feature]) => feature);
+    process.stdout.write(JSON.stringify(path ? { path, features } : null));
+  `;
+  const output = execFileSync(
+    process.execPath,
+    ["-e", script, join(installedRuntime, "package.json")],
+    {
+      encoding: "utf8"
+    }
+  );
+  return JSON.parse(output) ?? undefined;
 }
 
 /** Whether the workspace binding is a newer build than the installed one. */
@@ -191,8 +207,60 @@ function listJavaScript(directory: string, prefix = ""): string[] {
   });
 }
 
+// Files are read in chunks, so comparing bindings doesn't keep 16 MB buffers
+// in the harness while it measures a run.
+const chunkBytes = 1 << 20;
+
 function sameContents(left: string, right: string): boolean {
-  return (
-    statSync(left).size === statSync(right).size && readFileSync(left).equals(readFileSync(right))
-  );
+  if (statSync(left).size !== statSync(right).size) {
+    return false;
+  }
+  const leftFd = openSync(left, "r");
+  const rightFd = openSync(right, "r");
+  try {
+    const leftChunk = Buffer.allocUnsafe(chunkBytes);
+    const rightChunk = Buffer.allocUnsafe(chunkBytes);
+    for (let position = 0; ; position += chunkBytes) {
+      const read = readSync(leftFd, leftChunk, 0, chunkBytes, position);
+      if (read === 0) {
+        return true;
+      }
+      if (readSync(rightFd, rightChunk, 0, read, position) !== read) {
+        return false;
+      }
+      if (leftChunk.compare(rightChunk, 0, read, 0, read) !== 0) {
+        return false;
+      }
+    }
+  } finally {
+    closeSync(leftFd);
+    closeSync(rightFd);
+  }
+}
+
+function fileIncludes(path: string, text: string): boolean {
+  const needle = Buffer.from(text);
+  // Each chunk starts with the previous chunk's last needle.length - 1 bytes,
+  // so a match across a chunk boundary is found.
+  const overlap = needle.length - 1;
+  const chunk = Buffer.allocUnsafe(chunkBytes + overlap);
+  const fd = openSync(path, "r");
+  try {
+    let kept = 0;
+    for (let position = 0; ;) {
+      const read = readSync(fd, chunk, kept, chunkBytes, position);
+      if (read === 0) {
+        return false;
+      }
+      const length = kept + read;
+      if (chunk.subarray(0, length).includes(needle)) {
+        return true;
+      }
+      position += read;
+      kept = Math.min(overlap, length);
+      chunk.copy(chunk, 0, length - kept, length);
+    }
+  } finally {
+    closeSync(fd);
+  }
 }

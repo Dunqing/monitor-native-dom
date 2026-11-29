@@ -10,7 +10,6 @@ import {
   statSync,
   writeFileSync
 } from "node:fs";
-import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
@@ -22,7 +21,7 @@ import {
 import {
   bindingDiffersFrom,
   findPackage,
-  bindingFeatures,
+  inspectInstalledBinding,
   isDebugBinding,
   installedRuntime,
   linkNativeDomForSuite,
@@ -126,7 +125,7 @@ interface NativeBinding {
   path: string;
   bytes: number;
   profile: "release" | "debug";
-  /** Optional Cargo features of the build; see bindingFeatures. */
+  /** Optional Cargo features of the build; see inspectInstalledBinding. */
   features: string[];
 }
 
@@ -1220,7 +1219,8 @@ if (nativeBinding?.profile === "debug") {
 // isDebugBinding for how a debug build is recognized.
 function checkNativeBinding(allowDebug: boolean): NativeBinding {
   const stale = staleInstalledFiles();
-  const path = stale.length === 0 ? loadedBinding() : undefined;
+  const installed = stale.length === 0 ? inspectInstalledBinding() : undefined;
+  const path = installed?.path;
   if (path && bindingDiffersFrom(path)) {
     stale.push(`${path} differs from the workspace release binding`);
   }
@@ -1240,7 +1240,7 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
     path,
     bytes,
     profile: isDebugBinding(path) ? "debug" : "release",
-    features: bindingFeatures(path)
+    features: installed?.features ?? []
   };
   if (binding.profile === "debug") {
     console.error(debugBindingWarning(binding));
@@ -1262,15 +1262,6 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
 
 // Loads @native-dom/native-core as the installed runtime does and returns the
 // binding file it picked.
-function loadedBinding(): string | undefined {
-  const runtimeRequire = createRequire(join(installedRuntime, "package.json"));
-  const before = new Set(Object.keys(runtimeRequire.cache));
-  runtimeRequire("@native-dom/native-core");
-  return Object.keys(runtimeRequire.cache).find(
-    (file) => file.endsWith(".node") && !before.has(file)
-  );
-}
-
 function debugBindingWarning(binding: NativeBinding): string {
   return [
     "",
