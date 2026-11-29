@@ -14,6 +14,13 @@
 // found by time instead: in each worker, from its start or from a sample under
 // `setupBaseEnvironment` or `loadEnvironment` until the first sample under the
 // test runner.
+//
+// Jest workers (a `runTestInternal` frame from jest-runner) report no
+// environment time, so the profile measures it: samples with a frame of the
+// environment package itself on the stack (its constructor, `setup` and
+// `teardown`, and their async continuations) are charged whole to
+// `environmentCpuMs`, as Vitest's setup time charges everything setup does.
+// Everywhere else the nearest-frame rule applies, as for Vitest.
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,6 +50,12 @@ export interface OwnCostProfile {
   domStackCpuMs: number;
   /** DOM-library samples, as domCpuMs counts them, during environment setup, for reference. */
   domInEnvironmentSetupCpuMs: number;
+  /**
+   * Jest workers only: on-CPU time of samples with an environment-package
+   * frame on the stack (construction, setup and teardown), left out of
+   * domCpuMs. It stands in for the environment time Jest does not report.
+   */
+  environmentCpuMs: number;
 }
 
 interface ProfileNode {
@@ -61,7 +74,10 @@ interface CpuProfile {
  * Directories of the DOM library's packages: the given package and the
  * closure of its `dependencies`, as Node resolves them from each package.
  */
-export function packageClosure(roots: string[]): string[] {
+export function packageClosure(
+  roots: string[],
+  skip: (name: string) => boolean = () => false
+): string[] {
   const seen = new Set<string>();
   const queue = roots.map((root) => realpathSync(root));
   while (queue.length > 0) {
@@ -74,6 +90,9 @@ export function packageClosure(roots: string[]): string[] {
       dependencies?: Record<string, string>;
     };
     for (const name of Object.keys(manifest.dependencies ?? {})) {
+      if (skip(name)) {
+        continue;
+      }
       const found = findPackageFrom(directory, name);
       if (found) {
         queue.push(found);
@@ -95,18 +114,26 @@ function findPackageFrom(start: string, name: string): string | undefined {
   }
 }
 
-export function analyzeOwnCost(profileDirectory: string, libraryDirs: string[]): OwnCostProfile {
-  const prefixes = libraryDirs.map((directory) => `${directory}/`);
-  const urlCache = new Map<string, boolean>();
-  const isLibrary = (url: string): boolean => {
-    let cached = urlCache.get(url);
-    if (cached === undefined) {
-      const path = urlPath(url);
-      cached = path !== undefined && prefixes.some((prefix) => path.startsWith(prefix));
-      urlCache.set(url, cached);
-    }
-    return cached;
-  };
+/**
+ * Jest's own packages, which a Jest environment depends on: their frames are
+ * the test runner's, not the DOM library's.
+ */
+export function isJestPackage(name: string): boolean {
+  return name === "jest" || name.startsWith("jest-") || name.startsWith("@jest/");
+}
+
+/**
+ * @param environmentDirs For Jest suites, the environment package's
+ *   directories (`@native-dom/jest-environment`, `jest-environment-jsdom`),
+ *   whose lifecycle is charged to `environmentCpuMs`.
+ */
+export function analyzeOwnCost(
+  profileDirectory: string,
+  libraryDirs: string[],
+  environmentDirs: string[] = []
+): OwnCostProfile {
+  const isLibrary = urlMatcher(libraryDirs);
+  const isEnvironment = urlMatcher(environmentDirs);
 
   const total: OwnCostProfile = {
     workerProfiles: 0,
@@ -115,16 +142,31 @@ export function analyzeOwnCost(profileDirectory: string, libraryDirs: string[]):
     domCpuMs: 0,
     domSelfCpuMs: 0,
     domStackCpuMs: 0,
-    domInEnvironmentSetupCpuMs: 0
+    domInEnvironmentSetupCpuMs: 0,
+    environmentCpuMs: 0
   };
   for (const file of readdirSync(profileDirectory)) {
     if (!file.endsWith(".cpuprofile")) {
       continue;
     }
     const profile = JSON.parse(readFileSync(join(profileDirectory, file), "utf8")) as CpuProfile;
-    addProfile(total, profile, isLibrary);
+    addProfile(total, profile, isLibrary, isEnvironment);
   }
   return total;
+}
+
+function urlMatcher(directories: string[]): (url: string) => boolean {
+  const prefixes = directories.map((directory) => `${directory}/`);
+  const cache = new Map<string, boolean>();
+  return (url) => {
+    let cached = cache.get(url);
+    if (cached === undefined) {
+      const path = urlPath(url);
+      cached = path !== undefined && prefixes.some((prefix) => path.startsWith(prefix));
+      cache.set(url, cached);
+    }
+    return cached;
+  };
 }
 
 // Per node: whether a library frame is on its stack, whether it runs under
@@ -134,6 +176,7 @@ const LIBRARY = 1;
 const ENVIRONMENT_SETUP = 2;
 const RUNNER = 4;
 const LIBRARY_SELF = 8;
+const ENVIRONMENT = 16;
 
 const environmentSetupFunctions = new Set(["setupBaseEnvironment", "loadEnvironment"]);
 // @vitest/runner's entry points for collecting and running a file.
@@ -150,21 +193,26 @@ const runnerFunctions = new Set([
 function addProfile(
   total: OwnCostProfile,
   profile: CpuProfile,
-  isLibrary: (url: string) => boolean
+  isLibrary: (url: string) => boolean,
+  isEnvironment: (url: string) => boolean
 ): void {
   const byId = new Map(profile.nodes.map((node) => [node.id, node]));
   const parent = new Map<number, number>();
-  let worker = false;
+  let vitest = false;
+  let jest = false;
   for (const node of profile.nodes) {
     for (const child of node.children ?? []) {
       parent.set(child, node.id);
     }
-    if (node.callFrame.functionName === "runBaseTests") {
-      worker = true;
+    const { functionName, url } = node.callFrame;
+    if (functionName === "runBaseTests") {
+      vitest = true;
+    } else if (functionName === "runTestInternal" && url.includes("jest-runner")) {
+      jest = true;
     }
   }
-  // The pnpm and Vitest main processes run no test file.
-  if (!worker) {
+  // The pnpm, Vitest and Jest main processes run no test file.
+  if (!vitest && !jest) {
     return;
   }
 
@@ -189,6 +237,9 @@ function addProfile(
       if (isLibrary(url)) {
         value |= LIBRARY;
       }
+      if (isEnvironment(url)) {
+        value |= ENVIRONMENT;
+      }
       if (/vitest/.test(url)) {
         if (environmentSetupFunctions.has(functionName)) {
           value |= ENVIRONMENT_SETUP;
@@ -207,8 +258,9 @@ function addProfile(
 
   total.workerProfiles++;
   const { samples, timeDeltas } = profile;
-  // Samples are in time order.
-  let inSetup = true;
+  // Samples are in time order. Jest has no setup window: its environment's
+  // lifecycle is found by its frames.
+  let inSetup = vitest;
   for (let index = 0; index < samples.length; index++) {
     // A sample lasts until the next one.
     const ms = (timeDeltas[index + 1] ?? 0) / 1000;
@@ -218,10 +270,16 @@ function addProfile(
     }
     total.workerCpuMs += ms;
     const value = flagsOf(node.id);
-    if (value & ENVIRONMENT_SETUP) {
-      inSetup = true;
-    } else if (value & RUNNER) {
-      inSetup = false;
+    if (vitest) {
+      if (value & ENVIRONMENT_SETUP) {
+        inSetup = true;
+      } else if (value & RUNNER) {
+        inSetup = false;
+      }
+    }
+    if (value & ENVIRONMENT) {
+      total.environmentCpuMs += ms;
+      continue;
     }
     if (inSetup) {
       total.environmentSetupCpuMs += ms;

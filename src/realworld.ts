@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync
@@ -12,7 +13,12 @@ import {
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { analyzeOwnCost, type OwnCostProfile, packageClosure } from "./realworld-own-cost.js";
+import {
+  analyzeOwnCost,
+  isJestPackage,
+  type OwnCostProfile,
+  packageClosure
+} from "./realworld-own-cost.js";
 import {
   bindingDiffersFrom,
   findPackage,
@@ -1141,7 +1147,8 @@ for (const suite of selectedSuites) {
       if (!checkRun(suite, result, `profiled run ${round + 1}`)) {
         break;
       }
-      const profile = analyzeOwnCost(directory, domLibraryDirs(suite, dom, suiteModules));
+      const library = domLibraryDirs(suite, dom, suiteModules);
+      const profile = analyzeOwnCost(directory, library.dirs, library.environmentDirs);
       if (profile.workerProfiles === 0) {
         console.error(`${suite.name} [${dom}]: the profiled run wrote no worker CPU profile`);
         process.exitCode = 1;
@@ -1152,7 +1159,8 @@ for (const suite of selectedSuites) {
         dom,
         index: round + 1,
         wallMs: result.wallMs,
-        environmentMs: result.environmentMs,
+        // Jest reports no environment time; the profile measures it.
+        environmentMs: suite.runner === "jest" ? profile.environmentCpuMs : result.environmentMs,
         ...profile
       });
       console.log(`[${dom}] ${formatOwnCostRun(profile)}`);
@@ -1471,12 +1479,14 @@ function checkRun(suite: Suite, result: RunResult, label: string): boolean {
 
 // The package directories whose frames count as the DOM library's in an
 // --own-cost profile: the library the run's environment loads and the closure
-// of its dependencies.
+// of its dependencies. For Jest suites the root is the environment package,
+// whose lifecycle counts as environment time, and the closure stops at Jest's
+// own packages (jest-environment-node, jest-mock, jest-util, ...).
 function domLibraryDirs(
   suite: Suite,
   dom: DomEnvironment,
   suiteModules: string | undefined
-): string[] {
+): { dirs: string[]; environmentDirs: string[] } {
   let root: string | undefined;
   switch (dom) {
     case "native-dom":
@@ -1500,14 +1510,23 @@ function domLibraryDirs(
         suite.cwd,
         suite.runner === "jest" ? "jest-environment-jsdom" : "vitest"
       );
-      root = (vitest && findPackage(vitest, "jsdom")) ?? findPackage(suite.cwd, "jsdom");
+      root =
+        suite.runner === "jest"
+          ? vitest
+          : ((vitest && findPackage(vitest, "jsdom")) ?? findPackage(suite.cwd, "jsdom"));
       break;
     }
   }
   if (!root) {
     throw new Error(`Could not find the ${dom} package for ${suite.name}`);
   }
-  return packageClosure([root]);
+  if (suite.runner !== "jest") {
+    return { dirs: packageClosure([root]), environmentDirs: [] };
+  }
+  return {
+    dirs: packageClosure([root], isJestPackage),
+    environmentDirs: [realpathSync(root)]
+  };
 }
 
 function summarizeOwnCost(
@@ -1590,7 +1609,9 @@ function formatOwnCostRun(profile: OwnCostProfile): string {
     `envSetupCpu=${formatMs(profile.environmentSetupCpuMs)}`,
     `domCpu=${formatMs(profile.domCpuMs)}`,
     `domSelfCpu=${formatMs(profile.domSelfCpuMs)}`,
-    `domInEnvSetup=${formatMs(profile.domInEnvironmentSetupCpuMs)}`
+    `domInEnvSetup=${formatMs(profile.domInEnvironmentSetupCpuMs)}`,
+    // Jest only: the environment's lifecycle, which stands in for env time.
+    ...(profile.environmentCpuMs > 0 ? [`envCpu=${formatMs(profile.environmentCpuMs)}`] : [])
   ].join(" ");
 }
 

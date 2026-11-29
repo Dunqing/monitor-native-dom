@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
-import { analyzeOwnCost } from "./realworld-own-cost.js";
+import { analyzeOwnCost, isJestPackage, packageClosure } from "./realworld-own-cost.js";
 
 const lib = "/repo/node_modules/dom-lib";
 const runner = "file:///repo/node_modules/vitest/dist/runner.js";
@@ -113,4 +113,94 @@ test("charges the library's own frames and native code, not the callbacks it run
   expect(result.domSelfCpuMs).toBeCloseTo(2 + 3 + 5 + 7);
   expect(result.domStackCpuMs).toBeCloseTo(627);
   expect(result.environmentSetupCpuMs).toBe(0);
+});
+
+test("charges a Jest environment's lifecycle whole and the library's frames elsewhere", () => {
+  const environment = "/repo/node_modules/dom-environment";
+  const jestRunner = "file:///repo/node_modules/jest-runner/build/testWorker.js";
+  const circus = "file:///repo/node_modules/jest-circus/build/runner.js";
+  const profile = profileOf({
+    name: "(root)",
+    url: "",
+    children: [
+      {
+        name: "runTestInternal",
+        url: jestRunner,
+        ms: 1,
+        children: [
+          // Constructing the environment: its own frames, the vm context
+          // (native code) and the library it loads all count.
+          {
+            name: "DomEnvironment",
+            url: `file://${environment}/index.js`,
+            ms: 2,
+            children: [
+              { name: "createContext", url: "node:vm", ms: 3 },
+              { name: "Window", url: `file://${lib}/window.js`, ms: 4 }
+            ]
+          },
+          {
+            name: "jestAdapter",
+            url: circus,
+            ms: 5,
+            children: [
+              {
+                name: "test",
+                url: app,
+                ms: 100,
+                children: [
+                  {
+                    name: "setAttribute",
+                    url: `file://${lib}/element.js`,
+                    ms: 6,
+                    children: [{ name: "napi", url: "", ms: 7 }]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      // An async continuation of the environment's setup, without
+      // runTestInternal on the stack.
+      {
+        name: "processTicksAndRejections",
+        url: "node:internal/process/task_queues",
+        children: [
+          {
+            name: "setup",
+            url: `file://${environment}/index.js`,
+            ms: 8,
+            children: [{ name: "createWindow", url: `file://${lib}/window.js`, ms: 9 }]
+          }
+        ]
+      }
+    ]
+  });
+  directory = mkdtempSync(join(tmpdir(), "own-cost-"));
+  writeFileSync(join(directory, "worker.cpuprofile"), JSON.stringify(profile));
+
+  const result = analyzeOwnCost(directory, [lib, environment], [environment]);
+  expect(result.workerProfiles).toBe(1);
+  expect(result.environmentCpuMs).toBeCloseTo(2 + 3 + 4 + 8 + 9);
+  expect(result.domCpuMs).toBeCloseTo(6 + 7);
+  expect(result.domSelfCpuMs).toBeCloseTo(6);
+  expect(result.environmentSetupCpuMs).toBe(0);
+});
+
+test("stops a package closure at the names it skips", () => {
+  directory = mkdtempSync(join(tmpdir(), "own-cost-"));
+  const write = (path: string, dependencies: Record<string, string>) => {
+    mkdirSync(join(directory!, path), { recursive: true });
+    writeFileSync(join(directory!, path, "package.json"), JSON.stringify({ dependencies }));
+  };
+  write("node_modules/env", { lib: "1", "jest-environment-node": "1" });
+  write("node_modules/lib", {});
+  write("node_modules/jest-environment-node", { "jest-util": "1" });
+  write("node_modules/jest-util", {});
+  const root = realpathSync(directory);
+  expect(packageClosure([join(directory, "node_modules/env")], isJestPackage)).toEqual([
+    join(root, "node_modules/env"),
+    join(root, "node_modules/lib")
+  ]);
 });
