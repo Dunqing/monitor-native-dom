@@ -780,13 +780,6 @@
         "<Tabs /> > dynamic tabs > should not show scroll buttons if a tab added or removed in vertical mode",
         "<Tooltip /> > prop: followCursor > should use the position of the mouse"
       ]
-    },
-    {
-      "reason": "sinon.spy(globalThis, 'clearTimeout') fails: @native-dom/vitest passes the timers to populateGlobal, which installs them as accessors, and sinon reads the descriptor value (jsdom leaves the timers as data properties)",
-      "tests": [
-        "<Transition /> > timeout semantics > addEndListener and timeout race: first completion wins, second is no-op",
-        "<Transition /> > timeout semantics > clears the fallback timeout when addEndListener completes synchronously"
-      ]
     }
   ]
 }
