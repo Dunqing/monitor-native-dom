@@ -13,7 +13,7 @@
     "Own-cost baselines (baseline*OwnCostMs) for those suites come from one --own-cost round at 35b076c with the t08 harness, after 3c973a5 changed own cost to a library's own frames; the guard prints own cost but does not budget it. mantine has none: the own-cost analysis recognizes Vitest workers only."
   ],
   "ownCostTarget": {
-    "minHappyNativeRatio": 2,
+    "minHappyNativeRatio": 4,
     "notes": "Aspirational target from docs/design/defaults.md: bench:real:guard prints each suite's gap for reports made with --own-cost and does not fail on it."
   },
   "suites": {

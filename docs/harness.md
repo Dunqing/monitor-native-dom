@@ -127,7 +127,7 @@ Jest reports no environment time, so for Jest suites the profile measures it. Th
 
 Own cost is the median `environmentMs` of the timed runs plus the median `domCpuMs` of the profiled runs, and the profiled runs do not count toward wall times. Garbage collection samples carry no stack, so no DOM library is charged for them. The profiler slows the profiled runs, so their wall times are not timings. Profiles are deleted after they are read; `--keep-profiles` keeps them under `tmp/realworld/cpu-prof/`. The JSON report puts the profiled runs and the per-suite summaries under `ownCost`, and the text output prints an own-cost table.
 
-`bench:real:guard` prints an own-cost table for reports that have it: each suite's own cost per environment, the happy/native and jsdom/native ratios, and the gap to `ownCostTarget.minHappyNativeRatio` in `realworld-baselines.json` (2x): how much native-dom's own cost must fall to meet it. The target is aspirational and the guard does not fail on it; the wall budgets remain the regression gate.
+`bench:real:guard` prints an own-cost table for reports that have it: each suite's own cost per environment, the happy/native and jsdom/native ratios, and the gap to `ownCostTarget.minHappyNativeRatio` in `realworld-baselines.json` (4x): how much native-dom's own cost must fall to meet it. The target is aspirational and the guard does not fail on it; the wall budgets remain the regression gate.
 
 ```sh
 pnpm --filter @native-dom/bench bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json > /tmp/realworld.json
