@@ -84,18 +84,81 @@
       ]
     },
     {
-      "reason": "Enter on an image submitter submits the form twice",
-      "tests": [
-        "press.Enter activates an image submitter for implicit submission",
-        "press.Enter does not resubmit an image submitter after validation",
-        "press.Enter submits an image submitter before queued click microtasks"
-      ]
+      "reason": "Enter on an image submitter submits the form twice; the other two tests of this group pass since @ariakit/test no longer sees window.happyDOM (its happy-dom-only requestSubmit fallback is off), this one still fails (not triaged)",
+      "tests": ["press.Enter does not resubmit an image submitter after validation"]
     },
     {
       "reason": "expects window to have no event property after dispatch, as happy-dom has; native-dom defines window.event, as Chromium and jsdom do",
       "tests": [
         "exposes the dispatched event on window.event while listeners run",
         "restores window.event around a nested dispatch"
+      ]
+    },
+    {
+      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/combobox-select-open-active-item/test.ts)",
+      "tests": ["Real-focus multiple status keeps the item that typeahead activated before opening"]
+    },
+    {
+      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/combobox-select-typeahead/test.ts)",
+      "tests": [
+        "Select > matches custom item content while closed",
+        "Select > typeahead updates the value for late renderer items",
+        "Select > typeahead updates the value for late unmounted items",
+        "Select > updates custom item text"
+      ]
+    },
+    {
+      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/disclosure-content-animating/test.ts)",
+      "tests": ["reports animating while opening and closing"]
+    },
+    {
+      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/hovercard-interactions/test.ts)",
+      "tests": ["stays open when the pointer quickly returns"]
+    },
+    {
+      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; the submenu is still in the document after the pointer leaves (app/src/sandbox/menu-nested-interactions/test.ts)",
+      "tests": ["show/hide submenu on mouse hover"]
+    },
+    {
+      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/menu-nested-search-interactions/test.ts)",
+      "tests": ["open/hide with search submenu"]
+    },
+    {
+      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; queries find duplicate or missing Select targets (first seen: multiple \"Show\" buttons) (app/src/sandbox/select-legacy/test.ts)",
+      "tests": [
+        "public-combobox-multiple-select > combines ComboboxItem with multi-selectable SelectItem state",
+        "public-combobox-multiple-store > combines ComboboxItem with multi-selectable SelectItem state",
+        "public-form-select > integrates a composed legacy Select with Form state",
+        "public-select-animated > preserves selection across animated show and hide",
+        "public-select-animated-store > preserves selection across animated show and hide",
+        "public-select-collapsed-hover > a side-effectful focusOnHover callback does nothing on a collapsed list",
+        "public-select-collapsed-hover > the same callback activates the option once the select opens",
+        "public-select-combobox > filters and selects through the combined stores",
+        "public-select-combobox-focus-within > tracks popover focus and exposes the cancel control",
+        "public-select-combobox-store > filters and selects through the combined stores",
+        "public-select-combobox-tab > composes Select, Combobox, and tabbed option lists",
+        "public-select-combobox-tab-manual > composes Select, Combobox, and tabbed option lists",
+        "public-select-combobox-virtualized > selects a filtered item rendered by SelectRenderer",
+        "public-select-grid > moves through the two-dimensional Select composite",
+        "public-select-grid-store > moves through the two-dimensional Select composite",
+        "public-select-group > moves focus out of an option when hovering a group label",
+        "public-select-hide-on-hover > built-in activation stops when the callback closes the select",
+        "public-select-item-custom > renders custom values and restores a moved value on escape",
+        "public-select-listbox > focuses the persistent listbox",
+        "public-select-listbox > moves through items with arrow keys",
+        "public-select-listbox > moves with arrow keys after clicking an item",
+        "public-select-listbox > selects items with the keyboard",
+        "public-select-menu-default-open > opens a newly added Select filter and commits its value",
+        "public-select-valueless-items > arrow keys on the closed select skip the trailing item without value",
+        "public-select-valueless-items > arrow keys on the closed select with focusLoop wrap past the item without value",
+        "public-toolbar-select > participates in toolbar navigation and selects an option"
+      ]
+    },
+    {
+      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; the tooltip is never found by role (app/src/sandbox/tooltip-variants/test.ts)",
+      "tests": [
+        "keeps the focus-triggered tooltip mounted during leave",
+        "keeps the hover-triggered tooltip mounted during leave"
       ]
     },
     {

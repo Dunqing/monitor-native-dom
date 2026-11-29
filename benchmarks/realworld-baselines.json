@@ -10,7 +10,8 @@
     "element-plus (d97102f4) and reka-ui-core (reka-ui 0f0dfe60) were measured on 2026-11-27 the same way.",
     "nuxt-ui (657697d, vue project) and the TanStack Query suites (635aad6) were remeasured on 2026-11-27 the same way, with the configs in benchmarks/realworld-configs; they replace baselines from an unrecorded commit and config.",
     "mui-material (mui a26374c0), lexical (b753a6ad), vueuse (6680e578), ariakit (5ad09adb) and mantine (49e2bcbf, Jest) were measured on 2026-11-28 at e2746ed with the t08 harness, the release binding (stylo, layout off), on a 4-core machine: 1 warmup and 3 interleaved runs per environment (2 for lexical and ariakit). mui-material runs about 900 browser-only tests on native-dom that MUI skips on jsdom by userAgent, so its jsdom/native ratio understates native-dom.",
-    "Own-cost baselines (baseline*OwnCostMs) for those suites come from one --own-cost round at 35b076c with the t08 harness, after 3c973a5 changed own cost to a library's own frames; the guard prints own cost but does not budget it. mantine has none: the own-cost analysis recognizes Vitest workers only."
+    "Own-cost baselines (baseline*OwnCostMs) for those suites come from one --own-cost round at 35b076c with the t08 harness, after 3c973a5 changed own cost to a library's own frames; the guard prints own cost but does not budget it. mantine has none: the own-cost analysis recognizes Vitest workers only.",
+    "ariakit was remeasured on 2026-11-29 after window.happyDOM was removed (t29), on 5fd71af with that change, before f9ddd22 and 150ae36, release binding, 4-core machine: 1 warmup and 2 interleaved runs per environment, plus one --own-cost round. Without window.happyDOM, @ariakit/test takes native-dom for a real browser and waits 150 ms instead of 4 ms per interaction (docs/design/defaults.md, \"happy-dom's window API\"), so its native-dom wall time roughly doubled (290 s to 640 s); the budgets keep the earlier margins over the new medians. Compare Ariakit timings only with runs from after this change."
   ],
   "ownCostTarget": {
     "minHappyNativeRatio": 4,
@@ -93,12 +94,12 @@
       "baselineJsdomOwnCostMs": 263700
     },
     "ariakit": {
-      "baselineNativeWallMedianMs": 290020,
-      "baselineHappyWallMedianMs": 306810,
-      "maxNativeWallMedianMs": 391500,
-      "minHappyNativeRatio": 0.9,
-      "baselineNativeOwnCostMs": 114420,
-      "baselineHappyOwnCostMs": 203870
+      "baselineNativeWallMedianMs": 640130,
+      "baselineHappyWallMedianMs": 386630,
+      "maxNativeWallMedianMs": 866800,
+      "minHappyNativeRatio": 0.5,
+      "baselineNativeOwnCostMs": 139270,
+      "baselineHappyOwnCostMs": 244660
     },
     "mantine": {
       "baselineNativeWallMedianMs": 106600,
