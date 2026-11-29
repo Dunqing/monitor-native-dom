@@ -2,31 +2,6 @@
   "source": "native-dom failures at ariakit 5ad09adb with the release binding (e2746ed); happy-dom, the project's default, passes every test.",
   "groups": [
     {
-      "reason": "label activation clicks a disabled control: @ariakit/test disables the input while it clicks the label, then clicks the input itself, so native-dom toggles it twice (Chromium skips the disabled control)",
-      "tests": [
-        "click forwards the gesture init from a label to its control",
-        "click forwards the pointer identity from a label to its control",
-        "click(label) fires the associated control's click only once",
-        "disables the other topics at the limit and tells why",
-        "enables the other topics again when a topic is cleared",
-        "follows the state of the items",
-        "names a card by its label and describes it by its description",
-        "names a checkbox group by its legend",
-        "names a field by its label and describes it by its description",
-        "names each amenity with its word, not its icon, and toggles it",
-        "names each photo with its label, not its picture",
-        "names the cards of a grid by the group around it",
-        "shows all roles without a filter",
-        "shows the roles of the checked teams",
-        "supports a custom visually hidden checkbox",
-        "supports uncontrolled, controlled, store, and valued checkboxes",
-        "toggles each checkbox on its own",
-        "toggles the other categories",
-        "turns a card's switch on and off with a click on the card",
-        "turns a switch on and off with a click on its label"
-      ]
-    },
-    {
       "reason": "role or accessible name query fails: testing-library computes them from styles (pseudo-element content, visibility) that native-dom resolves from the loaded stylesheets and happy-dom ignores (needs triage against Chromium)",
       "tests": [
         "describes a link by its description without ids",
@@ -83,22 +58,18 @@
       ]
     },
     {
-      "reason": "validationMessage is always empty, so native constraint messages are missing",
+      "reason": "these tests look for happy-dom's validationMessage text (\"Constraints not satisfied\"); native-dom returns Chromium's (\"Please fill out this field.\", \"Please select an item in the list.\"). Whether a test sees the error depends on what ran before it in the file, so these run in place",
       "tests": [
         "fix error on change",
-        "focus on input with error on submit",
-        "preserves native validation messages for input controls",
-        "preserves native validation messages for select controls",
-        "preserves native validation messages for textarea controls",
         "show error on blur",
         "show error on submit",
+        "validation on async input",
+        "validation on sync input",
         "show error on tabbing through select button",
         "show error only on blur both the select button and the popover",
-        "submit button is disabled when the form becomes invalid",
-        "submit failed",
-        "validation on async input",
-        "validation on sync input"
-      ]
+        "submit failed"
+      ],
+      "runInPlace": true
     },
     {
       "reason": "Solid warns \"multiple instances of Solid\" under native-dom only (cause not yet found); the warning comes from a module import and lands on whichever test runs first, so these run in place",
