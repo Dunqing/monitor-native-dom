@@ -121,12 +121,11 @@
       ]
     },
     {
-      "reason": "native-dom-only failure, cause not yet classified",
-      "tests": ["keeps the keyboard event constructor's contract while patching it"]
-    },
-    {
-      "reason": "PointerEvent.getCoalescedEvents is missing",
-      "tests": ["fireClickEvent resets the pointer contact the caller passes"]
+      "reason": "expects window to have no event property after dispatch, as happy-dom has; native-dom defines window.event, as Chromium and jsdom do",
+      "tests": [
+        "exposes the dispatched event on window.event while listeners run",
+        "restores window.event around a nested dispatch"
+      ]
     }
   ]
 }

@@ -2,30 +2,6 @@
   "source": "Failures at vueuse 6680e578 with the release binding (e2746ed); jsdom passes every test.",
   "groups": [
     {
-      "reason": "Vue's runtime-compiled <template> root: native-dom's appendChild on a template element inserts into its content instead of its children, so the rendered nodes are missing (Chromium keeps them as children; happy-dom fails too)",
-      "tests": [
-        "vElementBounding > given no options > should clear directive when component is unmounted",
-        "vElementBounding > given options > should clear directive when component is unmounted",
-        "vElementHover > should clear directive when component is unmounted",
-        "vElementOverflow > given no options > should call handler when overflow state changes",
-        "vOnKeyStroke > given no options > should clear directive when component is unmounted",
-        "vOnKeyStroke > given options > should clear directive when component is unmounted",
-        "vOnLongPress > given no options > should clear directive when component is unmounted",
-        "vOnLongPress > given no options > should trigger longpress after 500ms",
-        "vOnLongPress > given options > should clear directive when component is unmounted",
-        "vOnLongPress > given options > should trigger longpress after 500ms"
-      ]
-    },
-    {
-      "reason": "Event.timeStamp is 0 under fake timers: native-dom reads the faked performance.now(); jsdom and Chromium use their own clock (happy-dom fails too)",
-      "tests": [
-        "onLongPress > given argument is no ref > given options > should not trigger longpress when the pointer is canceled",
-        "onLongPress > given argument is no ref > given options > should trigger onMouseUp when pointer is released",
-        "onLongPress > given argument is ref > given options > should not trigger longpress when the pointer is canceled",
-        "onLongPress > given argument is ref > given options > should trigger onMouseUp when pointer is released"
-      ]
-    },
-    {
       "reason": "expects Element.animate to be undefined, as in jsdom; native-dom defines it, as Chromium does",
       "tests": ["useAnimate > the test environment does not support animate"]
     },
@@ -37,7 +13,28 @@
       ]
     },
     {
-      "reason": "getModifierState: MouseEvent has none, and KeyboardEvent ignores the modifierAltGraph/CapsLock/Fn/... init keys (happy-dom fails too)",
+      "reason": "fails on happy-dom only",
+      "tests": [
+        "onLongPress > given argument is no ref > given options > should trigger longpress if pointer is moved",
+        "onLongPress > given argument is ref > given options > should trigger longpress if pointer is moved",
+        "useFetch > should be able to use the Headers object"
+      ]
+    },
+    {
+      "reason": "expects Event.timeStamp to advance with Vitest's fake timers, as jsdom's Date.now()-based stamps do; Chromium and native-dom stamp events with the real clock, which fake timers don't move (happy-dom fails too)",
+      "tests": [
+        "onLongPress > given argument is no ref > given options > should trigger onMouseUp when pointer is released",
+        "onLongPress > given argument is ref > given options > should trigger onMouseUp when pointer is released"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom only: Event.timeStamp is 0 under fake timers, as happy-dom reads the faked performance.now()",
+      "tests": [
+        "onLongPress > given argument is no ref > given options > should not trigger longpress when the pointer is canceled",
+        "onLongPress > given argument is ref > given options > should not trigger longpress when the pointer is canceled"
+      ]
+    },
+    {
       "tests": [
         "useKeyModifier > all events > should track state for { key: 'AltGraph', options: [Object] }",
         "useKeyModifier > all events > should track state for { key: 'CapsLock', options: [Object] }",
@@ -49,26 +46,23 @@
         "useKeyModifier > all events > should track state for { key: 'SymbolLock', options: [Object] }",
         "useKeyModifier > params > events > should allow event to be specified",
         "useKeyModifier > params > events > should be work with custom event"
-      ]
+      ],
+      "reason": "fails on happy-dom only: its MouseEvent has no getModifierState, and KeyboardEvent ignores the modifierAltGraph/CapsLock/Fn/... init keys"
     },
     {
-      "reason": "pretty-format prints \"bound NamedNodeMap {}\": native-dom's NamedNodeMap constructor is a bound function, so its name has a \"bound \" prefix",
       "tests": [
-        "useTextDirection > should be able to customize selector",
-        "useTextDirection > should have default value of ltr",
-        "useTextDirection > should observe changes on custom selector",
-        "useTextDirection > should observe changes on htmlEl",
-        "useTextDirection > should set rtl dir to html tag",
-        "useTextDirection > should take initialValue as default if passed"
-      ]
-    },
-    {
-      "reason": "fails on happy-dom only",
-      "tests": [
-        "onLongPress > given argument is no ref > given options > should trigger longpress if pointer is moved",
-        "onLongPress > given argument is ref > given options > should trigger longpress if pointer is moved",
-        "useFetch > should be able to use the Headers object"
-      ]
+        "vElementBounding > given no options > should clear directive when component is unmounted",
+        "vElementBounding > given options > should clear directive when component is unmounted",
+        "vElementHover > should clear directive when component is unmounted",
+        "vElementOverflow > given no options > should call handler when overflow state changes",
+        "vOnKeyStroke > given no options > should clear directive when component is unmounted",
+        "vOnKeyStroke > given options > should clear directive when component is unmounted",
+        "vOnLongPress > given no options > should clear directive when component is unmounted",
+        "vOnLongPress > given no options > should trigger longpress after 500ms",
+        "vOnLongPress > given options > should clear directive when component is unmounted",
+        "vOnLongPress > given options > should trigger longpress after 500ms"
+      ],
+      "reason": "fails on happy-dom only: Vue's runtime-compiled <template> root renders nothing, as happy-dom's appendChild on a template element inserts into its content instead of its children"
     }
   ]
 }
