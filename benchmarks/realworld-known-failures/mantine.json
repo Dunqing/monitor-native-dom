@@ -8,37 +8,6 @@
       ]
     },
     {
-      "reason": "native-dom-only failure, cause not yet classified (fails with window as the Jest global too)",
-      "tests": [
-        "@mantine/core/ColorPicker dragging > reports the current color after repeated positions in controlled mode",
-        "@mantine/core/ColorPicker dragging > reports the current color after repeated positions in uncontrolled mode",
-        "@mantine/core/ColorPicker dragging > uses a changed controlled value for the next drag",
-        "@mantine/core/ColorPicker dragging > uses an uncontrolled swatch selection for the next drag",
-        "@mantine/core/FloatingWindow > keeps dragging when onPositionChange triggers a state update",
-        "@mantine/core/SegmentedControl > moves the indicator with the selected item when data order changes",
-        "@mantine/core/SemiCircleProgress > clamps value between 0 and 100",
-        "@mantine/hooks/use-move > ends scrubbing on touchcancel and allows another drag",
-        "@mantine/hooks/use-move > ends scrubbing on touchend and allows another drag",
-        "@mantine/hooks/use-move > uses the current onChange and scrub-end callbacks throughout an active drag",
-        "@mantine/hooks/use-resize-observer > does not reconnect after a size update with inline options ([Function Demo])",
-        "@mantine/hooks/use-resize-observer > does not reconnect after a size update with inline options ([Function ElementSizeDemo])",
-        "@mantine/hooks/use-resize-observer > reports content dimensions when content-box is explicitly selected",
-        "@mantine/hooks/use-scroll-into-view > animates to the target over the duration",
-        "@mantine/hooks/use-scroll-into-view > keeps custom easing progress between zero and one",
-        "@mantine/hooks/use-scroll-into-view > reaches the target when a frame exceeds the 1 ms duration",
-        "@mantine/hooks/use-scroll-into-view > reaches the target when a frame exceeds the 25 ms duration",
-        "@mantine/hooks/use-scroll-into-view > starts a full animation after cancel",
-        "@mantine/hooks/use-scroll-into-view > starts a full animation when called while one is running",
-        "@mantine/hooks/use-window-event > updates the abort signal",
-        "@mantine/schedule/DayView > eventOverlapMode > splits the available width between overlapping events by default",
-        "@mantine/schedule/ResourcesMonthView > keeps a multi-day event visible across all its days regardless of declaration order",
-        "@mantine/schedule/WeekView > eventOverlapMode > splits the available width between overlapping events by default",
-        "does not seed focus from the fallback body for body",
-        "does not seed focus from the fallback body for documentElement",
-        "useSplitter > does not change sizes when the container has zero measured size"
-      ]
-    },
-    {
       "reason": "jsdom-calibrated computed style: toHaveStyle compares getComputedStyle with the specified value, which jsdom returns unresolved; native-dom resolves rem, calc() and var() and normalizes colors, as Chromium does",
       "tests": [
         "@mantine/code-highlight/Diff > supports line styles api: styles (MantineProvider function)",
@@ -51,6 +20,28 @@
         "@mantine/core/Marquee > supports gap prop",
         "@mantine/core/Splitter > renders fixed rem pane with rem flex-basis",
         "@mantine/schedule/ResourcesMonthView > scrollAreaProps forwarded"
+      ]
+    },
+    {
+      "reason": "inline styles serialize as Chromium does: numbers keep 6 significant digits (33.3333%, 276.46) and calc((100% - 18px) / 2 - 2px) simplifies to calc(50% - 11px); the tests expect the specified text, which jsdom keeps",
+      "tests": [
+        "@mantine/core/SemiCircleProgress > clamps value between 0 and 100",
+        "@mantine/schedule/DayView > eventOverlapMode > splits the available width between overlapping events by default",
+        "@mantine/schedule/ResourcesMonthView > keeps a multi-day event visible across all its days regardless of declaration order",
+        "@mantine/schedule/WeekView > eventOverlapMode > splits the available width between overlapping events by default"
+      ]
+    },
+    {
+      "reason": "the test's getBoundingClientRect mock spreads a DOMRect, whose members are prototype getters, so left is undefined and the indicator's translateX(NaNpx) transform is dropped, as in Chromium; jsdom keeps the invalid value",
+      "tests": [
+        "@mantine/core/SegmentedControl > moves the indicator with the selected item when data order changes"
+      ]
+    },
+    {
+      "reason": "assumes jsdom's zero geometry: native-dom reports an element's inline size and position, as Chromium does, so the floating window measures its drag offset from its right-edge start position and the splitter container measures 1000px",
+      "tests": [
+        "@mantine/core/FloatingWindow > keeps dragging when onPositionChange triggers a state update",
+        "useSplitter > does not change sizes when the container has zero measured size"
       ]
     }
   ]

@@ -26,7 +26,7 @@
       ]
     },
     {
-      "reason": "combobox select renderer: the framework setup hook times out under native-dom (cause not yet found)",
+      "reason": "needs layout: CollectionRenderer re-measures its items in a ResizeObserver callback and updates them with flushSync; without layout, native-dom derives sizes from the inline styles the renderer writes, which do not settle, so React stops with \"Maximum update depth exceeded\" (ResizeObserver delivery matches Chromium)",
       "tests": [
         "ComboboxRenderer > forwards horizontal orientation to the item layout",
         "ComboboxRenderer > sets sequential option positions across groups and leaves",
@@ -72,7 +72,7 @@
       "runInPlace": true
     },
     {
-      "reason": "Solid warns \"multiple instances of Solid\" under native-dom only (cause not yet found); the warning comes from a module import and lands on whichever test runs first, so these run in place",
+      "reason": "Solid warns \"multiple instances of Solid\": vite-plugin-solid treats only environments named jsdom or happy-dom as DOM test runs, so under native-dom a package Vitest externalizes (@solid-primitives/utils, from ariakit-solid-utils) imports a second, native copy of solid-js; the warning comes from that import and lands on whichever test runs first, so these run in place",
       "runInPlace": true,
       "tests": [
         "documented zero-argument Solid hooks return usable props",

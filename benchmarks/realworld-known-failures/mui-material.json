@@ -775,10 +775,13 @@
       ]
     },
     {
-      "reason": "native-dom-only failure, cause not yet classified",
+      "reason": "needs layout: Popper places a bottom-end tooltip from documentElement.clientWidth, the viewport width in native-dom as in Chromium (0 in jsdom); in Chromium the popper's real width overflows the left edge and flips it to bottom-start, which a zero-size box does not",
+      "tests": ["<Tooltip /> > prop: followCursor > should use the position of the mouse"]
+    },
+    {
+      "reason": "needs layout: without it, native-dom's IntersectionObserver reports every target as not intersecting, so MUI's Tabs show their scroll buttons; jsdom has no IntersectionObserver, and Chromium reports the tabs intersecting",
       "tests": [
-        "<Tabs /> > dynamic tabs > should not show scroll buttons if a tab added or removed in vertical mode",
-        "<Tooltip /> > prop: followCursor > should use the position of the mouse"
+        "<Tabs /> > dynamic tabs > should not show scroll buttons if a tab added or removed in vertical mode"
       ]
     }
   ]
