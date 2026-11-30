@@ -111,6 +111,18 @@ The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup
 
 Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, which for native-dom is the installed copy, or `jsdom` for Vitest's built-in environment). Where a suite's config sets an environment that `--environment` does not override, such as per-project environments, the suite runs a `vitest.native-dom.config.ts` that reads the latter. Those configs live in `benchmarks/realworld-configs/<suite>/`, and the harness copies them into the suite's directory before each suite. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
 
+### API usage
+
+`src/realworld-usage-hook.mjs` counts the DOM, CSSOM and HTML members a suite calls on native-dom, for research into which gaps the suites depend on. It is off unless preloaded:
+
+```sh
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=ariakit --dom=native-dom --runs=1 --warmup=0 \
+  --env=NODE_OPTIONS=--import=$PWD/packages/bench/src/realworld-usage-hook.mjs \
+  --env=NATIVE_DOM_USAGE_DIR=/tmp/usage/ariakit
+```
+
+When a process loads `@native-dom/runtime`, a module load hook hands the runtime's exports to `src/realworld-usage-shim.mjs`, which wraps every method and accessor on their prototypes (and on the interfaces a window exposes) with a counter. Each worker writes `usage-<pid>-<thread>.json` to `NATIVE_DOM_USAGE_DIR` as it goes and when its window closes: calls per member, the number of windows (about one per test file) that used it, the exceptions each member threw, and the arguments of a few members (selectors, event types, tag names, style properties, `getComputedStyle` pseudo-elements, `focus` and `scrollIntoView` options). With `NATIVE_DOM_USAGE_CHROMIUM` naming a JSON list of Chromium's interfaces and members, a Proxy at the top of each runtime prototype chain also counts lookups and `in` checks of members Chromium has and native-dom lacks; it returns what `Object.prototype` would, so feature detection behaves as before. Underscored internals are left alone, and runtime code that calls public members counts too. The wrappers slow the suite down, so don't time a usage run. The research branch has the aggregation scripts and the Chromium list (`research/browser-mode/data/2026-11-30-usage-gaps/`).
+
 ### Own cost
 
 The real-world target in [`docs/design/defaults.md`](../../docs/design/defaults.md) ("Performance targets") is on native-dom's own cost, not wall time: Vitest's module loading takes most of the workers' CPU under every DOM and caps the wall-time ratio. A DOM library's own cost is Vitest's environment setup time plus the on-CPU time the library spends itself, both summed over workers. Test and app callbacks that the library runs from its timers, microtasks and event dispatch count for their own code, not the library's.
