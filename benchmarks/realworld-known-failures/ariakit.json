@@ -2,11 +2,10 @@
   "source": "native-dom failures at ariakit 5ad09adb with the release binding (e2746ed); happy-dom, the project's default, passes every test.",
   "groups": [
     {
-      "reason": "role or accessible name query fails: testing-library computes them from styles (pseudo-element content, visibility) that native-dom resolves from the loaded stylesheets and happy-dom ignores (needs triage against Chromium)",
+      "reason": "role or accessible name query fails: dom-accessibility-api separates a child's text with a space only when the child's computed display isn't inline, and these tests load no stylesheets, so the slot and label spans compute display: inline in native-dom as in Chromium (the tab test's DOM gives \"Open3\" in Chromium's accessibility tree and in testing-library run in Chromium), while happy-dom returns \"\" for display and names them \"Open 3\". testing-library doesn't read ::before/::after content (computedStyleSupportsPseudoElements is off)",
       "tests": [
         "describes a link by its description without ids",
         "filters one list and names each tab with its count",
-        "focus trap elements can redirect focus",
         "keeps a bare fragment label separate from its description and badge",
         "keeps a disclosure badge beside the label without a description",
         "keeps a disclosure step's checked state in its name",
@@ -16,14 +15,15 @@
         "marks the answers with words after a wrong check",
         "moves focus into the next question and back to the answer",
         "names the status of each day and time in words",
-        "preserves explicit aria-labelledby when aria-label is passed",
-        "preserves render replacement and framework wrapping",
         "reads the badge after the add-on name and the price last",
         "reads the badge after the plan name and the price as a description",
         "sends the answers as a reply and changes them",
-        "tells why a card is disabled and skips it with the arrow keys",
-        "typing on the textarea"
+        "tells why a card is disabled and skips it with the arrow keys"
       ]
+    },
+    {
+      "reason": "needs triage: after the backspaces, the mention listbox doesn't open again (the test reads the caret from the textarea's selection); not computed style, as it fails the same with happy-dom's empty display",
+      "tests": ["typing on the textarea"]
     },
     {
       "reason": "needs layout: CollectionRenderer re-measures its items in a ResizeObserver callback and updates them with flushSync; without layout, native-dom derives sizes from the inline styles the renderer writes, which do not settle, so React stops with \"Maximum update depth exceeded\" (ResizeObserver delivery matches Chromium)",
@@ -76,7 +76,10 @@
       "runInPlace": true,
       "tests": [
         "documented zero-argument Solid hooks return usable props",
+        "focus trap elements can redirect focus",
         "focus trap elements participate in tab order",
+        "preserves explicit aria-labelledby when aria-label is passed",
+        "preserves render replacement and framework wrapping",
         "render horizontal separator",
         "renders native Role helpers and forwards refs and props",
         "resets a function-typed ref to its initial value",
