@@ -625,8 +625,8 @@
         "<Tooltip /> > focus > closes when the focused child becomes disabled",
         "<Tooltip /> > focus > ignores base focus",
         "<Tooltip /> > focus > stays closed when a stray mouseover lands while the disabled trigger is closing",
-        "density contract > alerts > high: an Alert is touchTarget + 2 × xSmall tall with or without a close button",
-        "density contract > alerts > medium: an Alert is touchTarget + 2 × xSmall tall with or without a close button",
+        "density contract > alerts > high: an Alert is touchTarget + 2 \u00d7 xSmall tall with or without a close button",
+        "density contract > alerts > medium: an Alert is touchTarget + 2 \u00d7 xSmall tall with or without a close button",
         "density contract > boxes > a region that overrides --mui-touchTarget and --mui-iconSize resizes the controls in it",
         "density contract > boxes > high > Badge standard",
         "density contract > boxes > high > Button large",
@@ -745,6 +745,13 @@
       "bindingFeatures": ["layout"],
       "tests": [
         "<Tabs /> > prop: scrollButtons > scroll button visibility states > should set both left and right scroll button state"
+      ]
+    },
+    {
+      "reason": "The tests run only when the user agent names Chrome (isChromium in densityContract.test.tsx) and then import vitest/browser for CDP touch emulation, which exists only in Vitest browser mode. native-dom reports Chrome's user agent, as Chromium does; they need a real browser, not a Chromium difference",
+      "tests": [
+        "density contract > overlays > horizontal slider labels start at the edge of the box on a coarse pointer",
+        "density contract > overlays > vertical slider labels start at the edge of the box on a coarse pointer"
       ]
     }
   ]
