@@ -38,6 +38,12 @@
       ]
     },
     {
+      "reason": "the test clicks a hidden outside day (<button style=\"display: none\" data-hidden>, 25 April in the May grid) and expects user-event's focus() to focus it, which jsdom does; native-dom, like Chromium 158, leaves a display: none element unfocused (c200def), so ArrowDown starts from the previous day and focus lands on 11 April",
+      "tests": [
+        "@mantine/dates/DatePicker > handles month arrow keyboard events correctly (numberOfColumns=2)"
+      ]
+    },
+    {
       "reason": "assumes jsdom's zero geometry: native-dom reports an element's inline size and position, as Chromium does, so the floating window measures its drag offset from its right-edge start position and the splitter container measures 1000px",
       "tests": [
         "@mantine/core/FloatingWindow > keeps dragging when onPositionChange triggers a state update",
