@@ -226,6 +226,15 @@
       "tests": [
         "useDrawerVirtualKeyboard > does not re-issue a scroll that already landed on target"
       ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Select/Select.test.ts): AssertionError: expected [ 'apple' ] to deeply equal [ 'apple', 'cherry' ] (new FormData(form) keeps only the first selected option of a select multiple; native-dom's known failures hid these tests until 7164b26)",
+      "tests": [
+        "given a multiple Select in a form > bubbles a `change` that reads the new selection",
+        "given a multiple Select in a form > keeps the selection and reads it in `change` when `multiple` is turned on",
+        "given a multiple Select in a form > submits every selected value",
+        "given a multiple Select in a form > submits the new selection after the value is replaced or changed in place"
+      ]
     }
   ]
 }

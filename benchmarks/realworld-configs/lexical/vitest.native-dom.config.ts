@@ -9,7 +9,13 @@ unit.test.typecheck = { enabled: false };
 // packages/lexical-y pins jsdom in docblocks, which would run jsdom under every
 // label, and packages/lexical-devtools needs the tsconfig WXT generates in a
 // postinstall step that --ignore-scripts skips. The CLI's --exclude does not
-// reach projects, so they are left out here.
-unit.test.exclude = [...unit.test.exclude, "packages/lexical-y/**", "packages/lexical-devtools/**"];
+// reach projects, so they are left out here, as is the suite's excludedFiles
+// entry in packages/bench/src/realworld.ts (LexicalElementNode.test.tsx).
+unit.test.exclude = [
+  ...unit.test.exclude,
+  "packages/lexical-y/**",
+  "packages/lexical-devtools/**",
+  "packages/lexical/src/nodes/__tests__/unit/LexicalElementNode.test.tsx"
+];
 
 export default { ...base, test: { ...base.test, projects: [unit] } };
