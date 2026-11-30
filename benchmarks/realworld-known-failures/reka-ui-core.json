@@ -45,6 +45,12 @@
         "scroll area thumb frame loop > restarts and tracks scrollLeft after an idle period",
         "scroll area thumb frame loop > restarts and tracks scrollTop after an idle period"
       ]
+    },
+    {
+      "reason": "Vue sets nonce as a property, since elements have one, which leaves the attribute unset; the test reads the attribute, which only jsdom (no nonce property) sets. Fails in Chromium too: there style.nonce = 'abc123' leaves getAttribute('nonce') null.",
+      "tests": [
+        "given default Viewport > puts nonce attribute on the style tag when nonce prop is provided"
+      ]
     }
   ]
 }
