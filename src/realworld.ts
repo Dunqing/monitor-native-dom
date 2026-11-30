@@ -896,26 +896,6 @@ const suites: Suite[] = [
         reason: "pointer events moving into an iframe"
       },
       {
-        test: "given a multiple Select in a form > submits every selected value",
-        reason: "multiple select form submission and validity"
-      },
-      {
-        test: "given a multiple Select in a form > submits the new selection after the value is replaced or changed in place",
-        reason: "multiple select form submission and validity"
-      },
-      {
-        test: "given a multiple Select in a form > bubbles a `change` that reads the new selection",
-        reason: "multiple select form submission and validity"
-      },
-      {
-        test: "given a multiple Select in a form > is invalid when `required` and nothing is selected",
-        reason: "multiple select form submission and validity"
-      },
-      {
-        test: "given a multiple Select in a form > keeps the selection and reads it in `change` when `multiple` is turned on",
-        reason: "multiple select form submission and validity"
-      },
-      {
         test: "ssr hydration > keeps the default output when ids do not diverge",
         reason: "serialized markup differs from the jsdom snapshot"
       },
