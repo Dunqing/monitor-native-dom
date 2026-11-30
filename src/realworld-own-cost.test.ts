@@ -8,6 +8,9 @@ const lib = "/repo/node_modules/dom-lib";
 const runner = "file:///repo/node_modules/vitest/dist/runner.js";
 const app = "file:///repo/src/app.test.js";
 
+// Profile pids are above Linux's PID_MAX_LIMIT (4194304), so no process has them: the
+// analysis waits for marked workers that are still running.
+
 interface Frame {
   name: string;
   url: string;
@@ -192,20 +195,20 @@ test("counts the Vitest workers the preload marked, whatever their frames, and r
   directory = mkdtempSync(join(tmpdir(), "own-cost-"));
   // A short worker whose samples missed every runner frame.
   writeFileSync(
-    join(directory, "CPU.20261130.090052.101.0.001.cpuprofile"),
+    join(directory, "CPU.20261130.090052.4194401.0.001.cpuprofile"),
     JSON.stringify(
       profileOf({ name: "(root)", url: "", children: [{ name: "parse", url: lib, ms: 10 }] })
     )
   );
   // The main process, which has a runner-named frame of its own.
   writeFileSync(
-    join(directory, "CPU.20261130.090052.100.0.001.cpuprofile"),
+    join(directory, "CPU.20261130.090052.4194400.0.001.cpuprofile"),
     JSON.stringify(
       profileOf({ name: "(root)", url: "", children: [{ name: "runFiles", url: runner, ms: 50 }] })
     )
   );
-  writeFileSync(join(directory, "101.vitest-worker"), "");
-  writeFileSync(join(directory, "102.vitest-worker"), "");
+  writeFileSync(join(directory, "4194401.vitest-worker"), "");
+  writeFileSync(join(directory, "4194402.vitest-worker"), "");
 
   const result = analyzeOwnCost(directory, [lib]);
   expect(result.workerProfiles).toBe(1);
@@ -219,26 +222,26 @@ test("skips a truncated profile and counts it as a worker's when it may be one",
     profileOf({ name: "(root)", url: "", children: [{ name: "runFiles", url: runner, ms: 10 }] })
   );
   const truncated = worker.slice(0, worker.indexOf("runFiles") + 3);
-  writeFileSync(join(directory, "CPU.20261130.090052.101.0.001.cpuprofile"), worker);
+  writeFileSync(join(directory, "CPU.20261130.090052.4194401.0.001.cpuprofile"), worker);
   // A worker and the main process killed while writing their profiles.
-  writeFileSync(join(directory, "CPU.20261130.090052.102.0.001.cpuprofile"), truncated);
-  writeFileSync(join(directory, "CPU.20261130.090052.100.0.001.cpuprofile"), truncated);
-  writeFileSync(join(directory, "101.vitest-worker"), "");
-  writeFileSync(join(directory, "102.vitest-worker"), "");
+  writeFileSync(join(directory, "CPU.20261130.090052.4194402.0.001.cpuprofile"), truncated);
+  writeFileSync(join(directory, "CPU.20261130.090052.4194400.0.001.cpuprofile"), truncated);
+  writeFileSync(join(directory, "4194401.vitest-worker"), "");
+  writeFileSync(join(directory, "4194402.vitest-worker"), "");
 
   const result = analyzeOwnCost(directory, [lib]);
   expect(result.workerProfiles).toBe(1);
   expect(result.workerCpuMs).toBeCloseTo(10);
   expect([...result.unreadableProfiles].sort()).toEqual([
-    "CPU.20261130.090052.100.0.001.cpuprofile",
-    "CPU.20261130.090052.102.0.001.cpuprofile"
+    "CPU.20261130.090052.4194400.0.001.cpuprofile",
+    "CPU.20261130.090052.4194402.0.001.cpuprofile"
   ]);
   expect(result.unreadableWorkerProfiles).toBe(1);
   expect(result.missingWorkerProfiles).toBe(0);
 
   // Without worker markers (Jest), any unreadable profile may be a worker's.
-  rmSync(join(directory, "101.vitest-worker"));
-  rmSync(join(directory, "102.vitest-worker"));
+  rmSync(join(directory, "4194401.vitest-worker"));
+  rmSync(join(directory, "4194402.vitest-worker"));
   expect(analyzeOwnCost(directory, [lib]).unreadableWorkerProfiles).toBe(2);
 });
 
