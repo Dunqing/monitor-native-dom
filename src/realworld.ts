@@ -1162,13 +1162,30 @@ for (const suite of selectedSuites) {
         process.exitCode = 1;
         break;
       }
-      // A lost profile would leave that worker's DOM time out of own cost.
-      if (profile.missingWorkerProfiles > 0) {
-        console.error(
-          `${suite.name} [${dom}]: ${profile.missingWorkerProfiles} Vitest worker(s) wrote no CPU profile`
-        );
+      // A lost or unreadable worker profile would leave that worker's DOM
+      // time out of own cost, so the run fails; the profiles are kept and the
+      // runs before it are still reported.
+      if (profile.missingWorkerProfiles > 0 || profile.unreadableWorkerProfiles > 0) {
+        if (profile.missingWorkerProfiles > 0) {
+          console.error(
+            `${suite.name} [${dom}]: ${profile.missingWorkerProfiles} Vitest worker(s) wrote no CPU profile`
+          );
+        }
+        if (profile.unreadableWorkerProfiles > 0) {
+          console.error(
+            `${suite.name} [${dom}]: ${profile.unreadableWorkerProfiles} worker CPU profile(s) could not be read: ${profile.unreadableProfiles.join(", ")}`
+          );
+        }
+        console.error(`  profiles kept in ${directory}`);
         process.exitCode = 1;
         break;
+      }
+      // Other processes' profiles (Vitest's main process) don't count toward
+      // own cost; the run's JSON lists them.
+      if (profile.unreadableProfiles.length > 0) {
+        console.warn(
+          `${suite.name} [${dom}]: skipped unreadable non-worker CPU profile(s): ${profile.unreadableProfiles.join(", ")}`
+        );
       }
       ownCostRuns.push({
         suite: suite.name,
@@ -1638,7 +1655,10 @@ function formatOwnCostRun(profile: OwnCostProfile): string {
     `domSelfCpu=${formatMs(profile.domSelfCpuMs)}`,
     `domInEnvSetup=${formatMs(profile.domInEnvironmentSetupCpuMs)}`,
     // Jest only: the environment's lifecycle, which stands in for env time.
-    ...(profile.environmentCpuMs > 0 ? [`envCpu=${formatMs(profile.environmentCpuMs)}`] : [])
+    ...(profile.environmentCpuMs > 0 ? [`envCpu=${formatMs(profile.environmentCpuMs)}`] : []),
+    ...(profile.unreadableProfiles.length > 0
+      ? [`unreadable=${profile.unreadableProfiles.length}`]
+      : [])
   ].join(" ");
 }
 

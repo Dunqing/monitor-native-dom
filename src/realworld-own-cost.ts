@@ -58,6 +58,17 @@ export interface OwnCostProfile {
   environmentCpuMs: number;
   /** Vitest workers the profiling preload marked that wrote no profile. */
   missingWorkerProfiles: number;
+  /**
+   * Profiles that could not be read or parsed, by file name, such as one cut
+   * short because its process was killed while writing it. They are skipped.
+   */
+  unreadableProfiles: string[];
+  /**
+   * Those of unreadableProfiles that may be a test worker's: a marked Vitest
+   * worker's, or any profile when no worker is marked (Jest). Like a missing
+   * profile, each leaves that worker's CPU out of the totals.
+   */
+  unreadableWorkerProfiles: number;
 }
 
 interface ProfileNode {
@@ -147,7 +158,9 @@ export function analyzeOwnCost(
     domStackCpuMs: 0,
     domInEnvironmentSetupCpuMs: 0,
     environmentCpuMs: 0,
-    missingWorkerProfiles: 0
+    missingWorkerProfiles: 0,
+    unreadableProfiles: [],
+    unreadableWorkerProfiles: 0
   };
   const files = settledProfiles(profileDirectory);
   // Vitest workers, by pid, as the profiling preload marks them.
@@ -163,14 +176,19 @@ export function analyzeOwnCost(
     const pid = file.split(".")[3];
     const worker = workers.size === 0 ? undefined : workers.has(pid);
     profiled.add(pid);
-    addProfile(
-      total,
-      JSON.parse(readFileSync(join(profileDirectory, file), "utf8")) as CpuProfile,
-      isLibrary,
-      isEnvironment,
-      worker
-    );
+    let profile: CpuProfile;
+    try {
+      profile = JSON.parse(readFileSync(join(profileDirectory, file), "utf8")) as CpuProfile;
+    } catch {
+      total.unreadableProfiles.push(file);
+      if (worker !== false) {
+        total.unreadableWorkerProfiles++;
+      }
+      continue;
+    }
+    addProfile(total, profile, isLibrary, isEnvironment, worker);
   }
+  // Workers with an unreadable profile count there, not here.
   total.missingWorkerProfiles = [...workers].filter((pid) => !profiled.has(pid)).length;
   return total;
 }

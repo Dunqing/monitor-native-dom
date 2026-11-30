@@ -213,6 +213,35 @@ test("counts the Vitest workers the preload marked, whatever their frames, and r
   expect(result.missingWorkerProfiles).toBe(1);
 });
 
+test("skips a truncated profile and counts it as a worker's when it may be one", () => {
+  directory = mkdtempSync(join(tmpdir(), "own-cost-"));
+  const worker = JSON.stringify(
+    profileOf({ name: "(root)", url: "", children: [{ name: "runFiles", url: runner, ms: 10 }] })
+  );
+  const truncated = worker.slice(0, worker.indexOf("runFiles") + 3);
+  writeFileSync(join(directory, "CPU.20261130.090052.101.0.001.cpuprofile"), worker);
+  // A worker and the main process killed while writing their profiles.
+  writeFileSync(join(directory, "CPU.20261130.090052.102.0.001.cpuprofile"), truncated);
+  writeFileSync(join(directory, "CPU.20261130.090052.100.0.001.cpuprofile"), truncated);
+  writeFileSync(join(directory, "101.vitest-worker"), "");
+  writeFileSync(join(directory, "102.vitest-worker"), "");
+
+  const result = analyzeOwnCost(directory, [lib]);
+  expect(result.workerProfiles).toBe(1);
+  expect(result.workerCpuMs).toBeCloseTo(10);
+  expect([...result.unreadableProfiles].sort()).toEqual([
+    "CPU.20261130.090052.100.0.001.cpuprofile",
+    "CPU.20261130.090052.102.0.001.cpuprofile"
+  ]);
+  expect(result.unreadableWorkerProfiles).toBe(1);
+  expect(result.missingWorkerProfiles).toBe(0);
+
+  // Without worker markers (Jest), any unreadable profile may be a worker's.
+  rmSync(join(directory, "101.vitest-worker"));
+  rmSync(join(directory, "102.vitest-worker"));
+  expect(analyzeOwnCost(directory, [lib]).unreadableWorkerProfiles).toBe(2);
+});
+
 test("stops a package closure at the names it skips", () => {
   directory = mkdtempSync(join(tmpdir(), "own-cost-"));
   const write = (path: string, dependencies: Record<string, string>) => {
