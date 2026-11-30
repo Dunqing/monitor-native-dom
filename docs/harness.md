@@ -26,6 +26,10 @@ pnpm --filter @native-dom/bench bench:real:guard -- --report /tmp/native-dom-rea
 `bench:codspeed:release` rebuilds the native core in release mode before running the CodSpeed suite.
 `bench:real` and `bench:real:extended` rebuild the native release binding, `@native-dom/runtime`, and `@native-dom/vitest`, then install them for the harness with `bench:real:install`, so measurements cannot use stale `dist` artifacts. `bench:real:raw` skips that rebuild for harness-only iteration; `pnpm -w check` and `pnpm -w test` leave a debug binding behind, so rebuild with `pnpm --filter @native-dom/native-core build:native` and reinstall before timing.
 
+## Web Platform Tests
+
+`pnpm --filter @native-dom/bench wpt` runs the WPT selection in `tests/compat/wpt/manifest.json` (see [its README](../../tests/compat/wpt/README.md)); run `pnpm -w build` and rebuild the release binding first. Failures are classified by that manifest, and each file's pass count is checked against `tests/compat/wpt/pass-counts.json`: a file that passes fewer subtests than recorded counts the difference as unexpected, even when its failures are classified. Add `--update-pass-counts` to a run, or to `--reclassify=<raw report>`, to record new counts once a file passes more.
+
 ## Test Coverage
 
 The Vitest suite includes:
