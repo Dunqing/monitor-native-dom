@@ -232,3 +232,22 @@ pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
 Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from.
+
+### Shared baselines
+
+Performance work compares a change against the main commit it starts from. Each measured main commit gets one baseline file on the research branch (`research/browser-mode-on-native-dom`), at `research/browser-mode/data/baselines/<main-sha>.json`, named by the full SHA. A change based on a recorded commit reuses that file: it times only its own side, interleaved with one round of the baseline side to confirm the machine matches, instead of timing both sides in full. A number counts as that commit's only if the runtime, native-core and harness it ran are that commit's; a suite measured on another commit goes under `reused` with its own commit, or is left out.
+
+The file is one JSON object:
+
+- `mainSha`, `date`, `task`: the full main commit, the measurement date, and the task that measured it.
+- `machine`: `kind` (such as "Claude Code cloud container"), `cpus`, `cpuModel`, `memoryGiB`, and a `note`. Compare only numbers from one machine: the same suites can run 10% faster on another container of the same kind.
+- `node`: the Node version, such as `v22.23.5`.
+- `binding`: `profile` (`release`), `features` (such as `["stylo"]`), `layout` (whether the build has the layout feature), `bytes`, `md5` of the `.node` file, and `build`, the command that built it.
+- `ownCost`: `method` (rounds, timed and profiled runs per side, and the commands, as in [Own cost](#own-cost)), and `suites`, keyed by harness suite name. Each suite has `nativeMs`, `happyMs` and `jsdomMs` (`null` where the suite has no such environment), the `happyNative` and `jsdomNative` ratios, `nativeParts` (`envMs`, `domCpuMs` and the profiled runs' `domCpuMinMs` and `domCpuMaxMs`), `aa` (the native-dom A/A control: `nativeMs` on a second install copy, and `spreadPct`, its difference from `nativeMs` in percent), `rounds`, `timedRunsPerSide`, `profiledRunsPerSide`, and `allRunsPassed`.
+- `browserMode`: `method`, `binding` (browser mode needs a build with `--features layout`), `suitePins`, and `suites` (`vuetify`, `bits-ui`), each with `nativeMs` (`@native-dom/vitest-browser`), `chromiumMs` (the project's own browser project on Playwright's Chromium), `ratio` (Chromium over native-dom), `aa` as above (with its own `ratio`), `peakPssMB` per side, and `runs` (wall, peak PSS and pass counts of each run). `suites` times the files that pass on both sides; `fullProject` has the same fields for the whole browser project.
+- `peakPss`: `method`, and `suites`, each with `nativeMB`, `happyMB`, `jsdomMB`, `aa`, `runsMB` (every run), and an optional `note`: the peak PSS of the harness process tree over one run.
+- `reused`: numbers taken from another measurement, each with the commit and method it was measured with.
+- `pending`: what this file does not cover yet, and which task will add it.
+- `rawData`: the folder with the raw reports.
+
+Record medians, as the harness reports them, and keep the raw reports next to the file, in a folder of the same name.
