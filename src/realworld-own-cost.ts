@@ -124,7 +124,8 @@ export function isJestPackage(name: string): boolean {
 
 /**
  * @param environmentDirs For Jest suites, the environment package's
- *   directories (`@native-dom/jest-environment`, `jest-environment-jsdom`),
+ *   directories (`@native-dom/jest-environment`, `@happy-dom/jest-environment`,
+ *   `jest-environment-jsdom`),
  *   whose lifecycle is charged to `environmentCpuMs`.
  */
 export function analyzeOwnCost(

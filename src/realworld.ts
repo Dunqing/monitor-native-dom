@@ -10,7 +10,7 @@ import {
   statSync,
   writeFileSync
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
   analyzeOwnCost,
@@ -21,9 +21,13 @@ import {
 import {
   bindingDiffersFrom,
   findPackage,
+  happyDomJestEnvironment,
+  happyDomJestModules,
+  happyDomJestSuiteModules,
   inspectInstalledBinding,
   isDebugBinding,
   installedRuntime,
+  linkHappyDomJestForSuite,
   linkNativeDomForSuite,
   nativeDomInstallRoot,
   nativeDomJestEnvironment,
@@ -363,9 +367,17 @@ const suites: Suite[] = [
         "pastes at the point where the menu was opened, not where the item was chosen"
       ])
     ],
-    // No happy-dom command: four test files fail to load because they assign
-    // navigator.clipboard, which happy-dom defines with a getter only.
-    commands: vitestCommands(["src/test/ui"], ["native-dom", "jsdom"])
+    excludedFiles: [
+      "ContextMenu.test.tsx",
+      "actionGate.test.tsx",
+      "actionPredicates.test.ts",
+      "menuGating.test.tsx"
+    ].map((file) => ({
+      glob: `src/test/ui/${file}`,
+      reason:
+        "fails to load on happy-dom: assigns navigator.clipboard, which happy-dom defines with a getter only"
+    })),
+    commands: vitestCommands(["src/test/ui"])
   },
   {
     name: "element-plus",
@@ -707,9 +719,14 @@ const suites: Suite[] = [
       {
         glob: "packages/components/autocomplete/__tests__/autocomplete.test.tsx",
         reason: "pins happy-dom in a docblock, which overrides --environment"
-      }
+      },
+      ...["avatar", "image"].map((name) => ({
+        glob: `packages/components/${name}/__tests__/${name}.test.tsx`,
+        reason:
+          "fails on happy-dom in an afterAll hook: test-utils' mockImageEvent restores HTMLImageElement.prototype's own src descriptor, which happy-dom does not define"
+      }))
     ],
-    commands: vitestCommands([], ["native-dom", "jsdom"])
+    commands: vitestCommands([])
   },
   {
     name: "reka-ui-core",
@@ -916,7 +933,7 @@ const suites: Suite[] = [
         reason: "elements from another realm are not told apart"
       }
     ],
-    commands: vitestCommands([], ["native-dom", "jsdom"])
+    commands: vitestCommands([])
   },
   {
     name: "mui-material",
@@ -926,8 +943,7 @@ const suites: Suite[] = [
     description: "MUI's @mui/material tests at a26374c0, overriding its default jsdom.",
     // The package's test:unit script sets TZ=UTC.
     env: Object.fromEntries(domEnvironments.map((dom) => [dom, { TZ: "UTC" }])),
-    // No happy-dom command: the project tests on jsdom, and 256 tests fail on happy-dom.
-    commands: vitestCommands([], ["native-dom", "jsdom"])
+    commands: vitestCommands([])
   },
   {
     name: "lexical",
@@ -936,8 +952,14 @@ const suites: Suite[] = [
     cwd: join(defaultRoot, "lexical"),
     // The config leaves out packages/lexical-y, which pins jsdom in docblocks.
     description: "Lexical's unit project at b753a6ad, overriding its default jsdom.",
-    // No happy-dom command: 304 tests fail on happy-dom, which also takes four times as long.
-    commands: realworldConfigCommands(["native-dom", "jsdom"])
+    excludedFiles: [
+      {
+        glob: "packages/lexical/src/nodes/__tests__/unit/LexicalElementNode.test.ts",
+        reason:
+          "crashes happy-dom's worker: V8 fatal error (location_) != nullptr in WeakRef bookkeeping, Node 22"
+      }
+    ],
+    commands: realworldConfigCommands()
   },
   {
     name: "vueuse",
@@ -1064,6 +1086,9 @@ for (const suite of selectedSuites) {
         suite.runner === "jest" ? "jest-environment-node" : "vitest"
       )
     : undefined;
+  if (suite.runner === "jest" && doms.includes("happy-dom")) {
+    linkHappyDomJestForSuite(suite.name, suite.cwd);
+  }
   for (const file of suite.excludedFiles ?? []) {
     console.log(`  excluded in every environment: ${file.glob} (${file.reason})`);
   }
@@ -1307,14 +1332,18 @@ function vitestCommands(
 }
 
 // Jest suites name the environment with --testEnvironment, which overrides
-// the project's config. No happy-dom command: @happy-dom/jest-environment is
-// not part of these projects' installs.
+// the project's config. happy-dom runs use @happy-dom/jest-environment, which
+// bench:real:install installs with the workspace's happy-dom.
 function jestCommands(
   paths: string[],
-  doms: DomEnvironment[] = ["native-dom", "jsdom"]
+  doms: DomEnvironment[] = domEnvironments
 ): Partial<Record<DomEnvironment, string[]>> {
   const environment = (dom: DomEnvironment) =>
-    dom === "native-dom" ? nativeDomJestEnvironment : "jest-environment-jsdom";
+    dom === "native-dom"
+      ? nativeDomJestEnvironment
+      : dom === "happy-dom"
+        ? happyDomJestEnvironment
+        : "jest-environment-jsdom";
   return Object.fromEntries(
     doms.map((dom) => [
       dom,
@@ -1337,8 +1366,14 @@ function runSuite(
   suiteModules: string | undefined,
   extraEnv: Record<string, string> = {}
 ): RunResult {
-  // Native-dom paths point into the shared install; use the suite's copy.
-  const localPath = (path: string) => (suiteModules ? suiteInstallPath(path, suiteModules) : path);
+  // Native-dom and happy-dom Jest paths point into the shared installs; use
+  // the suite's copy.
+  const localPath = (path: string) =>
+    path.startsWith(happyDomJestModules + "/")
+      ? join(happyDomJestSuiteModules(suite.name), relative(happyDomJestModules, path))
+      : suiteModules
+        ? suiteInstallPath(path, suiteModules)
+        : path;
   const configuredCommand = suite.commands[dom];
   if (!configuredCommand) {
     throw new Error(`Suite ${suite.name} does not define a ${dom} command`);
@@ -1474,6 +1509,10 @@ function domLibraryDirs(
         : undefined;
       break;
     case "happy-dom": {
+      if (suite.runner === "jest") {
+        root = join(happyDomJestSuiteModules(suite.name), "@happy-dom", "jest-environment");
+        break;
+      }
       const vitest = suite.ownHappyDom ? findPackage(suite.cwd, "vitest") : undefined;
       root = vitest
         ? (findPackage(vitest, "happy-dom") ?? findPackage(suite.cwd, "happy-dom"))

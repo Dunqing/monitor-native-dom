@@ -7,10 +7,20 @@
 // transforms and evaluates all of it in every worker. On tldraw's editor tests
 // that added about 3.5 s of environment time and 7% wall time.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  happyDomJestInstallRoot,
   installedNativeCore,
   nativeDomInstallRoot,
   nativeDomPackages,
@@ -65,6 +75,35 @@ try {
     copyFileSync(join(workspaceNativeCore, binding), join(installedNativeCore, binding));
   }
   console.log(`installed native-dom into ${nativeDomInstallRoot}`);
+
+  // happy-dom's Jest environment for Jest suites, with the workspace's
+  // happy-dom, so Jest and Vitest suites time the same happy-dom. Its Jest
+  // peers come from each suite (linkHappyDomJestForSuite).
+  const happyDomVersion = (
+    JSON.parse(
+      readFileSync(createRequire(import.meta.url).resolve("happy-dom/package.json"), "utf8")
+    ) as { version: string }
+  ).version;
+  rmSync(happyDomJestInstallRoot, { recursive: true, force: true });
+  mkdirSync(happyDomJestInstallRoot, { recursive: true });
+  writeFileSync(join(happyDomJestInstallRoot, "package.json"), '{ "private": true }\n');
+  run(
+    "npm",
+    [
+      "install",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      "--package-lock=false",
+      "--legacy-peer-deps",
+      `happy-dom@${happyDomVersion}`,
+      `@happy-dom/jest-environment@${happyDomVersion}`
+    ],
+    happyDomJestInstallRoot
+  );
+  console.log(
+    `installed happy-dom ${happyDomVersion}'s Jest environment into ${happyDomJestInstallRoot}`
+  );
 } finally {
   rmSync(packDirectory, { recursive: true, force: true });
 }

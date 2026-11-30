@@ -1,10 +1,672 @@
 {
-  "source": "native-dom failures at lexical b753a6ad with the release binding (e2746ed); jsdom, the project's default, passes every test. Causes were split with a run that stops selectionchange in a capture listener.",
+  "source": "native-dom failures at lexical b753a6ad with the release binding (e2746ed); jsdom, the project's default, passes every test. Causes were split with a run that stops selectionchange in a capture listener. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), skipped in every environment so all three run the same tests; each names the file and the first error happy-dom reported.",
   "groups": [
     {
       "reason": "an error thrown in a queueMicrotask callback is reported to the window's error event, as in Chromium; the test listens for Node's uncaughtException, which jsdom's setup reaches",
       "tests": [
         "LexicalEditor tests > Detects infinite recursivity on update listeners (dev: default onWarn throws)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical/src/__tests__/unit/HandleTextDrop.test.ts): TypeError: Cannot read properties of undefined (reading 'getData')",
+      "tests": [
+        "$handleRichTextDrop beside DOM the editor renders > drops before the decorator at the DOM point before it",
+        "$handleRichTextDrop beside DOM the editor renders > drops before the first child of an element at the DOM point after its marker",
+        "$handleTextDrop > handles a backward (right-to-left) source selection",
+        "$handleTextDrop > keeps the dragged text when dropped on the end edge of the source range",
+        "$handleTextDrop > moves a selected word earlier within the same TextNode",
+        "$handleTextDrop > moves a selected word later within the same TextNode",
+        "$handleTextDrop > moves a selection across TextNodes in the same block",
+        "$handleTextDrop > no-op when drop is inside a multi-node source range",
+        "$handleTextDrop > no-op when the drop point is inside the source range",
+        "$handleTextDrop > preserves DecoratorNodes in the source when moved to a new location",
+        "$handleTextDrop > returns false for an external drag (no marker), letting the browser handle it",
+        "$handleTextDrop > returns false when caretFromPoint cannot resolve a location",
+        "plain text drop boundaries > backward=false > keeps a decorator in a multi-node range at the adjacent end edge",
+        "plain text drop boundaries > backward=false > keeps a paragraph destination after a cross-paragraph deletion",
+        "plain text drop boundaries > backward=false > keeps a root destination after a cross-paragraph deletion",
+        "plain text drop boundaries > backward=false > keeps a text destination after a cross-paragraph deletion",
+        "plain text drop boundaries > backward=false > keeps a token unchanged at element end",
+        "plain text drop boundaries > backward=false > keeps a token unchanged at element start",
+        "plain text drop boundaries > backward=false > keeps a token unchanged at next start",
+        "plain text drop boundaries > backward=false > keeps a token unchanged at previous end",
+        "plain text drop boundaries > backward=false > keeps a token unchanged at text end",
+        "plain text drop boundaries > backward=false > keeps a token unchanged at text middle",
+        "plain text drop boundaries > backward=false > keeps a token unchanged at text start",
+        "plain text drop boundaries > backward=false > keeps nested inline wrappers unchanged at element end",
+        "plain text drop boundaries > backward=false > keeps nested inline wrappers unchanged at element start",
+        "plain text drop boundaries > backward=false > keeps nested inline wrappers unchanged at next start",
+        "plain text drop boundaries > backward=false > keeps nested inline wrappers unchanged at previous end",
+        "plain text drop boundaries > backward=true > keeps a decorator in a multi-node range at the adjacent end edge",
+        "plain text drop boundaries > backward=true > keeps a paragraph destination after a cross-paragraph deletion",
+        "plain text drop boundaries > backward=true > keeps a root destination after a cross-paragraph deletion",
+        "plain text drop boundaries > backward=true > keeps a text destination after a cross-paragraph deletion",
+        "plain text drop boundaries > backward=true > keeps a token unchanged at element end",
+        "plain text drop boundaries > backward=true > keeps a token unchanged at element start",
+        "plain text drop boundaries > backward=true > keeps a token unchanged at next start",
+        "plain text drop boundaries > backward=true > keeps a token unchanged at previous end",
+        "plain text drop boundaries > backward=true > keeps a token unchanged at text end",
+        "plain text drop boundaries > backward=true > keeps a token unchanged at text middle",
+        "plain text drop boundaries > backward=true > keeps a token unchanged at text start",
+        "plain text drop boundaries > backward=true > keeps nested inline wrappers unchanged at element end",
+        "plain text drop boundaries > backward=true > keeps nested inline wrappers unchanged at element start",
+        "plain text drop boundaries > backward=true > keeps nested inline wrappers unchanged at next start",
+        "plain text drop boundaries > backward=true > keeps nested inline wrappers unchanged at previous end",
+        "rich text drop boundaries > backward=false > keeps a decorator in a multi-node range at the adjacent end edge",
+        "rich text drop boundaries > backward=false > keeps a paragraph destination after a cross-paragraph deletion",
+        "rich text drop boundaries > backward=false > keeps a root destination after a cross-paragraph deletion",
+        "rich text drop boundaries > backward=false > keeps a text destination after a cross-paragraph deletion",
+        "rich text drop boundaries > backward=false > keeps a token unchanged at element end",
+        "rich text drop boundaries > backward=false > keeps a token unchanged at element start",
+        "rich text drop boundaries > backward=false > keeps a token unchanged at next start",
+        "rich text drop boundaries > backward=false > keeps a token unchanged at previous end",
+        "rich text drop boundaries > backward=false > keeps a token unchanged at text end",
+        "rich text drop boundaries > backward=false > keeps a token unchanged at text middle",
+        "rich text drop boundaries > backward=false > keeps a token unchanged at text start",
+        "rich text drop boundaries > backward=false > keeps nested inline wrappers unchanged at element end",
+        "rich text drop boundaries > backward=false > keeps nested inline wrappers unchanged at element start",
+        "rich text drop boundaries > backward=false > keeps nested inline wrappers unchanged at next start",
+        "rich text drop boundaries > backward=false > keeps nested inline wrappers unchanged at previous end",
+        "rich text drop boundaries > backward=true > keeps a decorator in a multi-node range at the adjacent end edge",
+        "rich text drop boundaries > backward=true > keeps a paragraph destination after a cross-paragraph deletion",
+        "rich text drop boundaries > backward=true > keeps a root destination after a cross-paragraph deletion",
+        "rich text drop boundaries > backward=true > keeps a text destination after a cross-paragraph deletion",
+        "rich text drop boundaries > backward=true > keeps a token unchanged at element end",
+        "rich text drop boundaries > backward=true > keeps a token unchanged at element start",
+        "rich text drop boundaries > backward=true > keeps a token unchanged at next start",
+        "rich text drop boundaries > backward=true > keeps a token unchanged at previous end",
+        "rich text drop boundaries > backward=true > keeps a token unchanged at text end",
+        "rich text drop boundaries > backward=true > keeps a token unchanged at text middle",
+        "rich text drop boundaries > backward=true > keeps a token unchanged at text start",
+        "rich text drop boundaries > backward=true > keeps nested inline wrappers unchanged at element end",
+        "rich text drop boundaries > backward=true > keeps nested inline wrappers unchanged at element start",
+        "rich text drop boundaries > backward=true > keeps nested inline wrappers unchanged at next start",
+        "rich text drop boundaries > backward=true > keeps nested inline wrappers unchanged at previous end"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (6 files): AssertionError: expected false to be true // Object.is equality",
+      "tests": [
+        "CheckListExtension mobile tap toggle > a tap that moves a few pixels still toggles the item",
+        "CheckListExtension mobile tap toggle > pointerup followed by a synthesized click does not double-toggle",
+        "CheckListExtension mobile tap toggle > rapid taps on two different items toggle both within the dedup window",
+        "CheckListExtension mobile tap toggle > rapid touch taps on the same item are throttled (mobile preserved)",
+        "CheckListExtension mobile tap toggle > touch pointerup over the marker area toggles the item",
+        "CollapsibleContainerNode native toggle synchronization > ignores a queued toggle from the DOM of a previous root",
+        "LexicalCodeNode tests > Tabs > testing indent: >-li|ne1>>-li|ne2 => >--li|ne1>>--li|ne2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >-li|ne1| => >--li|ne1| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >line1|>line2| => >-line1|>-line2| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >li|ne1>li|ne2 => >-li|ne1>-li|ne2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >|-line1| => >|--line1| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >|>>|line1 => >|>>|line1 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >|>li|ne1 => >|>-li|ne1 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >|>|line1 => >|->|line1 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >|line1>li|ne2 => >|-line1>-li|ne2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >|line1>| => >|-line1>| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing indent: >|line1>|line2 => >|-line1>|line2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing outdent: >-li|ne1>>-li|ne2 => >li|ne1>>li|ne2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing outdent: >-li|ne1| => >li|ne1| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing outdent: >|-line1>li|ne2 => >|line1>li|ne2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing outdent: >|-line1| => >|line1| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >-li|ne1>>-li|ne2 => >--li|ne1>>--li|ne2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >line1|>line2| => >-line1|>-line2| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >li|ne1>li|ne2 => >-li|ne1>-li|ne2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >|-line1>->-line2| => >|--line1>-->--line2| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >|-line1| => >|--line1| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >|>>|line1 => >|>>|line1 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >|>li|ne1 => >|>-li|ne1 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >|>|line1 => >|->|line1 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >|line1>li|ne2 => >|-line1>-li|ne2 (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >|line1>| => >|-line1>| (backwards)",
+        "LexicalCodeNode tests > Tabs > testing tab: >|line1>|line2 => >|-line1>|line2 (backwards)",
+        "RubyExtension arrow — line boundary > Shift+Left when focus is on ruby and ruby is first child goes to parent:0",
+        "SelectBlockExtension > select all preserves a manually created full selection"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (5 files): TypeError: StaticRange is not a constructor",
+      "tests": [
+        "Android Chrome: insertText after a handled selection command > Backspace",
+        "Android Chrome: insertText after a handled selection command > select-all",
+        "Windows/Linux Chrome: insertText after a handled selection command > Backspace",
+        "Windows/Linux Chrome: insertText after a handled selection command > select-all",
+        "deleteContentForward from 0 to 2 with the caret beside a slot deletes [ 'line', 0, 2 ]",
+        "deleteContentForward from 0 to 2 with the caret in a slot deletes [ 'character', 2, 2 ]",
+        "deleteContentForward from 0 to 2 with the caret no slots deletes [ 'line', 0, 2 ]",
+        "deleteContentForward from 2 to 3 with the caret in a slot deletes [ 'line', 2, 3 ]",
+        "deleteContentForward from 2 to 3 with the caret no slots deletes [ 'line', 2, 3 ]",
+        "iOS 10-key Korean IME — deleteContentBackward with targetRange > applyDOMRange + removeText leaves only the assembled syllables",
+        "iOS 10-key Korean IME — deleteContentBackward with targetRange > applyDOMRange handles a targetRange that straddles two adjacent text nodes",
+        "iOS 10-key Korean IME — deleteContentBackward with targetRange > applyDOMRange resolves a range over in-progress Korean jamo",
+        "iOS 10-key Korean IME — deleteContentBackward with targetRange > applyDOMRange with collapsed targetRange leaves selection collapsed — iOS fast path is skipped",
+        "iOS 10-key Korean IME — deleteContentBackward with targetRange > deleteContentBackward with non-collapsed targetRange deletes the targetRange text",
+        "iOS Enter accepting a text replacement > is unchanged when the paragraph is the last block",
+        "iOS Enter accepting a text replacement > leaves the caret in the new paragraph when a block already follows",
+        "iOS WebKit: insertText after a handled selection command > Backspace",
+        "iOS WebKit: insertText after a handled selection command > select-all",
+        "iOS keyboard suggestion-bar fix — KEY_BACKSPACE_COMMAND pass-through > deleteContentBackward beforeinput with collapsed targetRange deletes one character",
+        "iOS keyboard suggestion-bar fix — KEY_BACKSPACE_COMMAND pass-through > repeated beforeinput deleteContentBackward events delete characters one by one",
+        "iPadOS Chromium profile: insertText after a handled selection command > Backspace",
+        "iPadOS Chromium profile: insertText after a handled selection command > select-all",
+        "macOS Chrome: insertText after a handled selection command > Backspace",
+        "macOS Chrome: insertText after a handled selection command > select-all",
+        "macOS Firefox: insertText after a handled selection command > Backspace",
+        "macOS Firefox: insertText after a handled selection command > select-all",
+        "macOS Safari: insertText after a handled selection command > Backspace",
+        "macOS Safari: insertText after a handled selection command > select-all"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected '3' to be '7' // Object.is equality",
+      "tests": [
+        "insertAfter selection side effects > cross-parent move re-anchors a focus-only point that sat on the moved node",
+        "insertAfter selection side effects > insert shifts a focus-only point on the destination parent",
+        "insertBefore, remove and replace selection side effects > insertBefore shifts a focus-only point in the new parent",
+        "insertBefore, remove and replace selection side effects > insertBefore shifts a focus-only point in the old parent",
+        "insertBefore, remove and replace selection side effects > remove shifts a focus-only point past the removed index",
+        "insertBefore, remove and replace selection side effects > replace shifts a focus-only point in the replacement's old parent"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): TypeError: Cannot read properties of undefined (reading 'types')",
+      "tests": [
+        "MarkStateExtension > replaced and re-created text > the replaced selection is known when the command is dispatched outside an update",
+        "MarkStateExtension > typing at the edges of a mark > a hashtag inserted at the edge of a marked run is not marked, like MarkNode",
+        "MarkStateExtension > typing at the edges of a mark > pasted Lexical data keeps its ids after a marked hashtag",
+        "MarkStateExtension > typing at the edges of a mark > pasted text whose HTML is the same text is not marked after a marked hashtag, like MarkNode",
+        "MarkStateExtension > typing at the edges of a mark > text inserted after a marked hashtag is not marked, like MarkNode",
+        "eventFiles > browser-copied image: Files + text/html, no text/plain > DragEvent with files and text/html behaves the same way"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected true to be false // Object.is equality",
+      "tests": [
+        "a tap on text after a NodeSelection on iOS > leaves an iPadOS trackpad click to selectionchange",
+        "typing while a block decorator is node-selected > inserts an Option-typed © on Apple platforms",
+        "typing while a block decorator is node-selected > inserts an Option-typed Å on Apple platforms",
+        "typing while a block decorator is node-selected > inserts an Option-typed å on Apple platforms",
+        "typing while a block decorator is node-selected > inserts an Option-typed ą on Apple platforms"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical/src/__tests__/unit/KeyDownOutsideEditor.test.ts): AssertionError: expected [ [ 'a', true ], [ 'bc', false ] ] to deeply equal [ [ 'ab', false ], [ 'c', true ] ]",
+      "tests": [
+        "ArrowDown pressed outside the editor acts at its selection",
+        "Control+B pressed outside the editor acts at its selection",
+        "Enter pressed outside the editor acts at its selection",
+        "Meta+B pressed outside the editor acts at its selection"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts): AssertionError: expected '<ul></ul>' to be '<ul><li value=\"1\"><ul><li value=\"1\"><…' // Object.is equality",
+      "tests": [
+        "Typed sublist shortcuts > indents a typed \"\t- \" with no list above it",
+        "Typed sublist shortcuts > indents a typed \"        * \" with no list above it",
+        "Typed sublist shortcuts > indents a typed \"      * \" with no list above it",
+        "Typed sublist shortcuts > indents a typed \"    - \" with no list above it"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/LexicalTableNode.test.tsx): AssertionError: expected '' to be '<table class=\"test-table-class\">\\n  <…' // Object.is equality",
+      "tests": [
+        "LexicalTableNode tests > hasHorizontalScroll={false} > TableNode.exportDOM() with partial table selection",
+        "LexicalTableNode tests > hasHorizontalScroll={false} > TableNode.exportDOM() with range selection",
+        "LexicalTableNode tests > hasHorizontalScroll={true} > TableNode.exportDOM() with partial table selection",
+        "LexicalTableNode tests > hasHorizontalScroll={true} > TableNode.exportDOM() with range selection"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-selection/src/__tests__/unit/LexicalSelection.test.tsx): AssertionError: expected '<div contenteditable=\"true\" style=\"us…' to be '<div contenteditable=\"true\" style=\"us…' // Object.is equality",
+      "tests": [
+        "LexicalSelection tests > Convert text to a segmented node (#12)",
+        "LexicalSelection tests > Convert text to an token node (#10)",
+        "LexicalSelection tests > Format token node if it is the single one selected (#20)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionCoveredRows.test.ts): AssertionError: expected [ Array(4) ] to deeply equal [ [ 'B' ], [], [ 'KEEP' ], [ 'E' ] ]",
+      "tests": [
+        "cut followed by paste does not overwrite text at the hole (text/html)",
+        "paste keeps E below the hole and preserves KEEP (text/html, header=false)",
+        "paste keeps E below the hole and preserves KEEP (text/html, header=true)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionRows.test.ts): AssertionError: expected [ [ 'A', 'B', 'C' ], …(2) ] to deeply equal [ [ 'X', 'Y', 'Z' ], …(2) ]",
+      "tests": [
+        "mixed overlap: colspan covered only by holes (text/html)",
+        "mixed overlap: colspan starts on a cell, ends on a hole (text/html)",
+        "mixed overlap: two-dimensional merge touches one pasted corner (text/html)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): ParseError: KaTeX parse error: KaTeX doesn't work in quirks mode.",
+      "tests": [
+        "EquationNode HTML round trip > round trips an equation with non Latin-1 characters",
+        "Playground node importers (DOMImportExtension round-trip) > EquationNode (inline)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical/src/__tests__/unit/MouseClickWithoutLayout.test.ts): Error: Test timed out in 5000ms.",
+      "tests": [
+        "a mouse click released after its selectionchange in a document without hit testing selects where the DOM selection is",
+        "a mouse click released before its selectionchange in a document without hit testing selects where the DOM selection is"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-code/src/__tests__/unit/LexicalCodeNode.test.ts): AssertionError: expected ' bar' to be ' foo' // Object.is equality",
+      "tests": [
+        "LexicalCodeNode tests > arrows > end spaces: non-collapsed multi-line selection",
+        "LexicalCodeNode tests > arrows > end tab: non-collapsed multi-line selection"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-extension/src/__tests__/unit/NormalizeTripleClickSelection.test.ts): AssertionError: expected { offset: 11, text: 'Paragraph 1' } to deeply equal { offset: +0, text: 'Paragraph 2' }",
+      "tests": [
+        "NormalizeTripleClickSelectionExtension > does not trim a selection change made by code",
+        "NormalizeTripleClickSelectionExtension > does not trim a selection set by code while the button is held"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-list/src/__tests__/unit/TaskListItems.test.tsx): AssertionError: expected [ undefined, false, true ] to deeply equal [ undefined, true, false ]",
+      "tests": [
+        "task items in bullet and number lists > in a bullet list > toggles a task item on a click on its checkbox, but not a plain item",
+        "task items in bullet and number lists > in a number list > toggles a task item on a click on its checkbox, but not a plain item"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-mark/src/__tests__/unit/MarkStateProperty.test.ts): AssertionError: expected 'seed 1: Cannot read properties of und…' to be '' // Object.is equality",
+      "tests": [
+        "MarkStateExtension property test > 40 random edit sequences of 30 steps keep the ids of every character",
+        "MarkStateExtension property test with two mark flavors > 40 random edit sequences of 30 steps keep the ids of every character"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyNode.test.ts): AssertionError: expected '後' to be '前' // Object.is equality",
+      "tests": [
+        "RubyExtension Shift+arrow — consecutive rubies > Shift+Left extends existing backward selection past consecutive rubies",
+        "RubyExtension Shift+arrow — focus on RubyNode (Safari) > Shift+Left with focus on last ruby walks backward past all rubies"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected [] to deeply equal [ 1, +0, +0, 1 ]",
+      "tests": [
+        "copying a covered row before a hole retains all physical rows (text/html)",
+        "partial column with unselected physical cells survives standalone copy and paste (text/html)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected [] to deeply equal [ 2, +0, 1 ]",
+      "tests": [
+        "an interior-hole row crossed by a selected rowspan keeps its position (text/html)",
+        "middle row survives standalone copy and paste (text/html)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected [ [ 'T0', 'T1', 'T2' ], …(2) ] to deeply equal [ [ 'A', 'T1', 'T2' ], …(2) ]",
+      "tests": [
+        "pasting a copy of A alone pastes it into one cell, as before (text/html)",
+        "pasting a copy of A and G puts G in its row (text/html)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/TableExportAttributes.test.ts): AssertionError: expected '' to contain '<table dir=\"rtl\">'",
+      "tests": [
+        "TableNode.exportDOM direction > exports dir with scrollable tables active",
+        "TableNode.exportDOM direction > exports dir without scrollable tables"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/TableExportAttributes.test.ts): AssertionError: expected '' to contain 'data-lexical-indent=\"2\"'",
+      "tests": [
+        "TableNode.exportDOM indent > exports the indent with scrollable tables active",
+        "TableNode.exportDOM indent > exports the indent without scrollable tables"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/TableRowSpanPastLastRow.test.ts): AssertionError: expected '' to contain 'big'",
+      "tests": [
+        "a table selection on a cell whose row span reaches past the last row > the big cell > copy holds the selected cells",
+        "a table selection on a cell whose row span reaches past the last row > the big cell to the last row > copy holds the selected cells"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/TableSelectionCoveredRows.test.ts): AssertionError: expected [ Array(5) ] to deeply equal [ Array(5) ]",
+      "tests": [
+        "covered-row rectangle replaces a merged target without touching its neighbors (text/html, tableSelection=false)",
+        "covered-row rectangle replaces a merged target without touching its neighbors (text/html, tableSelection=true)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-react/src/__tests__/unit/CollaborationSnapshot.test.ts): AssertionError: expected '<p class=\"\" dir=\"auto\">\\n  <span clas…' to be '<p dir=\"auto\">\\n  <span data-lexical-…' // Object.is equality",
+      "tests": [
+        "CollaborationSnapshot > DIFF_VERSIONS_COMMAND > should diff between two snapshots",
+        "CollaborationSnapshot > DIFF_VERSIONS_COMMAND > should diff to latest state if no snapshot is provided"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-utils/src/__tests__/unit/LexicalEventHelpers.test.tsx): AssertionError: expected '<code class=\"editor-code\" spellcheck=…' to be '<code class=\"editor-code\" spellcheck=…' // Object.is equality",
+      "tests": [
+        "LexicalEventHelpers > onPasteForRichText > W3 spacing > pre (no touchy) (1) (#20)",
+        "LexicalEventHelpers > onPasteForRichText > W3 spacing > pre (no touchy) (2) (#21)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected '<ul><li><span style=\"white-space: pre…' to deeply equal '<ul><li><span style=\"white-space: pre…'",
+      "tests": [
+        "LexicalUtils#insertNodeToNearestRoot > insert into nested list items",
+        "LexicalUtils#splitNode > split nested list items"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical/src/nodes/__tests__/unit/LexicalTextNodeDOMTextDiff.test.ts): AssertionError: expected 'bro' to be 'fxo' // Object.is equality",
+      "tests": [
+        "TextNode DOM text writes > rewrites only the changed part of the DOM text when IS_CHROME",
+        "TextNode DOM text writes > rewrites only the changed part of the DOM text when IS_FIREFOX"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/__tests__/unit/ImageHTML.test.ts): AssertionError: expected '' to be '<p><img alt=\"\" height=\"inherit\" src=\"…' // Object.is equality",
+      "tests": ["ImageNode HTML serialization > ImageNode export > with no caption"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (examples/node-state-identity/src/__tests__/unit/identity.test.ts): AssertionError: expected '' not to be '' // Object.is equality",
+      "tests": [
+        "Application identity example > real copy and cut commands share ID payloads; cut/paste uses fresh identity policy"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-a11y/src/__tests__/unit/FocusTrapExtension.test.ts): AssertionError: expected <button></button> to be <button></button> // Object.is equality",
+      "tests": ["FocusTrapExtension > Tab passes over a button in a disabled fieldset"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-html/src/__tests__/unit/DOMRenderExtension.test.ts): AssertionError: expected '<div id=\"root\" role=\"textbox\">\\n  <p …' to be '<div id=\"root\" role=\"textbox\">\\n  <p …' // Object.is equality",
+      "tests": ["DOMRenderExtension > can override DOM export"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-list/src/__tests__/unit/TaskListItems.test.tsx): AssertionError: expected \"toggleChecked\" to be called 1 times, but got 0 times",
+      "tests": [
+        "task items in bullet and number lists > a click on a check list item still goes through toggleChecked()"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts): AssertionError: expected '<ol><li value=\"1\"><span style=\"white-…' to be '<ol><li value=\"1\"><ol><li value=\"1\"><…' // Object.is equality",
+      "tests": [
+        "Sublist indent boundaries > keeps a retyped sublist in front of the one it was placed before"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-markdown/src/__tests__/unit/LexicalMarkdown.test.ts): AssertionError: expected '<ol></ol>' to be '<ol><li value=\"1\"><ol><li value=\"1\"><…' // Object.is equality",
+      "tests": ["Typed sublist shortcuts > indents a typed \"    1. \" with no list above it"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyComposition.test.ts): AssertionError: expected '前漢字後' to be '前漢字あ後' // Object.is equality",
+      "tests": [
+        "RubyNode composition at boundary (Safari IME) > COMPOSITION_END on ruby redirects text to next TextNode"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyComposition.test.ts): AssertionError: expected '前漢字後' to be '前漢の字後' // Object.is equality",
+      "tests": [
+        "RubyNode composition at boundary (Safari IME) > COMPOSITION_END between adjacent rubies creates new TextNode"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyComposition.test.ts): AssertionError: expected '前漢字後' to be '前あ漢字後' // Object.is equality",
+      "tests": [
+        "RubyNode composition at boundary (Safari IME) > COMPOSITION_END at offset 0 redirects to prev TextNode"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyComposition.test.ts): AssertionError: expected '漢後' to be '漢あ後' // Object.is equality",
+      "tests": [
+        "RubyNode composition at boundary (Safari IME) > COMPOSITION_END on paragraph-first ruby at end"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyComposition.test.ts): AssertionError: expected '漢後' to be 'あ漢後' // Object.is equality",
+      "tests": [
+        "RubyNode composition at boundary (Safari IME) > COMPOSITION_END on paragraph-first ruby at start"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyComposition.test.ts): AssertionError: expected '漢' to be '漢あ' // Object.is equality",
+      "tests": [
+        "RubyNode composition at boundary (Safari IME) > COMPOSITION_END on solo ruby at end"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyComposition.test.ts): AssertionError: expected '漢' to be 'あ漢' // Object.is equality",
+      "tests": [
+        "RubyNode composition at boundary (Safari IME) > COMPOSITION_END on solo ruby at start"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-playground/src/__tests__/unit/RubyNode.test.ts): AssertionError: expected { anchorOffset: +0, …(3) } to deeply equal { anchorOffset: +0, …(3) }",
+      "tests": [
+        "RubyExtension arrow — element points > Shift+Right from element point before consecutive rubies extends past the chain"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-rich-text/src/__tests__/unit/RichTextNodeSelectionTyping.test.ts): AssertionError: expected [ 'before', '<decorator>', 'å', …(1) ] to deeply equal [ 'before', '<decorator>', 'after' ]",
+      "tests": [
+        "typing while a block decorator is node-selected > leaves Option with ctrlKey to its Apple shortcut"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-rich-text/src/__tests__/unit/RichTextNodeSelectionTyping.test.ts): AssertionError: expected [ 'before', '<decorator>', 'q', …(1) ] to deeply equal [ 'before', '<decorator>', 'after' ]",
+      "tests": [
+        "typing while a block decorator is node-selected > leaves a printable key with altKey to its modifier shortcut"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/LexicalTableCellNode.test.ts): AssertionError: expected '' to be '<table>\\n  <tbody>\\n    <tr>\\n      <…' // Object.is equality",
+      "tests": ["LexicalTableCellNode tests > TableCellNode.importDOM"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/LexicalTableNode.test.tsx): AssertionError: Expected node to match type guard $isTableNode, got null",
+      "tests": [
+        "LexicalTableNode tests > importDOM preserves the dir attribute > round trips the dir attribute through exportDOM"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/NestedTableSelectionText.test.ts): AssertionError: expected +0 to be 1 // Object.is equality",
+      "tests": [
+        "the plain text of a table selection holding a nested table (#9755) > has the nested text once in every clipboard format of the copy"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionClipboard.test.ts): AssertionError: expected [ [ 'T0' ], [ 'KEEP' ], [ 'T2' ] ] to deeply equal [ [ 'B' ], [ 'KEEP' ], [ 'F' ] ]",
+      "tests": [
+        "copy/paste keeps an entirely uncovered middle row at its original position (text/html)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionClipboard.test.ts): AssertionError: expected [ Array(3) ] to deeply equal [ [ 'A', 'B' ], [], [ 'E', 'F' ] ]",
+      "tests": ["copying a table with a row covered by row spans pastes it in place (text/html)"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionCommands.test.ts): AssertionError: expected '' to contain 'G'",
+      "tests": [
+        "commands on a table selection in a ragged table > cut copies the selected cells and keeps a cell outside the selection"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionCoveredRows.test.ts): AssertionError: expected [ [ 'T00', 'T01' ], …(3) ] to deeply equal [ [ 'A', 'B' ], [], [ 'KEEP1' ], …(1) ]",
+      "tests": [
+        "cutting the whole ragged table and pasting into a table selection keeps D (text/html)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionRowSpans.test.ts): AssertionError: expected [ [ 'A', 'B' ], [ 'HOLE', 'D' ], …(1) ] to deeply equal [ Array(3) ]",
+      "tests": ["copy/paste does not move R into a hole beside a rowspan (text/html)"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionRowSpans.test.ts): AssertionError: expected [ [ 'A' ], [ 'HOLE' ], [ 'E' ] ] to deeply equal [ [ 'Y' ], [ 'HOLE' ], [ 'R' ] ]",
+      "tests": [
+        "an uncovered interior hole row with an unselected rowspan farther right survives (text/html)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionRows.test.ts): AssertionError: expected [] to deeply equal [ 1, +0, +0, 1, +0, 1 ]",
+      "tests": ["multiple uncovered rows export in order without leaking their unselected cells"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionRows.test.ts): AssertionError: expected [ [ 'A', 'B' ], [ 'C', 'KEEP' ], …(1) ] to deeply equal [ [ 'X', 'Y' ], [ 'Q', 'KEEP' ], …(1) ]",
+      "tests": ["mixed overlap: rowspan starts on a hole, ends on a cell (text/html)"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionRows.test.ts): AssertionError: expected [ [ 'A', 'B' ], [ 'C', 'OLD' ], …(1) ] to deeply equal [ [ 'X', 'Y' ], [ 'Q', 'R' ], …(1) ]",
+      "tests": ["mixed overlap: rowspan starts on a cell, ends on a hole (text/html)"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionRows.test.ts): AssertionError: expected [ [ 'T0', 'T1' ], …(2) ] to deeply equal [ [ 'A', 'B' ], …(2) ]",
+      "tests": ["a truly empty physical row is retained by copy and paste (text/html)"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RaggedTableSelectionTrailingRows.test.ts): AssertionError: expected [ [ 'X', 'Y' ], [ 'OLD', 'KEEP' ] ] to deeply equal [ [ 'A', 'B' ], [ 'KEEP' ] ]",
+      "tests": ["a trailing hole beside a selected rowspan retains the pasted span (text/html)"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'aa4874fc' to be '5ab19be' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from A are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '7191c65c' to be 'e7022808' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from B are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '4cfe64' to be 'c701f8e8' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from C are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'e48ceb4f' to be 'd94fee24' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from D are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '1c5dc2d9' to be 'd49b1ceb' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from E are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'a6f9a9c7' to be '33577522' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from F are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '2cd892b6' to be '8d6f2d7a' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from G are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '5c229c92' to be '570c9f7a' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from H are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'd81f956e' to be '57167d28' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from I are unchanged: plain"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '65f6c2' to be '39f16cf6' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from A are unchanged: column span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '1b7aa17d' to be 'd98c4395' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from C are unchanged: column span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'fc9b4bb' to be 'ee97e59f' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from D are unchanged: column span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'ec5645da' to be 'c6f94ac' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from E are unchanged: column span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'b24ec138' to be 'b2354392' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from F are unchanged: column span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'ab8b2e2c' to be '6c1b16b3' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from G are unchanged: column span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'aa53e13d' to be '5aa57a18' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from H are unchanged: column span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '40e70990' to be 'f32fd53b' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from I are unchanged: column span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '31fae851' to be '468eba6e' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from A are unchanged: row span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '291672a3' to be '1010e1a5' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from B are unchanged: row span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'fd42fe2a' to be '4c07bceb' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from C are unchanged: row span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'aac7cc74' to be '17e03be8' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from E are unchanged: row span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '19e024cb' to be '634eba2a' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from F are unchanged: row span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '8776563e' to be '420fb5b9' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from G are unchanged: row span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected '7aeea42f' to be '967da8f0' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from H are unchanged: row span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/RectangularTableSelection.test.ts): AssertionError: expected 'f00ccde3' to be '9fdba547' // Object.is equality",
+      "tests": ["copy, delete and paste of every selection from I are unchanged: row span"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/SlotTableSelectionExport.test.ts): AssertionError: expected '' to contain 'SlotTableTarget'",
+      "tests": [
+        "slot frame redirect for a TableSelection > text/html export contains the selected cells"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/TableSelectionCoveredRows.test.ts): AssertionError: expected [ [ 'KEEP', 'START' ] ] to deeply equal [ [ 'KEEP', 'A', 'B' ], [ '' ], …(1) ]",
+      "tests": ["cut whole covered-row rectangle and paste into a growing target (text/html)"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/TableSelectionCoveredRows.test.ts): AssertionError: {\"a\":\"S0R0C0\",\"c\":1,\"f\":\"S0R4C4\",\"pair\":0,\"r\":0,\"seed\":0,\"spec\":[[[\"S0R0C0\",1,4],[\"S0R0C1\",3,2],[\"S0R0C4\",1,4]],[],[[\"S0R2C1\",3,2]],[],[[\"S0R4C0\",1,1],[\"S0R4C1\",3,1],[\"S0R4C4\",1,1]]]}:",
+      "tests": [
+        "generated rectangular merged selections keep coordinates when pasted or grown (text/html)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-table/src/__tests__/unit/TableSelectionCoveredRows.test.ts): AssertionError: expected  to have a length of 3 but got +0",
+      "tests": ["covered row height and direction survive selected DOM/JSON export (text/html)"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-react/src/__tests__/unit/CollaborationSnapshot.test.ts): AssertionError: expected '<p class=\"y-added\" dir=\"auto\">\\n  <sp…' to be '<p class=\"y-added\" dir=\"auto\">\\n  <sp…' // Object.is equality",
+      "tests": [
+        "CollaborationSnapshot > DIFF_VERSIONS_COMMAND > should not sync changes to yjs while in diff mode"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical-react/src/__tests__/unit/CollaborationSnapshot.test.ts): AssertionError: expected '<p class=\"\" dir=\"auto\"><span class=\"\"…' to be '<p dir=\"auto\"><span data-lexical-text…' // Object.is equality",
+      "tests": [
+        "CollaborationSnapshot > CLEAR_DIFF_VERSIONS_COMMAND > recover editor state after clear diff versions command"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical/src/nodes/__tests__/unit/LexicalTextNodeDOMTextDiff.test.ts): AssertionError: expected '' to be 'fxo' // Object.is equality",
+      "tests": ["TextNode DOM text writes > a pure deletion keeps a range after it"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/lexical/src/nodes/__tests__/unit/LexicalTextNodeDOMTextDiff.test.ts): AssertionError: expected 'bro' to be '' // Object.is equality",
+      "tests": [
+        "TextNode DOM text writes > replaces the whole DOM text in other engines, such as WebKit"
       ]
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "source": "native-dom failures at mui a26374c0 with the release binding (e2746ed), layout off; jsdom, the project's default, passes them or skips them by userAgent. Entries that passed both with and without layout on 2026-11-30 were removed.",
+  "source": "native-dom failures at mui a26374c0 with the release binding (e2746ed), layout off; jsdom, the project's default, passes them or skips them by userAgent. Entries that passed both with and without layout on 2026-11-30 were removed. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), skipped in every environment so all three run the same tests; each names the file and the first error happy-dom reported.",
   "groups": [
     {
       "reason": "MUI's isLayoutSupported() treats any userAgent other than jsdom or happy-dom as a laid-out browser; with layout off, native-dom's zero-size anchor rect triggers the \"anchorEl prop provided to the component is invalid\" warning",
@@ -625,8 +625,8 @@
         "<Tooltip /> > focus > closes when the focused child becomes disabled",
         "<Tooltip /> > focus > ignores base focus",
         "<Tooltip /> > focus > stays closed when a stray mouseover lands while the disabled trigger is closing",
-        "density contract > alerts > high: an Alert is touchTarget + 2 \u00d7 xSmall tall with or without a close button",
-        "density contract > alerts > medium: an Alert is touchTarget + 2 \u00d7 xSmall tall with or without a close button",
+        "density contract > alerts > high: an Alert is touchTarget + 2 × xSmall tall with or without a close button",
+        "density contract > alerts > medium: an Alert is touchTarget + 2 × xSmall tall with or without a close button",
         "density contract > boxes > a region that overrides --mui-touchTarget and --mui-iconSize resizes the controls in it",
         "density contract > boxes > high > Badge standard",
         "density contract > boxes > high > Button large",
@@ -752,6 +752,416 @@
       "tests": [
         "density contract > overlays > horizontal slider labels start at the edge of the box on a coarse pointer",
         "density contract > overlays > vertical slider labels start at the edge of the box on a coarse pointer"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected NaN to equal 22",
+      "tests": [
+        "density contract > boxes > high > Chip small",
+        "density contract > boxes > high > Fab large",
+        "density contract > boxes > high > Fab medium",
+        "density contract > boxes > high > Fab small",
+        "density contract > boxes > high > ListItem dense",
+        "density contract > boxes > high > ListItemButtonDense",
+        "density contract > boxes > high > MenuItem",
+        "density contract > boxes > high > PaginationItem large",
+        "density contract > boxes > high > PaginationItem small",
+        "density contract > boxes > high > TablePagination",
+        "density contract > boxes > high > Toolbar dense",
+        "density contract > boxes > high > Toolbar regular",
+        "density contract > boxes > medium > Chip small",
+        "density contract > boxes > medium > Fab large",
+        "density contract > boxes > medium > Fab medium",
+        "density contract > boxes > medium > Fab small",
+        "density contract > boxes > medium > ListItem dense",
+        "density contract > boxes > medium > ListItemButtonDense",
+        "density contract > boxes > medium > MenuItem",
+        "density contract > boxes > medium > PaginationItem large",
+        "density contract > boxes > medium > PaginationItem small",
+        "density contract > boxes > medium > TablePagination",
+        "density contract > boxes > medium > Toolbar dense",
+        "density contract > boxes > medium > Toolbar regular"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected +0 to equal 1",
+      "tests": [
+        "<InputBase /> > prop: disabled > fires the click event when the <input /> is disabled",
+        "<SwipeableDrawer /> > disableSwipeToOpen > should support swipe to close if disableSwipeToOpen is set",
+        "<SwipeableDrawer /> > inside a shadow root > should close when swiping on the backdrop",
+        "<SwipeableDrawer /> > inside a shadow root > should close when swiping on the paper",
+        "<SwipeableDrawer /> > inside a shadow root > should open when swiping on a child with allowSwipeInChildren",
+        "<SwipeableDrawer /> > inside a shadow root > should open when swiping on the swipe area",
+        "<SwipeableDrawer /> > lock > should handle a single swipe at the time",
+        "<SwipeableDrawer /> > swipe to open > anchor=bottom > should open and close when swiping",
+        "<SwipeableDrawer /> > swipe to open > anchor=left > should open and close when swiping",
+        "<SwipeableDrawer /> > swipe to open > anchor=right > should open and close when swiping",
+        "<SwipeableDrawer /> > swipe to open > anchor=top > should open and close when swiping",
+        "<SwipeableDrawer /> > swipe to open > prop: allowSwipeInChildren > should allow swiping on children to open",
+        "<SwipeableDrawer /> > swipe to open > prop: allowSwipeInChildren > should not allow swiping on children to open that are excluded via a function"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (4 files): AssertionError: expected '' to equal 'none'",
+      "tests": [
+        "<CircularProgress /> > disables determinate transitions when reduced motion is always",
+        "<CircularProgress /> > disables indeterminate animations when reduced motion is always",
+        "<LinearProgress /> > disables buffer transitions and animation when reduced motion is always",
+        "<LinearProgress /> > disables determinate transitions when reduced motion is always",
+        "<LinearProgress /> > uses a static indeterminate layout when reduced motion is always",
+        "<Skeleton /> > disables pulse animation when reduced motion is always",
+        "<Skeleton /> > disables wave animation when reduced motion is always",
+        "<SvgIcon /> > disables the fill transition when reduced motion is always"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (3 files): AssertionError: expected <div data-testid=\"child\" …(1)></div> to have computed style { 'transition-duration': '0.225s' }",
+      "tests": [
+        "<Fade /> > MUI transition API > Fade transition conformance > theme duration > uses custom theme duration",
+        "<Fade /> > MUI transition API > Fade transition conformance > theme duration > uses the default theme duration by default",
+        "<Fade /> > MUI transition API > Fade transition conformance > theme duration > uses values provided via prop",
+        "<Slide /> > MUI transition API > Slide transition conformance > theme duration > uses custom theme duration",
+        "<Slide /> > MUI transition API > Slide transition conformance > theme duration > uses the default theme duration by default",
+        "<Zoom /> > MUI transition API > Zoom transition conformance > theme duration > uses custom theme duration",
+        "<Zoom /> > MUI transition API > Zoom transition conformance > theme duration > uses the default theme duration by default",
+        "<Zoom /> > MUI transition API > Zoom transition conformance > theme duration > uses values provided via prop"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (4 files): AssertionError: expected <div data-testid=\"root\" …(1)>…(1)</div> to have computed style { 'outline-style': 'none' }",
+      "tests": [
+        "<FilledInput /> > theme.focusVisible > does not render the ring when the underline is shown",
+        "<FilledInput /> > theme.focusVisible > renders the ring on focus when the underline is disabled",
+        "<Input /> > theme.focusVisible > does not render the ring when the underline is shown",
+        "<Input /> > theme.focusVisible > renders the ring on focus when the underline is disabled",
+        "<InputBase /> > theme.focusVisible > lets a wrapper opt out and draw its own indicator",
+        "<InputBase /> > theme.focusVisible > renders the ring on focus",
+        "<OutlinedInput /> > theme.focusVisible > does not render the ring on focus"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected <div …(3)></div> to have computed style { 'transition-duration': '0.225s' }",
+      "tests": [
+        "<Drawer /> > prop: variant=temporary > transitionDuration property > should delay the slide transition to complete using custom theme values",
+        "<Drawer /> > prop: variant=temporary > transitionDuration property > should delay the slide transition to complete using default theme values by default",
+        "<SwipeableDrawer /> > prop: transitionDuration > should render the custom theme values",
+        "<SwipeableDrawer /> > prop: transitionDuration > should render the default theme values by default",
+        "<SwipeableDrawer /> > prop: transitionDuration > should render the values provided via prop"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (4 files): AssertionError: expected '' to equal '0ms'",
+      "tests": [
+        "<Fade /> > MUI transition API > Fade transition conformance > reduced motion > reduces timing to 0ms when the theme mode is always",
+        "<Fade /> > reduced motion: system > uses the media query result for the initial appear transition when available",
+        "<Slide /> > MUI transition API > Slide transition conformance > reduced motion > reduces timing to 0ms when the theme mode is always",
+        "<SwipeableDrawer /> > swipe to open > uses reduced motion timing when an opening swipe is aborted",
+        "<Zoom /> > MUI transition API > Zoom transition conformance > reduced motion > reduces timing to 0ms when the theme mode is always"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (3 files): AssertionError: expected <div …(1)>…(4)</div> to have computed style { 'column-gap': '8px', …(1) }",
+      "tests": [
+        "<AccordionActions /> > should space children with gap",
+        "<CardActions /> > should space children with gap",
+        "<DialogActions /> > should space children with gap"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (3 files): AssertionError: expected <div …(1)>…(2)</div> to have computed style { 'column-gap': 'normal' }",
+      "tests": [
+        "<AccordionActions /> > should not apply a gap when disableSpacing is true",
+        "<CardActions /> > should not apply a gap when disableSpacing is true",
+        "<DialogActions /> > should not apply a gap when disableSpacing is true"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Dialog/Dialog.test.js): AssertionError: expected <div …(4)><div …(7)></div></div> to have computed style { 'transition-duration': '0.225s' }",
+      "tests": [
+        "<Dialog /> > prop: transitionDuration > should render the custom theme values",
+        "<Dialog /> > prop: transitionDuration > should render the default theme values by default",
+        "<Dialog /> > prop: transitionDuration > should render the values provided via prop"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/SpeedDial/SpeedDial.test.js): AssertionError: expected <button …(8)>…(1)</button> to have computed style { 'transition-duration': '0.225s' }",
+      "tests": [
+        "<SpeedDial /> > prop: transitionDuration > should render the custom theme values",
+        "<SpeedDial /> > prop: transitionDuration > should render the default theme values by default",
+        "<SpeedDial /> > prop: transitionDuration > should render the values provided via prop"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Snackbar/Snackbar.test.js): AssertionError: expected <div data-testid=\"child\" …(2)></div> to have computed style { Object (transition-duration) }",
+      "tests": [
+        "<Snackbar /> > prop: transitionDuration > should render the custom theme values",
+        "<Snackbar /> > prop: transitionDuration > should render the default theme values by default",
+        "<Snackbar /> > prop: transitionDuration > should render the values provided via prop"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected 32 to equal 28",
+      "tests": [
+        "density contract > boxes > medium > Checkbox small",
+        "density contract > boxes > medium > Radio small",
+        "density contract > boxes > medium > Switch small"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/AppBar/AppBar.test.js): AssertionError: expected <header …(3)></header> to have computed style { Object (background-color) }",
+      "tests": [
+        "<AppBar /> > should inherit Paper background color with CSS theme variables",
+        "<AppBar /> > should inherit Paper background color with ThemeProvider"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected <button …(3)></button> to have computed style { 'outline-style': 'none' }",
+      "tests": [
+        "<ButtonBase /> > theme.focusVisible > renders no ring when focusVisible is unset (non-breaking)",
+        "<Link /> > WCAG 2.2 conformance > 2.4.7 Focus Visible: a button link shows the browser outline on keyboard focus"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected <span …(1)>…(2)</span> to have computed style { 'outline-style': 'none' }",
+      "tests": [
+        "<Checkbox /> > theme.focusVisible > draws the focus ring on the icon svg, not the ButtonBase root",
+        "<Radio /> > theme.focusVisible > draws the focus ring on the icon svg, not the ButtonBase root"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/FormLabel/FormLabel.test.js): AssertionError: expected <label …(2)></label> to have computed style { color: 'rgb(156, 39, 176)' }",
+      "tests": [
+        "<FormLabel /> > prop: color > should have the error class and style, even when focused",
+        "<FormLabel /> > prop: color > should have the focused class and style"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Link/Link.test.js): Error: MUI: Unsupported `inherit` color.",
+      "tests": [
+        "<Link /> > WCAG 2.2 conformance > 1.4.1 Use of Color > only the documented colors fall short of 3:1 against body text in dark mode",
+        "<Link /> > WCAG 2.2 conformance > 1.4.1 Use of Color > only the documented colors fall short of 3:1 against body text in light mode"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected <span class=\"notranslate\" …(1)></span> to have computed style { 'padding-left': '0px', …(1) }",
+      "tests": [
+        "<NotchedOutline /> > should not set padding (notch) for empty, null or undefined label props",
+        "<TextField /> > with an outline > should not set padding for empty, null or undefined label props"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Slider/Slider.test.js): AssertionError: expected element to NOT have focus",
+      "tests": [
+        "<Slider /> > prop: disabled > is not focused (visibly) after becoming disabled",
+        "<Slider /> > prop: disabled > should not respond to drag events after becoming disabled"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Tabs/Tabs.test.js): AssertionError: expected false to equal true",
+      "tests": [
+        "<Tabs /> > prop: scrollButtons > scroll button visibility states > should set both left and right scroll button state",
+        "<Tabs /> > prop: scrollButtons > scroll button visibility states > should set only right scroll button state"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected { small: NaN, medium: 12, large: NaN } to deeply equal { small: 10, medium: 12, large: 20 }",
+      "tests": [
+        "density contract > boxes > high > SvgIcon sizes",
+        "density contract > boxes > medium > SvgIcon sizes"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected { checkbox: +0, radio: +0 } to deeply equal { checkbox: 40, radio: 40 }",
+      "tests": [
+        "density contract > inputs > high: Checkbox and Radio keep an explicitly sized custom icon",
+        "density contract > inputs > medium: Checkbox and Radio keep an explicitly sized custom icon"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected { small: +0, medium: +0, large: +0 } to deeply equal { small: 10, medium: 12, large: 20 }",
+      "tests": [
+        "density contract > details > high: an inherit-sized icon follows the IconButton size",
+        "density contract > details > medium: an inherit-sized icon follows the IconButton size"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Accordion/Accordion.test.js): AssertionError: expected <div …(2)>…(2)</div> to have computed style { 'transition-duration': '0s' }",
+      "tests": [
+        "<Accordion /> > reduced motion > disables Accordion CSS transitions when reduced motion is always"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/AccordionSummary/AccordionSummary.test.js): AssertionError: expected <button …(4)>…(1)</button> to have computed style { 'font-family': 'cursive', …(2) }",
+      "tests": ["<AccordionSummary /> > inherits the font of its parent"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Breadcrumbs/Breadcrumbs.test.js): AssertionError: expected <button …(4)>…(1)</button> to have computed style { Object (background-color) }",
+      "tests": [
+        "<Breadcrumbs /> > should apply the dark color scheme styles to the collapsed button"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/ButtonBase/ButtonBase.test.js): AssertionError: expected <button …(3)></button> to have computed style { 'outline-color': 'rgba(0, 0, 0, 0)' }",
+      "tests": [
+        "<ButtonBase /> > theme.focusVisible > `outlineColor: transparent` removes the visible outline"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/ButtonGroup/ButtonGroup.test.js): AssertionError: expected '' to equal 'auto'",
+      "tests": [
+        "<ButtonGroup /> > WCAG 2.2 conformance > 2.4.7 Focus Visible: with the theme ring, the focused button paints above its neighbors"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Chip/Chip.test.js): AssertionError: expected SVGSVGElement{ …(2), …(47) } to have computed style { color: 'rgb(46, 125, 50)' }",
+      "tests": ["<Chip /> > prop: icon > should not override the icon's custom color"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Chip/Chip.test.js): Error: MUI: Unsupported `transparent` color.",
+      "tests": [
+        "<Chip /> > WCAG 2.2 conformance > 1.4.3 Contrast (Minimum) > outlined labels fall short of 4.5:1 only in the documented palette colors"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/CssBaseline/CssBaseline.test.js): AssertionError: expected <strong id=\"child\"></strong> to have computed style { color: 'rgb(25, 118, 210)' }",
+      "tests": ["<CssBaseline /> > supports theme overrides as callback"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Dialog/Dialog.test.js): AssertionError: expected <div …(8)></div> to have computed style { 'max-width': 'calc(100% - 64px)' }",
+      "tests": [
+        "<Dialog /> > prop: maxWidth > should apply the correct max-width styles when maxWidth={false}"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Fab/Fab.test.js): Error: MUI: Unsupported `currentColor` color.",
+      "tests": [
+        "<Fab /> > WCAG 2.2 conformance > 1.4.11 Non-text Contrast: the icon reaches 3:1 against the fill in each palette color at rest"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/ImageList/ImageList.test.js): AssertionError: expected <ul …(3)>…(2)</ul> to have computed style { 'row-gap': '8px', …(1) }",
+      "tests": [
+        "<ImageList /> > props: > prop: gap > should render with modified grid-template-columns style"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Link/Link.test.js): AssertionError: expected 'color-mix(in srgb, white 40%, transpa…' to equal 'color(srgb 1 1 1 / 0.4)'",
+      "tests": ["<Link /> > underline color > should apply transparency to a named CSS color"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Link/Link.test.js): AssertionError: expected '#ff5252' to equal 'rgb(255, 82, 82)'",
+      "tests": [
+        "<Link /> > underline color > should derive the underline color from the color prop"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Link/Link.test.js): AssertionError: expected '' to equal 'underline'",
+      "tests": [
+        "<Link /> > WCAG 2.2 conformance > 1.4.1 Use of Color: the default link is underlined, so it does not rely on color"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/NativeSelect/NativeSelectInput.test.js): AssertionError: expected '' to equal '20'",
+      "tests": ["<NativeSelectInput /> > should respond to update event"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Modal/Modal.test.js): Error: vitest-fail-on-console > Expected test not to call console.error().",
+      "tests": ["<Modal /> > focus > focus stealing > does not steal focus from other frames"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Modal/ModalManager.test.ts): AssertionError: expected 'hidden' to equal 'scroll'",
+      "tests": [
+        "ModalManager > overflow > shadow dom > should lock body scrolling and compensate for its scrollbar when the container is in a shadow root"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Select/Select.test.js): AssertionError: expected '0' to equal '320px'",
+      "tests": ["<Select /> > updates menu minWidth when the trigger resizes while open"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Slider/Slider.test.js): AssertionError: expected <span …(2)></span> to have computed style { 'transition-duration': '0s' }",
+      "tests": ["<Slider /> > disables CSS transitions when reduced motion is always"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/SpeedDial/SpeedDial.test.js): AssertionError: expected <div id=\"_r_88_-actions\" …(3)>…(1)</div> to have computed style { 'transition-duration': '0s', …(1) }",
+      "tests": [
+        "<SpeedDial /> > prop: transitionDuration > disables actions CSS transition when reduced motion is always"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/SpeedDialIcon/SpeedDialIcon.test.js): AssertionError: expected SVGSVGElement{ …(2), …(47) } to have computed style { 'transition-duration': '0s' }",
+      "tests": ["<SpeedDialIcon /> > disables CSS transitions when reduced motion is always"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/SpeedDialAction/SpeedDialAction.test.js): AssertionError: expected <button …(6)>…(1)</button> to have computed style { 'transition-delay': '0s', …(1) }",
+      "tests": ["<SpeedDialAction /> > disables CSS transitions when reduced motion is always"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Switch/Switch.test.js): AssertionError: expected <span …(1)>…(2)</span> to have computed style { 'transition-duration': '0s' }",
+      "tests": ["<Switch /> > disables CSS transitions when reduced motion is always"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/TablePagination/TablePagination.test.js): AssertionError: expected <div tabindex=\"0\" …(6)></div> to have computed style { Object (background-color) }",
+      "tests": [
+        "<TablePagination /> > theme: focusVisible > drops the focus tint on the select with the theme ring"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/TablePagination/TablePagination.test.js): AssertionError: expected <div …(1)><div …(7)></div>",
+      "tests": [
+        "<TablePagination /> > theme: focusVisible > rings the select on keyboard focus instead of the InputBase root"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/TextareaAutosize/TextareaAutosize.test.tsx): AssertionError: expected <textarea rows=\"1\" …(1)></textarea> to have computed style { Object (background-color) }",
+      "tests": ["<TextareaAutosize /> > should apply the inline styles using the \"style\" prop"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/ThemeProviderWithVars.test.js): AssertionError: expected <div …(2)></div> to have computed style { …(4) }",
+      "tests": [
+        "[Material UI] ThemeProviderWithVars > should use numeric values in system's spacing"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/createTheme.test.js): AssertionError: expected <div …(2)></div> to have computed style { 'outline-offset': '1px', …(1) }",
+      "tests": [
+        "createTheme > focusVisible > theme.applyFocusVisible > draws the inset ring with the computed styles"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/createTheme.test.js): AssertionError: expected <fieldset …(2)>…(1)</fieldset> to have computed style { Object (border-top-color) }",
+      "tests": [
+        "createTheme > color manipulators > [CSS variables] `alpha()` colors should render without the CSS variables stylesheet"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.layersParity.test.tsx): AssertionError: expected { 'Select caret': [ '' ], …(24) } to deeply equal { 'Select caret': [ '14px' ], …(24) }",
+      "tests": [
+        "density contract parity with modularCssLayers > density styles render the same with and without layers"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected { …(4) } to deeply equal { static: { …(2) }, …(3) }",
+      "tests": [
+        "density contract > boxes > touch area > leaves non-clickable Chips and medium sizes alone"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected { '24': +0, '32': +0, '44': +0, …(2) } to deeply equal { '24': -0.475, '32': -0.475, …(3) }",
+      "tests": [
+        "density contract > inputs > the outlined label lift follows touchTarget, including a region override"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected { '32': [ +0, +0 ], '44': [ +0, +0 ] } to deeply equal { '32': [ -0.475, -0.475 ], …(1) }",
+      "tests": [
+        "density contract > inputs > the outlined label lifts off Autocomplete chips at any touchTarget"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/styles/densityContract.test.tsx): AssertionError: expected '' to equal '0px'",
+      "tests": [
+        "density contract > form labels > a standalone Input after a label gets no top margin"
       ]
     }
   ]

@@ -139,7 +139,7 @@ Every run reports the first part: `environmentMs` is the sum of Vitest's per-fil
 - `domStackCpuMs`: samples with a library frame anywhere on the stack, for reference (JSON only). It also counts the event listeners, observer and timer callbacks the library runs, so it charges test and app code to the library. Own cost used it until the CPU attribution fix; ratios measured before then are not comparable;
 - `environmentSetupCpuMs` and `domInEnvironmentSetupCpuMs`: all samples, and DOM-library samples, before the runner starts, for reference. The first includes worker startup.
 
-Jest reports no environment time, so for Jest suites the profile measures it. The library's root is the environment package (`@native-dom/jest-environment`, `jest-environment-jsdom`), and its closure stops at Jest's own packages (`jest`, `jest-*`, `@jest/*`), so `jest-environment-node`, `jest-mock` and `jest-util` count for Jest. Samples with a frame of the environment package on the stack, which covers its constructor, `setup` and `teardown` and their async continuations, go whole to `environmentCpuMs`, which stands in for `environmentMs`, as Vitest's setup time counts everything setup does. The test file's own module loading is Jest's either way. jest-worker recycles workers past `workerIdleMemoryLimit` (Mantine sets 512 MB) with SIGTERM and a SIGKILL 500 ms later, too soon for a worker that ran a minute to write its profile, so the preload also defers a SIGKILL that follows a SIGTERM by 30 s in the pool's process; without that, a Mantine run kept the profiles of only the last few workers. Elsewhere `domCpuMs` follows the nearest-frame rule; there is no setup window.
+Jest reports no environment time, so for Jest suites the profile measures it. The library's root is the environment package (`@native-dom/jest-environment`, `@happy-dom/jest-environment`, `jest-environment-jsdom`), and its closure stops at Jest's own packages (`jest`, `jest-*`, `@jest/*`), so `jest-environment-node`, `jest-mock` and `jest-util` count for Jest. Samples with a frame of the environment package on the stack, which covers its constructor, `setup` and `teardown` and their async continuations, go whole to `environmentCpuMs`, which stands in for `environmentMs`, as Vitest's setup time counts everything setup does. The test file's own module loading is Jest's either way. jest-worker recycles workers past `workerIdleMemoryLimit` (Mantine sets 512 MB) with SIGTERM and a SIGKILL 500 ms later, too soon for a worker that ran a minute to write its profile, so the preload also defers a SIGKILL that follows a SIGTERM by 30 s in the pool's process; without that, a Mantine run kept the profiles of only the last few workers. Elsewhere `domCpuMs` follows the nearest-frame rule; there is no setup window.
 
 Own cost is the median `environmentMs` of the timed runs plus the median `domCpuMs` of the profiled runs, and the profiled runs do not count toward wall times. Garbage collection samples carry no stack, so no DOM library is charged for them. The profiler slows the profiled runs, so their wall times are not timings. Profiles are deleted after they are read; `--keep-profiles` keeps them under `tmp/realworld/cpu-prof/`. The JSON report puts the profiled runs and the per-suite summaries under `ownCost`, and the text output prints an own-cost table.
 
@@ -163,7 +163,7 @@ corepack pnpm install --frozen-lockfile --ignore-scripts
 ```
 
 - `tldraw-editor` runs `packages/editor`. Three `TLLocalSyncClient.test.ts` tests spy on `window.alert`, which happy-dom does not define, and are known failures; native-dom and jsdom pass them.
-- `tldraw-ui` runs `packages/tldraw` scoped to `src/test/ui`. One `menuPaste.test.tsx` test expects `navigator.clipboard.read` to be undefined, as in jsdom, and is a known failure. It has no happy-dom command: four test files assign `navigator.clipboard`, which happy-dom defines with a getter only, and fail to load.
+- `tldraw-ui` runs `packages/tldraw` scoped to `src/test/ui`. One `menuPaste.test.tsx` test expects `navigator.clipboard.read` to be undefined, as in jsdom, and is a known failure. Four test files assign `navigator.clipboard`, which happy-dom defines with a getter only, and fail to load on happy-dom, so every environment leaves them out.
 
 ```sh
 pnpm --filter @native-dom/bench bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
@@ -182,7 +182,7 @@ git clone https://github.com/TanStack/query tanstack-query && (cd tanstack-query
 
 ### Element Plus and Reka UI
 
-`element-plus` runs element-plus/element-plus at `d97102f4`, and `reka-ui-core` runs unovue/reka-ui at `0f0dfe60` in `packages/core`. Both use jsdom by default and Vitest 5, and compare native-dom with jsdom.
+`element-plus` runs element-plus/element-plus at `d97102f4`, and `reka-ui-core` runs unovue/reka-ui at `0f0dfe60` in `packages/core`. Both use jsdom by default and Vitest 5, and compare all three environments.
 
 ```sh
 cd /tmp/native-dom-realworld
@@ -190,7 +190,7 @@ git clone https://github.com/element-plus/element-plus && (cd element-plus && gi
 git clone https://github.com/unovue/reka-ui && (cd reka-ui && git checkout 0f0dfe60 && corepack pnpm install --frozen-lockfile --ignore-scripts)
 ```
 
-Their `knownFailures` list native-dom's failures at those commits; jsdom passes every test. `element-plus` also excludes the select and autocomplete test files, which pin happy-dom in a docblock and would run it under every label.
+Their `knownFailures` list native-dom's and happy-dom's failures at those commits; jsdom passes every test. `element-plus` also excludes the select and autocomplete test files, which pin happy-dom in a docblock and would run it under every label, and the avatar and image test files, whose image mock fails in an `afterAll` hook on happy-dom.
 
 ### MUI, Lexical, VueUse, Ariakit and Mantine
 
@@ -198,11 +198,11 @@ These suites (extended tier) were added together. Each is pinned to a commit, in
 
 | Suite          | Repository and commit         | Runs                                                        | Environments          |
 | -------------- | ----------------------------- | ----------------------------------------------------------- | --------------------- |
-| `mui-material` | mui/material-ui `a26374c0`    | `packages/mui-material`, with `TZ=UTC`                      | native-dom, jsdom     |
-| `lexical`      | facebook/lexical `b753a6ad`   | the `unit` project, through a config in `realworld-configs` | native-dom, jsdom     |
+| `mui-material` | mui/material-ui `a26374c0`    | `packages/mui-material`, with `TZ=UTC`                      | all three             |
+| `lexical`      | facebook/lexical `b753a6ad`   | the `unit` project, through a config in `realworld-configs` | all three             |
 | `vueuse`       | vueuse/vueuse `6680e578`      | the `unit` project, through a config in `realworld-configs` | all three             |
 | `ariakit`      | ariakit/ariakit `5ad09adb`    | the `dom`, `react` and `solid` projects, through a config   | native-dom, happy-dom |
-| `mantine`      | mantinedev/mantine `49e2bcbf` | every Jest test, `--testEnvironment` per environment        | native-dom, jsdom     |
+| `mantine`      | mantinedev/mantine `49e2bcbf` | every Jest test, `--testEnvironment` per environment        | all three             |
 
 ```sh
 cd /tmp/native-dom-realworld
@@ -213,9 +213,10 @@ git clone https://github.com/ariakit/ariakit && (cd ariakit && git checkout 5ad0
 git clone https://github.com/mantinedev/mantine && (cd mantine && git checkout 49e2bcbfe10f2b231370cd7761d7e777dcca5f16 && corepack yarn install --immutable)
 ```
 
+- happy-dom's failures in `mui-material`, `lexical`, `mantine`, `element-plus`, `reka-ui-core` and `tldraw-ui` are known failures in `benchmarks/realworld-known-failures`, in groups whose reason starts with "fails on happy-dom", so all three environments run the same tests. Lexical's happy-dom runs take about five times native-dom's wall time, and a worker occasionally dies of a V8 fatal error (a `WeakRef` check, Node 22) after its tests pass, which fails the run.
 - `lexical` leaves out `packages/lexical-y`, which pins jsdom in docblocks, and `packages/lexical-devtools`, which needs the tsconfig WXT generates in a postinstall step. Vitest's `--exclude` does not reach projects, so the config sets both.
 - `ariakit` leaves out `*.jsdom.test` files the same way. Its happy-dom settings need happy-dom 21, so its happy-dom runs use Vitest's built-in environment with the suite's own happy-dom (`ownHappyDom`); 196 tests rely on happy-dom, so it has no jsdom command.
-- `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns of the timed runs are empty; `--own-cost` measures environment time from the profiles instead (see [Own cost](#own-cost)).
+- `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. happy-dom runs use `@happy-dom/jest-environment`, which `bench:real:install` installs into `$NATIVE_DOM_REALWORLD_ROOT/.happy-dom-jest-install` at the version of the workspace's happy-dom; each Jest suite gets a hard-linked copy with links to its own Jest packages, the environment's peer dependencies. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns of the timed runs are empty; `--own-cost` measures environment time from the profiles instead (see [Own cost](#own-cost)).
 
 ### Regression guard
 

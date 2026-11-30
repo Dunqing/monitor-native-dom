@@ -1,5 +1,5 @@
 {
-  "source": "native-dom failures at mantine 49e2bcbf with the release binding (e2746ed; rechecked after @native-dom/jest-environment made the Jest global the window); jsdom, the project's default, passes every test. Files that log act() warnings are excluded in the suite definition.",
+  "source": "native-dom failures at mantine 49e2bcbf with the release binding (e2746ed; rechecked after @native-dom/jest-environment made the Jest global the window); jsdom, the project's default, passes every test. Files that log act() warnings are excluded in the suite definition. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), skipped in every environment so all three run the same tests; each names the file and the first error happy-dom reported.",
   "groups": [
     {
       "reason": "jsdom-calibrated computed style in Mantine's shared style-prop tests: they expect getComputedStyle to return the specified rem, calc() and var() values, which native-dom resolves, as Chromium does",
@@ -42,6 +42,40 @@
       "tests": [
         "@mantine/core/FloatingWindow > keeps dragging when onPositionChange triggers a state update",
         "useSplitter > does not change sizes when the container has zero measured size"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (234 files): expect(element).toHaveStyle() - Expected - paddingInline: 20%;",
+      "patterns": [".* > supports system properties > supports p, px, py, pt, pb, pr and pl props"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/@mantine/hooks/src/use-focus-within/use-focus-within.test.tsx): expect(element).toHaveTextContent() Expected element to have text content: true Received: false",
+      "tests": [
+        "preserves slotted focus, outer=false nested=false wrapped=false",
+        "preserves slotted focus, outer=false nested=false wrapped=true",
+        "preserves slotted focus, outer=false nested=true wrapped=false",
+        "preserves slotted focus, outer=false nested=true wrapped=true",
+        "preserves slotted focus, outer=true nested=false wrapped=false",
+        "preserves slotted focus, outer=true nested=false wrapped=true",
+        "preserves slotted focus, outer=true nested=true wrapped=false",
+        "preserves slotted focus, outer=true nested=true wrapped=true"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/@mantine/hooks/src/use-focus-within/use-focus-within.test.tsx): expect(received).toBe(expected) // Object.is equality Expected: false Received: true",
+      "tests": [
+        "does not seed focus from the fallback body for body",
+        "does not seed focus from the fallback body for documentElement"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx): expect(element).toHaveStyle() - Expected - color: rgb(255, 0, 0); + color: red;",
+      "tests": ["@mantine/core/Slider > passes thumbProps to the thumb element"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/@mantine/core/src/components/Splitter/Splitter.test.tsx): expect(element).toHaveStyle() - Expected - backgroundColor: rgb(0, 0, 255); - color: rgb(255, 0, 0); + color: red;",
+      "tests": [
+        "@mantine/core/Splitter > merges per-handle styles and props and overrides thumb visibility independently"
       ]
     }
   ]

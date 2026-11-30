@@ -9,6 +9,7 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
+  readlinkSync,
   readSync,
   realpathSync,
   rmSync,
@@ -47,6 +48,30 @@ export const nativeDomJestEnvironment = join(
   "dist",
   "index.js"
 );
+
+/**
+ * happy-dom's Jest environment, for Jest suites, installed with npm next to
+ * the native-dom install at the version of the workspace's happy-dom, which
+ * the Vitest suites' happy-dom runs use. It is kept out of the native-dom
+ * install so that install holds only native-dom's packages.
+ */
+export const happyDomJestInstallRoot = join(realworldRoot, ".happy-dom-jest-install");
+export const happyDomJestModules = join(happyDomJestInstallRoot, "node_modules");
+export const happyDomJestEnvironment = join(
+  happyDomJestModules,
+  "@happy-dom",
+  "jest-environment",
+  "lib",
+  "index.js"
+);
+// Its peer dependencies, which each suite brings with its Jest.
+const happyDomJestPeers = [
+  "@jest/environment",
+  "@jest/fake-timers",
+  "@jest/types",
+  "jest-mock",
+  "jest-util"
+];
 
 /**
  * Lists the differences between the installed packages' JavaScript and the
@@ -158,6 +183,39 @@ export function linkNativeDomForSuite(
   return modules;
 }
 
+/**
+ * Gives a Jest suite its own copy of happy-dom's Jest environment, next to
+ * links to the suite's own Jest packages that the environment takes as peer
+ * dependencies, and returns that copy's node_modules. As with native-dom, the
+ * files are hard links, so the peers resolve from the copy's real path.
+ */
+export function linkHappyDomJestForSuite(suiteName: string, suiteCwd: string): string {
+  if (!existsSync(happyDomJestEnvironment)) {
+    throw new Error(
+      `${happyDomJestEnvironment} is missing; run pnpm --filter @native-dom/bench bench:real:install`
+    );
+  }
+  const modules = happyDomJestSuiteModules(suiteName);
+  rmSync(modules, { recursive: true, force: true });
+  linkTree(happyDomJestModules, modules);
+  for (const peer of happyDomJestPeers) {
+    const target = findPackage(suiteCwd, peer);
+    if (!target) {
+      throw new Error(`Could not find ${peer} from ${suiteCwd}`);
+    }
+    const link = join(modules, peer);
+    rmSync(link, { recursive: true, force: true });
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(target, link, "dir");
+  }
+  return modules;
+}
+
+/** The node_modules of a suite's copy of happy-dom's Jest environment. */
+export function happyDomJestSuiteModules(suiteName: string): string {
+  return join(happyDomJestInstallRoot, "suites", suiteName, "node_modules");
+}
+
 /** Maps a path in the shared install to the same path in a suite's copy. */
 export function suiteInstallPath(path: string, suiteModules: string): string {
   return path.startsWith(installedModules + "/")
@@ -170,7 +228,10 @@ function linkTree(source: string, target: string): void {
   for (const entry of readdirSync(source, { withFileTypes: true })) {
     const from = join(source, entry.name);
     const to = join(target, entry.name);
-    if (entry.isDirectory()) {
+    if (entry.isSymbolicLink()) {
+      // npm links package binaries in node_modules/.bin.
+      symlinkSync(readlinkSync(from), to);
+    } else if (entry.isDirectory()) {
       linkTree(from, to);
     } else {
       try {

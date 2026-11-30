@@ -1,5 +1,5 @@
 {
-  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either.",
+  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), skipped in every environment so all three run the same tests; each names the file and the first error happy-dom reported.",
   "groups": [
     {
       "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: mocks getBoundingClientRect for a zero-height palette; real layout gives it its height, as Chromium does.",
@@ -16,6 +16,10 @@
       "tests": [
         "CommandPaletteShell > canvas click with selection before=false and after=true closes=false"
       ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/test/ui/StylePanel.test.tsx): AssertionError: expected '#1d1d1d' to be 'rgb(29, 29, 29)' // Object.is equality",
+      "tests": ["StylePanel > updates the black color swatch when switching color modes"]
     }
   ]
 }
