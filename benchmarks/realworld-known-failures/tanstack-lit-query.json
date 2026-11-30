@@ -1,0 +1,11 @@
+{
+  "source": "Triaged on 2b86952; fails the same way on 6333da5, where the suite was added.",
+  "groups": [
+    {
+      "reason": "Relies on a jsdom bug: after providerA.removeChild(consumer), jsdom still routes events dispatched on the consumer through providerA's old <slot>, so the context-request from the consumer in a plain div reaches providerA and binds client A, a fetch the test counts as call 2. In Chromium the event path no longer contains providerA, so no client binds until providerB, and queryCalls is 2, not 3: fails in Chromium too (Chromium 158, the same steps with the suite's own provider and controller). native-dom matches Chromium.",
+      "tests": [
+        "createQueryController > should rebind cleanly with later recovery when reconnecting under a different provider"
+      ]
+    }
+  ]
+}
