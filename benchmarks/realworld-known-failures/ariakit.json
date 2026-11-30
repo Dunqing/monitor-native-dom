@@ -84,7 +84,7 @@
       ]
     },
     {
-      "reason": "Enter on an image submitter submits the form twice; the other two tests of this group pass since @ariakit/test no longer sees window.happyDOM (its happy-dom-only requestSubmit fallback is off), this one still fails (not triaged)",
+      "reason": "expects one invalid event, as happy-dom gives (it skips an image submitter's activation); native-dom, like Chromium (checked with Playwright), submits through the image submitter, whose interactive validation fires a second invalid event after the one the test's click listener dispatches, and doesn't submit",
       "tests": ["press.Enter does not resubmit an image submitter after validation"]
     },
     {
