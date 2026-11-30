@@ -21,7 +21,7 @@
 // `teardown`, and their async continuations) are charged whole to
 // `environmentCpuMs`, as Vitest's setup time charges everything setup does.
 // Everywhere else the nearest-frame rule applies, as for Vitest.
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -56,6 +56,8 @@ export interface OwnCostProfile {
    * domCpuMs. It stands in for the environment time Jest does not report.
    */
   environmentCpuMs: number;
+  /** Vitest workers the profiling preload marked that wrote no profile. */
+  missingWorkerProfiles: number;
 }
 
 interface ProfileNode {
@@ -144,16 +146,71 @@ export function analyzeOwnCost(
     domSelfCpuMs: 0,
     domStackCpuMs: 0,
     domInEnvironmentSetupCpuMs: 0,
-    environmentCpuMs: 0
+    environmentCpuMs: 0,
+    missingWorkerProfiles: 0
   };
-  for (const file of readdirSync(profileDirectory)) {
+  const files = settledProfiles(profileDirectory);
+  // Vitest workers, by pid, as the profiling preload marks them.
+  const workers = new Set(
+    files.filter((file) => file.endsWith(".vitest-worker")).map((file) => file.split(".")[0])
+  );
+  const profiled = new Set<string>();
+  for (const file of files) {
     if (!file.endsWith(".cpuprofile")) {
       continue;
     }
-    const profile = JSON.parse(readFileSync(join(profileDirectory, file), "utf8")) as CpuProfile;
-    addProfile(total, profile, isLibrary, isEnvironment);
+    // CPU.<date>.<time>.<pid>.<thread>.<sequence>.cpuprofile
+    const pid = file.split(".")[3];
+    const worker = workers.size === 0 ? undefined : workers.has(pid);
+    profiled.add(pid);
+    addProfile(
+      total,
+      JSON.parse(readFileSync(join(profileDirectory, file), "utf8")) as CpuProfile,
+      isLibrary,
+      isEnvironment,
+      worker
+    );
   }
+  total.missingWorkerProfiles = [...workers].filter((pid) => !profiled.has(pid)).length;
   return total;
+}
+
+// Workers the pool stopped write their profiles as they exit, which can be
+// after the test runner's main process has exited: wait until every Vitest
+// worker the preload marked has exited, up to a minute, and then until the
+// directory has stopped changing.
+function settledProfiles(directory: string): string[] {
+  const sleeper = new Int32Array(new SharedArrayBuffer(4));
+  const sleep = (ms: number) => Atomics.wait(sleeper, 0, 0, ms);
+  const pids = readdirSync(directory)
+    .filter((file) => file.endsWith(".vitest-worker"))
+    .map((file) => Number(file.split(".")[0]));
+  const isRunning = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let waited = 0; waited < 60_000 && pids.some(isRunning); waited += 100) {
+    sleep(100);
+  }
+  const listing = () =>
+    readdirSync(directory)
+      .map((file) => `${file}:${statSync(join(directory, file)).size}`)
+      .sort()
+      .join("\n");
+  let previous = listing();
+  for (let stable = 0; stable < 1000; stable += 250) {
+    sleep(250);
+    const current = listing();
+    if (current !== previous) {
+      previous = current;
+      stable = -250;
+    }
+  }
+  return readdirSync(directory);
 }
 
 function urlMatcher(directories: string[]): (url: string) => boolean {
@@ -195,7 +252,8 @@ function addProfile(
   total: OwnCostProfile,
   profile: CpuProfile,
   isLibrary: (url: string) => boolean,
-  isEnvironment: (url: string) => boolean
+  isEnvironment: (url: string) => boolean,
+  vitestWorker: boolean | undefined
 ): void {
   const byId = new Map(profile.nodes.map((node) => [node.id, node]));
   const parent = new Map<number, number>();
@@ -206,11 +264,19 @@ function addProfile(
       parent.set(child, node.id);
     }
     const { functionName, url } = node.callFrame;
-    if (functionName === "runBaseTests") {
+    // Any of Vitest's runner or setup frames: the samples of a short worker
+    // can miss one, such as runBaseTests, whose time is all in callees.
+    if (
+      /vitest/.test(url) &&
+      (runnerFunctions.has(functionName) || environmentSetupFunctions.has(functionName))
+    ) {
       vitest = true;
     } else if (functionName === "runTestInternal" && url.includes("jest-runner")) {
       jest = true;
     }
+  }
+  if (vitestWorker !== undefined) {
+    vitest = vitestWorker;
   }
   // The pnpm, Vitest and Jest main processes run no test file.
   if (!vitest && !jest) {

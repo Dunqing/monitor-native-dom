@@ -954,7 +954,7 @@ const suites: Suite[] = [
     description: "Lexical's unit project at b753a6ad, overriding its default jsdom.",
     excludedFiles: [
       {
-        glob: "packages/lexical/src/nodes/__tests__/unit/LexicalElementNode.test.ts",
+        glob: "packages/lexical/src/nodes/__tests__/unit/LexicalElementNode.test.tsx",
         reason:
           "crashes happy-dom's worker: V8 fatal error (location_) != nullptr in WeakRef bookkeeping, Node 22"
       }
@@ -1159,6 +1159,14 @@ for (const suite of selectedSuites) {
       const profile = analyzeOwnCost(directory, library.dirs, library.environmentDirs);
       if (profile.workerProfiles === 0) {
         console.error(`${suite.name} [${dom}]: the profiled run wrote no worker CPU profile`);
+        process.exitCode = 1;
+        break;
+      }
+      // A lost profile would leave that worker's DOM time out of own cost.
+      if (profile.missingWorkerProfiles > 0) {
+        console.error(
+          `${suite.name} [${dom}]: ${profile.missingWorkerProfiles} Vitest worker(s) wrote no CPU profile`
+        );
         process.exitCode = 1;
         break;
       }
