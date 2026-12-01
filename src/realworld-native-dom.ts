@@ -26,7 +26,6 @@ export const nativeDomPackages = [
   "@native-dom/native-core",
   "@native-dom/runtime",
   "@native-dom/vitest",
-  "@native-dom/register",
   "@native-dom/jest-environment"
 ] as const;
 
@@ -84,7 +83,7 @@ export function staleInstalledFiles(): string[] {
     return [`${nativeDomInstallRoot} is missing`];
   }
   const stale: string[] = [];
-  for (const name of ["runtime", "vitest", "register", "jest-environment"]) {
+  for (const name of ["runtime", "vitest", "jest-environment"]) {
     const installed = join(installedModules, "@native-dom", name, "dist");
     const workspace = join(projectRoot, "packages", name, "dist");
     const installedFiles = new Set(listJavaScript(installed));
