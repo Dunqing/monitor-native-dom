@@ -2,7 +2,8 @@
   "source": "native-dom failures at mui a26374c0 with the release binding (e2746ed), layout off; jsdom, the project's default, passes them or skips them by userAgent. Entries that passed both with and without layout on 2026-11-30 were removed. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), scoped to happy-dom with \"doms\", so native-dom-only runs still run them; each names the file and the first error happy-dom reported.",
   "groups": [
     {
-      "reason": "MUI's isLayoutSupported() treats any userAgent other than jsdom or happy-dom as a laid-out browser; with layout off, native-dom's zero-size anchor rect triggers the \"anchorEl prop provided to the component is invalid\" warning",
+      "reason": "layout off: MUI's isLayoutSupported() treats any userAgent other than jsdom or happy-dom as a laid-out browser, and native-dom's zero-size anchor rect triggers the \"anchorEl prop provided to the component is invalid\" warning; they pass with layout: true (t176)",
+      "withoutBindingFeatures": ["layout"],
       "tests": [
         "<Autocomplete /> > MUI component API > allows overriding the clearIndicator slot with a component using the slots.clearIndicator prop",
         "<Autocomplete /> > MUI component API > allows overriding the clearIndicator slot with an element using the slots.clearIndicator prop",
@@ -353,9 +354,6 @@
         "<Popover /> > positioning on an anchor > should be positioned over the center left of the anchor",
         "<Popover /> > positioning on an anchor > should be positioned over the top left of the anchor",
         "<Popover /> > positioning on an anchor > should be positioned over the top right of the anchor",
-        "<Popover /> > prop: marginThreshold > positioning when `marginThreshold=0` > when no movement is needed",
-        "<Popover /> > prop: marginThreshold > positioning when `marginThreshold=16` > when no movement is needed",
-        "<Popover /> > prop: marginThreshold > positioning when `marginThreshold=18` > when no movement is needed",
         "<Popover /> > prop: slotProps > paper > should position popover correctly when ref is provided",
         "<Popover /> > prop: slotProps.paper > className > should add the className to the paper",
         "<Popover /> > prop: slotProps.paper > ref > should position popover correctly",
@@ -368,7 +366,6 @@
         "<Popover /> > should use anchorEl's parent body as container if container not provided",
         "<Popover /> > transition > appears on mount",
         "<Popover /> > transition > should fire Popover transition event callbacks",
-        "<Popover /> > transition lifecycle > handleEntering(element) > should set the inline styles for the enter phase",
         "<Popover /> > transition lifecycle > paper styles > should have opacity 1 only after onEntering has been called",
         "<Popper /> > MUI component API > allows overriding the root slot with a component using the slots.root prop",
         "<Popper /> > MUI component API > allows overriding the root slot with an element using the slots.root prop",
@@ -606,6 +603,15 @@
         "useSlot > multiple slots with unstyled popper > the option leaf component can be changed",
         "useSlot > unstyled popper as the root slot > should render popper with styled-component",
         "useSlot > unstyled popper as the root slot > the root component can be changed"
+      ]
+    },
+    {
+      "reason": "Popover's tests expect a default anchor (an empty div appended to body) at 0,0, as in Vitest browser mode, whose test page sets body { margin: 0 }; native-dom keeps the UA sheet's 8px body margin, so the anchor sits at 8,8 and the popover's top and transform origin are off by 8px, as in a plain Chromium 158 page (anchor at 8,8, checked with Playwright); with layout off they also hit the anchorEl warning. Not a Chromium difference (t176)",
+      "tests": [
+        "<Popover /> > prop: marginThreshold > positioning when `marginThreshold=0` > when no movement is needed",
+        "<Popover /> > prop: marginThreshold > positioning when `marginThreshold=16` > when no movement is needed",
+        "<Popover /> > prop: marginThreshold > positioning when `marginThreshold=18` > when no movement is needed",
+        "<Popover /> > transition lifecycle > handleEntering(element) > should set the inline styles for the enter phase"
       ]
     },
     {
