@@ -615,10 +615,12 @@
       ]
     },
     {
-      "reason": "layout off: browser-only test that MUI skips on jsdom by userAgent; it needs real layout or computed geometry, which native-dom lays out only with layout: true, where these pass (t173)",
+      "reason": "layout off: browser-only test that MUI skips on jsdom by userAgent; it needs real layout or computed geometry, which native-dom lays out only with layout: true, where these pass (t173, t181)",
       "withoutBindingFeatures": ["layout"],
       "tests": [
         "<Autocomplete /> > MUI component API > theme style overrides: > respect theme's styleOverrides slots",
+        "<Autocomplete /> > options positioned with a CSS transform > should scroll the highlighted option into view",
+        "<Autocomplete /> > options positioned with a CSS transform > should scroll the highlighted option into view inside a scaled ancestor",
         "<Collapse /> > should render correctly when external ownerState prop is passed",
         "<Dialog /> > prop: fullScreen > scrolls if overflown on the Y axis",
         "<FormGroup /> > WCAG 2.2 conformance > 2.4.3 Focus Order: a row group shows its controls from left to right in tab order",
@@ -728,10 +730,8 @@
       ]
     },
     {
-      "reason": "browser-only test that MUI skips on jsdom by userAgent and that needs layout; with layout on, native-dom's geometry still differs from Chromium 158's, where they pass in MUI's browser mode: a transformed Autocomplete listbox keeps scrollTop 0 instead of scrolling the highlighted option into view, Tabs' 'should scroll visible items' does not scroll, and densityContract's touch-area boxes, notchless floating labels and grouped Autocomplete header are off (layout gaps, not triaged; t173)",
+      "reason": "browser-only test that MUI skips on jsdom by userAgent and that needs layout; with layout on, native-dom's geometry still differs from Chromium 158's, where they pass in MUI's browser mode: Tabs' 'should scroll visible items' does not scroll, and densityContract's touch-area boxes (a ::before's used size: layout has no boxes for generated content), notchless floating labels and grouped Autocomplete header are off (layout gaps; t173, t181)",
       "tests": [
-        "<Autocomplete /> > options positioned with a CSS transform > should scroll the highlighted option into view",
-        "<Autocomplete /> > options positioned with a CSS transform > should scroll the highlighted option into view inside a scaled ancestor",
         "<Tabs /> > scroll button behavior > should scroll visible items",
         "density contract > boxes > touch area > a region that lowers --mui-touchTarget grows the margin and keeps the tap area at 24px",
         "density contract > boxes > touch area > high: small Button, ToggleButton and PaginationItem reach 24px",
