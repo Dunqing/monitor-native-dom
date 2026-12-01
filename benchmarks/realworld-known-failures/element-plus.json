@@ -124,6 +124,12 @@
       "tests": ["TableV2.vue > a11y > expand button", "TableV2.vue > a11y > sort button"]
     },
     {
+      "reason": "Focus fixup follows Chromium: focusElement gives the trigger span tabindex=-1, focuses it, then removes the tabindex, and Chromium blurs an element at once when a tabindex change leaves it unfocusable, so focus goes back to the body. jsdom and happy-dom keep the focus.",
+      "tests": [
+        "<ElTooltip /> > functionality > should focus on trigger element when trigger contains hover and focusOnTarget is true"
+      ]
+    },
+    {
       "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected true to be false // Object.is equality",
       "doms": ["happy-dom"],
       "tests": [
