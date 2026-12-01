@@ -131,6 +131,24 @@ When a process loads `@native-dom/runtime`, a module load hook hands the runtime
 
 Vuetify's and bits-ui's browser projects are not in the harness. To measure them on native-dom, run them through `@native-dom/vitest-browser` as users do: the research branch's `research/browser-mode/scripts/run-suite.sh <project> package`, with the package installed outside the suite (`scripts/perf/t58/install.sh`) and a binding built with `--features layout`. Its `native-dom` mode runs the older research shim, which is not the package: Vuetify 9a5ca3b passes 976 of 1491 tests with it and 1410 with the package (on both d130337 and 1ddb783), and the shim's threads pool exits with "Worker exited unexpectedly" where the package's runs. Vuetify's custom browser commands need the in-process versions in `scripts/perf/t58/configs/vuetify/vuetify-commands.ts`, or every test is skipped.
 
+Five more projects run their own browser projects the same way, with the configs, scripts and pins in the research branch's `research/browser-mode/scripts/perf/t146/` (its README has the steps): Umbraco.UI (Lit web components), Bootstrap's JavaScript (plain DOM), Preact, VueUse's browser project and base-ui-solid (Solid 2). `bm3.sh` times them as `t99/bm2.sh` times Vuetify and bits-ui: a warmup per side, then rounds rotating Chromium, native-dom and an A/A copy of the same build, on the files that pass on both sides, with tree peak PSS. Measured on 00d1b9a with a release layout binding (median wall time and peak PSS, Chromium over native-dom, so above 1 means native-dom is faster or smaller):
+
+| project       | Chromium tests | native-dom        | speed                     | memory |
+| ------------- | -------------- | ----------------- | ------------------------- | ------ |
+| Umbraco.UI    | 1122           | 249               | 1.08 (6 rounds, A/A 1.2%) | 2.55   |
+| Bootstrap     | 1707           | 1638 (43 not run) | 1.14 (2 rounds, A/A 0.8%) | 2.09   |
+| Preact        | 1486           | 1436              | 0.87 (2 rounds, A/A 1.9%) | 2.04   |
+| VueUse        | 759            | 746               | 0.99 (6 rounds, A/A 0.2%) | 4.03   |
+| base-ui-solid | 10166          | 9927              | 0.77 (2 rounds, A/A 0.1%) | 2.14   |
+
+When wiring up another project:
+
+- `nativeDomBrowser()` keeps a project's own `test.environment`, so a config that sets `jsdom` for a jsdom mode runs in jsdom. Drop it, and check that one test sees Chromium's `navigator.userAgent`.
+- Keep the project's `browser` block in the config the plugin sees: it turns the block off itself, and Solid's Vite plugin defaults the environment to jsdom when `browser.enabled` is missing.
+- A testing library that the suite imports as an external CommonJS package loads its own copy of the framework through Node, where Chromium's pre-bundle has one. base-ui-solid needs `@solidjs/testing-library` in `server.deps.inline`, or the components it renders get no delegated events.
+- A custom command that starts a Vite server in the worker needs Node's timers: the package's window timers return integer ids, which have no `unref()`.
+- A file whose tests never finish takes the whole run with it. Bootstrap's `collapse.spec.js` recurses until the stack overflows, so its counts come from one run per file (`perfile.sh`).
+
 ### Own cost
 
 The real-world target in [`docs/design/defaults.md`](../../docs/design/defaults.md) ("Performance targets") is on native-dom's own cost, not wall time: Vitest's module loading takes most of the workers' CPU under every DOM and caps the wall-time ratio. A DOM library's own cost is Vitest's environment setup time plus the on-CPU time the library spends itself, both summed over workers. Test and app callbacks that the library runs from its timers, microtasks and event dispatch count for their own code, not the library's.
