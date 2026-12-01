@@ -28,7 +28,7 @@ pnpm --filter @native-dom/bench bench:real:guard -- --report /tmp/native-dom-rea
 
 ## Web Platform Tests
 
-`pnpm --filter @native-dom/bench wpt` runs the WPT selection in `tests/compat/wpt/manifest.json` (see [its README](../../tests/compat/wpt/README.md)); run `pnpm -w build` and rebuild the release binding first. Failures are classified by that manifest, and each file's pass count is checked against `tests/compat/wpt/pass-counts.json`: a file that passes fewer subtests than recorded counts the difference as unexpected, even when its failures are classified. Add `--update-pass-counts` to a run, or to `--reclassify=<raw report>`, to record new counts once a file passes more.
+`pnpm --filter @native-dom/bench wpt` runs the WPT selection in `tests/compat/wpt/manifest.json` (see [its README](../../tests/compat/wpt/README.md)); run `pnpm -w build` and rebuild the release binding first. Failures are classified by that manifest, and each file's subtests are checked by name against `tests/compat/wpt/pass-counts.json`: a recorded passing subtest that fails, or a recorded subtest that no longer runs, is unexpected even when its failure is classified, as is a file with no record, and the run exits non-zero on any unexpected failure. Add `--update-pass-counts` to a run, or to `--reclassify=<raw report>`, to record the subtests once a file passes more; a record that loses a subtest also needs `--allow-pass-drops`.
 
 ## Test Coverage
 
