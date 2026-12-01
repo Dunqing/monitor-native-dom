@@ -1,5 +1,5 @@
 {
-  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), skipped in every environment so all three run the same tests; each names the file and the first error happy-dom reported.",
+  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), scoped to happy-dom with \"doms\", so native-dom-only runs still run them; each names the file and the first error happy-dom reported.",
   "groups": [
     {
       "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: fails in Chromium too (ran the jsdom file in Chromium 153 with reka-ui's browser setup).",
@@ -54,6 +54,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/agent/contract.test.ts): AssertionError: expected undefined to match object { disabled: true, actions: [] }",
+      "doms": ["happy-dom"],
       "tests": [
         "agent contract > accordion · nested portal · disabled by inert",
         "agent contract > accordion · nested portal · disabled by prop",
@@ -102,6 +103,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected '0px' to be '300px' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "drawer with DrawerVirtualKeyboardProvider > publishes the keyboard inset on the viewport",
         "useDrawerVirtualKeyboard > drops the inset back to zero when the keyboard closes",
@@ -113,6 +115,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/shared/useForwardExpose.test.ts): AssertionError: expected '<span> inner element </span>' to be '[object HTMLSpanElement]' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "useForwardRef > should forward plain DOM element ref",
         "useForwardRef > should forward plain DOM element ref - 2",
@@ -123,6 +126,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (4 files): Error: expect(element).not.toHaveFocus()",
+      "doms": ["happy-dom"],
       "tests": [
         "calendar > doesnt allow focus or interaction when `disabled` is `true`",
         "month picker > doesnt allow focus or interaction when `disabled` is `true`",
@@ -132,6 +136,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/shared/useComposing.test.ts): AssertionError: expected true to be false // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "useComposing > should keep the previous classification on empty compositionupdate data",
         "useComposing > should not carry the IME verdict into the next composition session",
@@ -141,6 +146,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/Drawer/composables/useDrawerVirtualKeyboard.test.ts): AssertionError: expected \"vi.fn()\" to be called with arguments: [ { top: 370, behavior: 'smooth' } ]",
+      "doms": ["happy-dom"],
       "tests": [
         "useDrawerVirtualKeyboard > clamps the scroll to the scrollable range",
         "useDrawerVirtualKeyboard > realigns after focus moves between fields with the keyboard already up",
@@ -150,6 +156,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (3 files): AssertionError: expected false to be true // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "focusScope > given a trapped FocusScope rendered inside a shadow root (#1667) > recalls focus into the scope when it escapes to a light-DOM element",
         "given radio in a form > should have hidden input field",
@@ -158,6 +165,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/DateField/DateField.test.ts): Error: expect(element).toHaveTextContent()",
+      "doms": ["happy-dom"],
       "tests": [
         "handle IME composition > should process committed digit after compositionend",
         "handle IME composition > should route multi-digit commit to following segments after focus advances"
@@ -165,70 +173,83 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/Autocomplete/Autocomplete.test.ts): AssertionError: expected undefined to be defined",
+      "doms": ["happy-dom"],
       "tests": [
         "given default Autocomplete > opening the popup > handle IME composition > on Android soft keyboard > should filter and update modelValue live during plain-text (autocorrect) composition"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/DropdownMenu/DropdownMenuFilter.test.ts): AssertionError: expected '' to be 'New' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "given DropdownMenu with Filter > handle IME composition > on Android soft keyboard > should update search live during plain-text (autocorrect) composition"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/FocusScope/FocusScope.test.ts): Error: expect(element).toHaveFocus()",
+      "doms": ["happy-dom"],
       "tests": [
         "focusScope > given a default FocusScope > should focus container when focused element is removed from the DOM"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/Form/Form.test.ts): AssertionError: expected <input id=\"reka-field-v-0\" …(6)></input> to be <input id=\"reka-field-v-2\" …(5)></input> // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "given a Form submission > focuses the first invalid control in document order, not registration order"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/Listbox/Listbox.test.ts): AssertionError: expected [] to deeply equal [ 'Br' ]",
+      "doms": ["happy-dom"],
       "tests": [
         "given Listbox with ListboxFilter handling IME composition > should update modelValue live during plain-text (autocorrect) composition on Android"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/Pagination/Pagination.test.ts): SyntaxError: Failed to execute 'querySelectorAll' on 'Element': '[data-type=\"page\"' is not a valid selector.",
+      "doms": ["happy-dom"],
       "tests": ["given small total value > should have only 2 page button"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/agent/contract.test.ts): AssertionError: expected [Function] to not throw an error but 'SyntaxError: Failed to execute \\'quer…' was thrown",
+      "doms": ["happy-dom"],
       "tests": [
         "fifth review findings > note: ids with selector characters, newlines included, are compared, not put in a selector"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/agent/review.test.ts): AssertionError: expected [ 'pro', 'free' ] to deeply equal [ 'free', 'pro' ]",
+      "doms": ["happy-dom"],
       "tests": ["refs and natives > radios group by their form, not its id"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/agent/review.test.ts): AssertionError: expected { ref: 'c42', …(7) } to match object { ref: 'c41', value: 'free' }",
+      "doms": ["happy-dom"],
       "tests": ["second review > a radio moved to another form reports under that form's group"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/shared/useForwardExpose.test.ts): AssertionError: expected '<span>inner component</span>' to be '[object HTMLSpanElement]' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["useForwardRef > should forward component instance for component"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/Drawer/composables/useDrawerVirtualKeyboard.test.ts): AssertionError: expected '' to be '316px' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "useDrawerVirtualKeyboard > adds scroll slack under a scroller the keyboard overlaps, and restores it"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/Drawer/composables/useDrawerVirtualKeyboard.test.ts): AssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times",
+      "doms": ["happy-dom"],
       "tests": [
         "useDrawerVirtualKeyboard > does not re-issue a scroll that already landed on target"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (src/Select/Select.test.ts): AssertionError: expected [ 'apple' ] to deeply equal [ 'apple', 'cherry' ] (new FormData(form) keeps only the first selected option of a select multiple; native-dom's known failures hid these tests until 7164b26)",
+      "doms": ["happy-dom"],
       "tests": [
         "given a multiple Select in a form > bubbles a `change` that reads the new selection",
         "given a multiple Select in a form > keeps the selection and reads it in `change` when `multiple` is turned on",

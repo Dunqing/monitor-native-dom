@@ -14,6 +14,7 @@
     },
     {
       "reason": "fails on happy-dom only",
+      "doms": ["happy-dom"],
       "tests": [
         "onLongPress > given argument is no ref > given options > should trigger longpress if pointer is moved",
         "onLongPress > given argument is ref > given options > should trigger longpress if pointer is moved",
@@ -29,12 +30,15 @@
     },
     {
       "reason": "fails on happy-dom only: Event.timeStamp is 0 under fake timers, as happy-dom reads the faked performance.now()",
+      "doms": ["happy-dom"],
       "tests": [
         "onLongPress > given argument is no ref > given options > should not trigger longpress when the pointer is canceled",
         "onLongPress > given argument is ref > given options > should not trigger longpress when the pointer is canceled"
       ]
     },
     {
+      "reason": "fails on happy-dom only: its MouseEvent has no getModifierState, and KeyboardEvent ignores the modifierAltGraph/CapsLock/Fn/... init keys",
+      "doms": ["happy-dom"],
       "tests": [
         "useKeyModifier > all events > should track state for { key: 'AltGraph', options: [Object] }",
         "useKeyModifier > all events > should track state for { key: 'CapsLock', options: [Object] }",
@@ -46,10 +50,11 @@
         "useKeyModifier > all events > should track state for { key: 'SymbolLock', options: [Object] }",
         "useKeyModifier > params > events > should allow event to be specified",
         "useKeyModifier > params > events > should be work with custom event"
-      ],
-      "reason": "fails on happy-dom only: its MouseEvent has no getModifierState, and KeyboardEvent ignores the modifierAltGraph/CapsLock/Fn/... init keys"
+      ]
     },
     {
+      "reason": "fails on happy-dom only: Vue's runtime-compiled <template> root renders nothing, as happy-dom's appendChild on a template element inserts into its content instead of its children",
+      "doms": ["happy-dom"],
       "tests": [
         "vElementBounding > given no options > should clear directive when component is unmounted",
         "vElementBounding > given options > should clear directive when component is unmounted",
@@ -61,8 +66,7 @@
         "vOnLongPress > given no options > should trigger longpress after 500ms",
         "vOnLongPress > given options > should clear directive when component is unmounted",
         "vOnLongPress > given options > should trigger longpress after 500ms"
-      ],
-      "reason": "fails on happy-dom only: Vue's runtime-compiled <template> root renders nothing, as happy-dom's appendChild on a template element inserts into its content instead of its children"
+      ]
     }
   ]
 }

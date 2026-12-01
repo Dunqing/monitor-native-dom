@@ -57,15 +57,18 @@ interface Suite {
   env?: Partial<Record<DomEnvironment, Record<string, string>>>;
   /**
    * Tests that fail in at least one environment for a known reason. They are
-   * skipped in every environment, so all environments run the same workload,
-   * and are matched by full name, so new failures elsewhere still stop the run.
+   * skipped in every environment of a run, so all environments run the same
+   * workload, and are matched by full name, so new failures elsewhere still
+   * stop the run. An entry with `doms` is skipped only in runs that include
+   * one of those environments; see appliesToRun.
    */
   knownFailures?: KnownFailure[];
   /**
    * Test files left out of every environment, such as files that pin their
-   * own environment in a docblock and would run it under every label.
+   * own environment in a docblock and would run it under every label. `doms`
+   * scopes an entry as it does a known failure.
    */
-  excludedFiles?: { glob: string; reason: string }[];
+  excludedFiles?: ExcludedFile[];
   /** Set for suites that never load a DOM, so native-dom runs set up nothing. */
   withoutDom?: boolean;
   /**
@@ -82,10 +85,22 @@ interface Suite {
   description: string;
 }
 
+interface ExcludedFile {
+  glob: string;
+  reason: string;
+  doms?: DomEnvironment[];
+}
+
 interface KnownFailure {
   /** Full Vitest test name: describe blocks and test title joined by " > ". */
   test: string;
   reason: string;
+  /**
+   * The environments the test fails in, such as ["happy-dom"]. The entry is
+   * skipped only in runs that include one of them, so a native-dom run still
+   * runs tests that only happy-dom fails. Unset for failures in native-dom.
+   */
+  doms?: DomEnvironment[];
   /**
    * Binding features, such as "layout", that the failure needs. It applies
    * only when the native-dom binding was built with all of them, so tests
@@ -337,15 +352,18 @@ const suites: Suite[] = [
     knownFailures: [
       {
         test: "a failed close flush after close logs the error without disrupting the current page",
-        reason: "spies on window.alert, which happy-dom does not define"
+        reason: "spies on window.alert, which happy-dom does not define",
+        doms: ["happy-dom"]
       },
       {
         test: "a failed in-flight write after close logs the error without disrupting the current page",
-        reason: "spies on window.alert, which happy-dom does not define"
+        reason: "spies on window.alert, which happy-dom does not define",
+        doms: ["happy-dom"]
       },
       {
         test: "closing with no queued changes cancels a failed-write retry",
-        reason: "spies on window.alert, which happy-dom does not define"
+        reason: "spies on window.alert, which happy-dom does not define",
+        doms: ["happy-dom"]
       }
     ],
     commands: vitestCommands([])
@@ -375,7 +393,8 @@ const suites: Suite[] = [
     ].map((file) => ({
       glob: `src/test/ui/${file}`,
       reason:
-        "fails to load on happy-dom: assigns navigator.clipboard, which happy-dom defines with a getter only"
+        "fails to load on happy-dom: assigns navigator.clipboard, which happy-dom defines with a getter only",
+      doms: ["happy-dom" as const]
     })),
     commands: vitestCommands(["src/test/ui"])
   },
@@ -723,7 +742,8 @@ const suites: Suite[] = [
       ...["avatar", "image"].map((name) => ({
         glob: `packages/components/${name}/__tests__/${name}.test.tsx`,
         reason:
-          "fails on happy-dom in an afterAll hook: test-utils' mockImageEvent restores HTMLImageElement.prototype's own src descriptor, which happy-dom does not define"
+          "fails on happy-dom in an afterAll hook: test-utils' mockImageEvent restores HTMLImageElement.prototype's own src descriptor, which happy-dom does not define",
+        doms: ["happy-dom" as const]
       }))
     ],
     commands: vitestCommands([])
@@ -956,7 +976,8 @@ const suites: Suite[] = [
       {
         glob: "packages/lexical/src/nodes/__tests__/unit/LexicalElementNode.test.tsx",
         reason:
-          "crashes happy-dom's worker: V8 fatal error (location_) != nullptr in WeakRef bookkeeping, Node 22"
+          "crashes happy-dom's worker: V8 fatal error (location_) != nullptr in WeakRef bookkeeping, Node 22",
+        doms: ["happy-dom"]
       }
     ],
     commands: realworldConfigCommands()
@@ -1029,14 +1050,17 @@ for (const suite of suites) {
       patterns?: string[];
       bindingFeatures?: string[];
       runInPlace?: boolean;
+      doms?: DomEnvironment[];
     }[];
   };
   suite.knownFailures = [
     ...(suite.knownFailures ?? []),
-    ...groups.flatMap(({ reason, tests = [], patterns = [], bindingFeatures, runInPlace }) => [
-      ...tests.map((test) => ({ test, reason, bindingFeatures, runInPlace })),
-      ...patterns.map((test) => ({ test, reason, bindingFeatures, pattern: true }))
-    ])
+    ...groups.flatMap(
+      ({ reason, tests = [], patterns = [], bindingFeatures, runInPlace, doms }) => [
+        ...tests.map((test) => ({ test, reason, bindingFeatures, runInPlace, doms })),
+        ...patterns.map((test) => ({ test, reason, bindingFeatures, doms, pattern: true }))
+      ]
+    )
   ];
 }
 
@@ -1089,7 +1113,7 @@ for (const suite of selectedSuites) {
   if (suite.runner === "jest" && doms.includes("happy-dom")) {
     linkHappyDomJestForSuite(suite.name, suite.cwd);
   }
-  for (const file of suite.excludedFiles ?? []) {
+  for (const file of applicableExcludedFiles(suite)) {
     console.log(`  excluded in every environment: ${file.glob} (${file.reason})`);
   }
   const knownFailures = applicableKnownFailures(suite);
@@ -1411,17 +1435,18 @@ function runSuite(
           ...knownFailureArgs(suite),
           // Jest's excludedFiles globs are path regexps. The flag replaces the
           // config's ignore patterns, so node_modules is ignored again.
-          ...(suite.excludedFiles?.length
-            ? ["/node_modules/", ...suite.excludedFiles.map((file) => file.glob)].flatMap(
-                (pattern) => ["--testPathIgnorePatterns", pattern]
-              )
+          ...(applicableExcludedFiles(suite).length
+            ? [
+                "/node_modules/",
+                ...applicableExcludedFiles(suite).map((file) => file.glob)
+              ].flatMap((pattern) => ["--testPathIgnorePatterns", pattern])
             : [])
         ]
       : configuredArgs.includes("vitest")
         ? [
             ...configuredArgs,
             ...knownFailureArgs(suite),
-            ...(suite.excludedFiles ?? []).flatMap((file) => ["--exclude", file.glob]),
+            ...applicableExcludedFiles(suite).flatMap((file) => ["--exclude", file.glob]),
             `--reporter=${phaseReporter}`
           ]
         : configuredArgs;
@@ -1761,13 +1786,29 @@ function layoutEnabled(): boolean {
   return (options.env.NATIVE_DOM_LAYOUT ?? process.env.NATIVE_DOM_LAYOUT) === "1" || options.layout;
 }
 
-// The known failures for this run's binding: entries scoped to binding
-// features apply only when native-dom runs with a binding that has them all.
+// Whether an entry scoped to environments applies to this run of the suite.
+// It does when the run includes one of them, and then in every environment of
+// the run, so a timed comparison still runs the same tests everywhere. A run
+// without them, such as the default native-dom-only run that checks
+// correctness, runs the tests another environment fails.
+function appliesToRun(suite: Suite, doms: DomEnvironment[] | undefined): boolean {
+  return !doms || options.domEnvironments.some((dom) => doms.includes(dom) && suite.commands[dom]);
+}
+
+function applicableExcludedFiles(suite: Suite): ExcludedFile[] {
+  return (suite.excludedFiles ?? []).filter((file) => appliesToRun(suite, file.doms));
+}
+
+// The known failures for this run's binding and environments: entries scoped
+// to binding features apply only when native-dom runs with a binding that has
+// them all, and entries scoped to environments as appliesToRun says.
 function applicableKnownFailures(suite: Suite): KnownFailure[] {
   const features = new Set(effectiveFeatures(nativeBinding));
   return [
-    ...(suite.knownFailures ?? []).filter((failure) =>
-      (failure.bindingFeatures ?? []).every((feature) => features.has(feature))
+    ...(suite.knownFailures ?? []).filter(
+      (failure) =>
+        (failure.bindingFeatures ?? []).every((feature) => features.has(feature)) &&
+        appliesToRun(suite, failure.doms)
     ),
     ...skippedTests(suite)
   ];

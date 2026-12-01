@@ -1,5 +1,5 @@
 {
-  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), skipped in every environment so all three run the same tests; each names the file and the first error happy-dom reported.",
+  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), scoped to happy-dom with \"doms\", so native-dom-only runs still run them; each names the file and the first error happy-dom reported.",
   "groups": [
     {
       "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: mocks clientHeight/scrollHeight getters, then sets scrollTop on a box that does not scroll (no component CSS) or has no real overflow; Chromium clamps scrollTop to the real range.",
@@ -125,6 +125,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected true to be false // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "Scrollbar masks > does not reset end-reached state when the top mask hides",
         "Scrollbar masks > does not reset horizontal end-reached state when masks hide",
@@ -158,6 +159,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/notification/__tests__/notify.test.tsx): AssertionError: expected <div id=\"notification_1\" …(3)>…(1)</div> to be null",
+      "doms": ["happy-dom"],
       "tests": [
         "Notification on command > it should appendTo specified HTMLElement",
         "Notification on command > it should appendTo specified selector",
@@ -167,6 +169,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/message/__tests__/message-manager.test.tsx): AssertionError: expected 6 to be 2 // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "Message on command > correct space when set offset",
         "Message on command > it should close all messages by specified placement",
@@ -176,6 +179,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (docs/.vitepress/vitepress/__tests__/theme-primary.test.ts): AssertionError: expected '#000000' to be 'rgb(0, 0, 0)' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "theme preview text > uses the higher contrast text color on #0075eb",
         "theme preview text > uses the higher contrast text color on #ff0000",
@@ -184,10 +188,12 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/container/__tests__/container.test.tsx): AssertionError: expected '' to deeply equal '100px'",
+      "doms": ["happy-dom"],
       "tests": ["Aside > aside width", "Footer > footer height", "Header > header height"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected 4 to be +0 // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "Message on command > it should close all messages",
         "Message on command > it should close all messages with mixed placement",
@@ -196,6 +202,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/message/__tests__/message-manager.test.tsx): AssertionError: expected <div id=\"message_1\" …(3)>…(2)</div> to be falsy",
+      "doms": ["happy-dom"],
       "tests": [
         "Message on command > it should appendTo specified HTMLElement",
         "Message on command > it should appendTo specified selector",
@@ -204,6 +211,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected 'false' to deeply equal 'true'",
+      "doms": ["happy-dom"],
       "tests": [
         "Table.vue > test show-overflow-tooltip trigger",
         "Table.vue > use-tooltip-formatter",
@@ -212,6 +220,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/tooltip/__tests__/tooltip.test.tsx): AssertionError: expected { mouseenter: [ [ …(1) ] ], …(1) } to have property \"show\"",
+      "doms": ["happy-dom"],
       "tests": [
         "<ElTooltip /> > functionality > should be able to open & close tooltip content",
         "<ElTooltip /> > functionality > should focus on trigger element when trigger contains hover and focusOnTarget is true",
@@ -220,6 +229,7 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/carousel/__tests__/carousel.test.tsx): AssertionError: expected '0px' to be '100px' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": [
         "Carousel > height is set to auto",
         "Carousel > set to automatic when item is of different height"
@@ -227,100 +237,123 @@
     },
     {
       "reason": "fails on happy-dom 20.9.0 (docs/.vitepress/vitepress/__tests__/theme-primary.test.ts): AssertionError: expected '#ffffff' to be 'rgb(255, 255, 255)' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["theme preview text > uses the higher contrast text color on #141414"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/dropdown/__tests__/dropdown.test.ts): AssertionError: expected <body><div …(1)>…(1)</div></body> to be <ul class=\"el-dropdown-menu\" …(5)>…(3)</ul> // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["Dropdown > accessibility > Trigger dropdown via click"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/dropdown/__tests__/dropdown.test.ts): AssertionError: expected <body><div …(1)>…(1)</div></body> to be <li data-el-collection-item …(4)></li> // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["Dropdown > accessibility > Trigger dropdown via focus"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/divider/__tests__/divider.test.tsx): AssertionError: expected '' to be 'dashed' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["Divider.vue > line-dashed"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/divider/__tests__/divider.test.tsx): AssertionError: expected '' to be 'solid' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["Divider.vue > line-solid"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/loading/__tests__/loading.test.tsx): AssertionError: expected '' to be 'block' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["Loading > parent's display is not block"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/message-box/__tests__/message-box.test.ts): AssertionError: expected '' to deeply equal 'none'",
+      "doms": ["happy-dom"],
       "tests": ["MessageBox > create and close"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/message-box/__tests__/message-box.test.ts): AssertionError: expected <div …(2)>…(1)</div> to be null // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["MessageBox > confirm"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/notification/__tests__/notify.test.tsx): AssertionError: expected [ '16px', '32px', '48px', '64px' ] to deeply equal [ '16px', '132px', '248px', '364px' ]",
+      "doms": ["happy-dom"],
       "tests": ["Notification on command > it should update offsets notifications"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/message/__tests__/message-manager.test.tsx): AssertionError: expected <div id=\"message_2\" …(3)>…(2)</div> to be null",
+      "doms": ["happy-dom"],
       "tests": ["Message on command > it should be able to manually close a message"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/message/__tests__/message-manager.test.tsx): Error: Snapshot `Message on command > it should render vnode function 1` mismatched",
+      "doms": ["happy-dom"],
       "tests": ["Message on command > it should render vnode function"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/popover/__tests__/popover.test.tsx): AssertionError: expected { 'before-enter': [ [] ] } to have property \"after-enter\"",
+      "doms": ["happy-dom"],
       "tests": ["Popover.vue > should be able to emit after-enter and after-leave"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/popover/__tests__/popover.test.tsx): AssertionError: expected '' to be 'none' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["Popover.vue > test v-model:visible"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/slider/__tests__/slider.test.tsx): AssertionError: expected '' to be 'rgb(255, 85, 0)' // Object.is equality",
+      "doms": ["happy-dom"],
       "tests": ["Slider > range > marks"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/table/__tests__/table.test.ts): AssertionError: expected [] to deeply equal [ 'John Lasseter' ]",
+      "doms": ["happy-dom"],
       "tests": ["Table.vue > filter > click filter"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/table/__tests__/table.test.ts): AssertionError: expected 5 to deeply equal 3",
+      "doms": ["happy-dom"],
       "tests": ["Table.vue > filter > clear filter"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/time-picker/__tests__/time-picker.test.tsx): AssertionError: expected <div …(8)>…(2)</div> to be null",
+      "doms": ["happy-dom"],
       "tests": ["TimePicker(range) > cancel button"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/time-picker/__tests__/time-picker.test.tsx): AssertionError: expected <div …(7)>…(2)</div> to be falsy",
+      "doms": ["happy-dom"],
       "tests": [
         "TimePicker(range) > dismiss events restore picker > should be able to focus back and callout picker after pick"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/timeline/__tests__/timeline.test.tsx): AssertionError: expected '#f00' to deeply equal 'rgb(255, 0, 0)'",
+      "doms": ["happy-dom"],
       "tests": ["TimeLine.vue > color"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/tooltip/__tests__/tooltip.test.tsx): AssertionError: expected { focus: [ [ …(1) ] ], …(1) } to have property \"show\"",
+      "doms": ["happy-dom"],
       "tests": ["<ElTooltip /> > functionality > should respond to focus trigger correctly"]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/tooltip/__tests__/tooltip.test.tsx): AssertionError: expected { click: [ [ …(1) ] ], …(1) } to have property \"show\"",
+      "doms": ["happy-dom"],
       "tests": [
         "<ElTooltip /> > functionality > should be able to toggle visibility of tooltip content"
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/tooltip/__tests__/tooltip.test.tsx): AssertionError: expected { 'before-show': [ [ …(1) ] ] } to have property \"show\"",
+      "doms": ["happy-dom"],
       "tests": [
         "<ElTooltip /> > functionality > should show tooltip when input is focused with trigger=\"focus\""
       ]
     },
     {
       "reason": "fails on happy-dom 20.9.0 (packages/components/color-picker-panel/src/__tests__/color-picker-panel.test.tsx): AssertionError: expected 'background-color: #13ce66;' to include 'rgb(19, 206, 102)'",
+      "doms": ["happy-dom"],
       "tests": [
         "Color-picker-panel > predefine colors should show different color when showAlpha values are different"
       ]
