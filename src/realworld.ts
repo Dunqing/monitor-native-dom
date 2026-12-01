@@ -393,7 +393,7 @@ const suites: Suite[] = [
     ].map((file) => ({
       glob: `src/test/ui/${file}`,
       reason:
-        "fails to load on happy-dom: assigns navigator.clipboard, which happy-dom defines with a getter only",
+        "fails to load on happy-dom: assigns navigator.clipboard, a getter-only attribute there as in Chromium (where the assignment throws too); native-dom lets it through (docs/migration.md, Assigning navigator properties)",
       doms: ["happy-dom" as const]
     })),
     commands: vitestCommands(["src/test/ui"])
