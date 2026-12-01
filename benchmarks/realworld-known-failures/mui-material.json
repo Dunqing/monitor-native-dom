@@ -740,13 +740,9 @@
       ]
     },
     {
-      "reason": "MUI's simulatePointerDevice() and user-event dispatch an untrusted pointerdown before a script focus; Chromium 158 ignores untrusted events for its :focus-visible heuristic, so the focus still matches :focus-visible and these pass in MUI's browser mode, but native-dom counts dispatched input events as the user's (noteInputModality in packages/runtime/src/html-interaction.ts), so :focus-visible does not match; fails with layout on and off (t173)",
-      "tests": [
-        "<ButtonBase /> > event: focus > has a focus-visible polyfill",
-        "<Chip /> > event: focus > has a focus-visible polyfill",
-        "<MenuList> integration > MenuList text-based keyboard controls > should not get focusVisible class on click",
-        "<Tooltip /> > focus > ignores base focus"
-      ]
+      "reason": "layout off: with :focus-visible following Chromium (untrusted pointer events ignored), the tooltip opens on focus as in Chromium 158, and with layout off the zero-size anchor rect triggers MUI's \"anchorEl prop provided to the component is invalid\" warning, which fails the test (the isLayoutSupported() cause); it passes with layout: true (t175)",
+      "withoutBindingFeatures": ["layout"],
+      "tests": ["<Tooltip /> > focus > ignores base focus"]
     },
     {
       "reason": "the test imports vitest/browser for page.viewport(), which exists only in Vitest browser mode; it passes in Chromium 158 browser mode, so this is not a Chromium difference (t173)",
