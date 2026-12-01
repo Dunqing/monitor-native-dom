@@ -741,6 +741,7 @@
     },
     {
       "reason": "layout off: MUI's SwipeableDrawer tests give the paper a 250 px clientWidth only on jsdom (isJsdom() by userAgent); native-dom reports Chrome's userAgent, so the tests take the browser path, and a zero clientWidth (as in jsdom) makes every swipe a no-op; they pass with layout: true (t142)",
+      "withoutBindingFeatures": ["layout"],
       "tests": [
         "<SwipeableDrawer /> > disableSwipeToOpen > should support swipe to close if disableSwipeToOpen is set",
         "<SwipeableDrawer /> > inside a shadow root > should close when swiping on the backdrop",

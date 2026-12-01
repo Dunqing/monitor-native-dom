@@ -108,6 +108,12 @@ interface KnownFailure {
    */
   bindingFeatures?: string[];
   /**
+   * Binding features, such as "layout", whose absence the failure needs. It
+   * applies only when the run lacks at least one of them, so tests that fail
+   * only without layout still run when the run lays windows out.
+   */
+  withoutBindingFeatures?: string[];
+  /**
    * Run the test instead of skipping it, and accept its failure. For tests
    * whose failure depends on what ran before them in the file, where skipping
    * one only moves the failure to the next test.
@@ -1049,6 +1055,7 @@ for (const suite of suites) {
       tests?: string[];
       patterns?: string[];
       bindingFeatures?: string[];
+      withoutBindingFeatures?: string[];
       runInPlace?: boolean;
       doms?: DomEnvironment[];
     }[];
@@ -1056,9 +1063,31 @@ for (const suite of suites) {
   suite.knownFailures = [
     ...(suite.knownFailures ?? []),
     ...groups.flatMap(
-      ({ reason, tests = [], patterns = [], bindingFeatures, runInPlace, doms }) => [
-        ...tests.map((test) => ({ test, reason, bindingFeatures, runInPlace, doms })),
-        ...patterns.map((test) => ({ test, reason, bindingFeatures, doms, pattern: true }))
+      ({
+        reason,
+        tests = [],
+        patterns = [],
+        bindingFeatures,
+        withoutBindingFeatures,
+        runInPlace,
+        doms
+      }) => [
+        ...tests.map((test) => ({
+          test,
+          reason,
+          bindingFeatures,
+          withoutBindingFeatures,
+          runInPlace,
+          doms
+        })),
+        ...patterns.map((test) => ({
+          test,
+          reason,
+          bindingFeatures,
+          withoutBindingFeatures,
+          doms,
+          pattern: true
+        }))
       ]
     )
   ];
@@ -1801,13 +1830,17 @@ function applicableExcludedFiles(suite: Suite): ExcludedFile[] {
 
 // The known failures for this run's binding and environments: entries scoped
 // to binding features apply only when native-dom runs with a binding that has
-// them all, and entries scoped to environments as appliesToRun says.
+// them all, entries scoped to absent features only when it lacks one, and entries scoped to environments as appliesToRun says.
 function applicableKnownFailures(suite: Suite): KnownFailure[] {
   const features = new Set(effectiveFeatures(nativeBinding));
   return [
     ...(suite.knownFailures ?? []).filter(
       (failure) =>
         (failure.bindingFeatures ?? []).every((feature) => features.has(feature)) &&
+        !(
+          failure.withoutBindingFeatures?.length &&
+          failure.withoutBindingFeatures.every((feature) => features.has(feature))
+        ) &&
         appliesToRun(suite, failure.doms)
     ),
     ...skippedTests(suite)
