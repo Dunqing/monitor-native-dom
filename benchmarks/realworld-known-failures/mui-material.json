@@ -609,18 +609,14 @@
       ]
     },
     {
-      "reason": "browser-only test that MUI skips on jsdom by userAgent; it needs real layout or computed geometry, which native-dom's default binding does not lay out",
+      "reason": "layout off: browser-only test that MUI skips on jsdom by userAgent; it needs real layout or computed geometry, which native-dom lays out only with layout: true, where these pass (t173)",
+      "withoutBindingFeatures": ["layout"],
       "tests": [
         "<Autocomplete /> > MUI component API > theme style overrides: > respect theme's styleOverrides slots",
-        "<Autocomplete /> > options positioned with a CSS transform > should scroll the highlighted option into view",
-        "<Autocomplete /> > options positioned with a CSS transform > should scroll the highlighted option into view inside a scaled ancestor",
-        "<ButtonBase /> > event: focus > has a focus-visible polyfill",
-        "<Chip /> > event: focus > has a focus-visible polyfill",
         "<Collapse /> > should render correctly when external ownerState prop is passed",
         "<Dialog /> > prop: fullScreen > scrolls if overflown on the Y axis",
         "<FormGroup /> > WCAG 2.2 conformance > 2.4.3 Focus Order: a row group shows its controls from left to right in tab order",
         "<Menu /> > MUI component API > theme style overrides: > respect theme's styleOverrides slots",
-        "<MenuList> integration > MenuList text-based keyboard controls > should not get focusVisible class on click",
         "<Popper /> > children layout integration > focus during passive effects do not scroll",
         "<Select /> > updates menu minWidth when the trigger resizes while open",
         "<Slide /> > transform styling > prop: container > should set element transform and transition in the `up` direction",
@@ -632,12 +628,10 @@
         "<SwipeableDrawer /> > swipe to open > anchor=top > should open at correct position when swiping",
         "<TablePaginationActions /> > focus restoration > does not move focus when all actions become disabled",
         "<Tabs /> > prop: scrollButtons > scroll button visibility states > should set only left scroll button state",
-        "<Tabs /> > scroll button behavior > should scroll visible items",
         "<Tabs /> > scroll into view behavior > should scroll the selected tab into view when an ancestor is scaled",
         "<TextareaAutosize /> > should update height without delay",
         "<Tooltip /> > MUI component API > theme style overrides: > respect theme's styleOverrides slots",
         "<Tooltip /> > focus > closes when the focused child becomes disabled",
-        "<Tooltip /> > focus > ignores base focus",
         "<Tooltip /> > focus > stays closed when a stray mouseover lands while the disabled trigger is closing",
         "density contract > alerts > high: an Alert is touchTarget + 2 × xSmall tall with or without a close button",
         "density contract > alerts > medium: an Alert is touchTarget + 2 × xSmall tall with or without a close button",
@@ -692,14 +686,7 @@
         "density contract > boxes > medium > ToggleButton large",
         "density contract > boxes > medium > ToggleButton medium",
         "density contract > boxes > medium > ToggleButton small",
-        "density contract > boxes > touch area > a region that lowers --mui-touchTarget grows the margin and keeps the tap area at 24px",
         "density contract > boxes > touch area > a small clickable Chip deletes from its delete icon",
-        "density contract > boxes > touch area > high: small Button, ToggleButton and PaginationItem reach 24px",
-        "density contract > boxes > touch area > high: small clickable Chip and small IconButton reach 24px",
-        "density contract > boxes > touch area > high: small groups reach 24px: ButtonGroup reserves space on the group, grouped toggles grow square",
-        "density contract > boxes > touch area > medium: small Button, ToggleButton and PaginationItem reach 24px",
-        "density contract > boxes > touch area > medium: small clickable Chip and small IconButton reach 24px",
-        "density contract > boxes > touch area > medium: small groups reach 24px: ButtonGroup reserves space on the group, grouped toggles grow square",
         "density contract > breadcrumbs > a plain crumb link sits on the touch target",
         "density contract > breadcrumbs > high: a Button crumb sets the row height",
         "density contract > buttons > a wrapped Button label grows the button",
@@ -724,17 +711,46 @@
         "density contract > form labels > medium: an edge control pulls its icon onto the container edge",
         "density contract > inputs > high: Autocomplete chips keep the field height and room around wrapped rows",
         "density contract > inputs > high: Checkbox and Radio keep an explicitly sized custom icon",
-        "density contract > inputs > high: a floating label without a notch starts where the value starts",
         "density contract > inputs > medium: Autocomplete chips keep the field height and room around wrapped rows",
         "density contract > inputs > medium: Checkbox and Radio keep an explicitly sized custom icon",
-        "density contract > inputs > medium: a floating label without a notch starts where the value starts",
-        "density contract > lists and menus > grouped Autocomplete: the group header lines up with its items",
         "density contract > lists and menus > high: a top-aligned list avatar sits xSmall below the row content edge",
         "density contract > lists and menus > medium: a top-aligned list avatar sits xSmall below the row content edge",
         "density contract > overlays > bottom: the tooltip arrow tip keeps the bubble's gap to the anchor",
         "density contract > overlays > left: the tooltip arrow tip keeps the bubble's gap to the anchor",
         "density contract > overlays > right: the tooltip arrow tip keeps the bubble's gap to the anchor",
-        "density contract > overlays > top: the tooltip arrow tip keeps the bubble's gap to the anchor",
+        "density contract > overlays > top: the tooltip arrow tip keeps the bubble's gap to the anchor"
+      ]
+    },
+    {
+      "reason": "browser-only test that MUI skips on jsdom by userAgent and that needs layout; with layout on, native-dom's geometry still differs from Chromium 158's, where they pass in MUI's browser mode: a transformed Autocomplete listbox keeps scrollTop 0 instead of scrolling the highlighted option into view, Tabs' 'should scroll visible items' does not scroll, and densityContract's touch-area boxes, notchless floating labels and grouped Autocomplete header are off (layout gaps, not triaged; t173)",
+      "tests": [
+        "<Autocomplete /> > options positioned with a CSS transform > should scroll the highlighted option into view",
+        "<Autocomplete /> > options positioned with a CSS transform > should scroll the highlighted option into view inside a scaled ancestor",
+        "<Tabs /> > scroll button behavior > should scroll visible items",
+        "density contract > boxes > touch area > a region that lowers --mui-touchTarget grows the margin and keeps the tap area at 24px",
+        "density contract > boxes > touch area > high: small Button, ToggleButton and PaginationItem reach 24px",
+        "density contract > boxes > touch area > high: small clickable Chip and small IconButton reach 24px",
+        "density contract > boxes > touch area > high: small groups reach 24px: ButtonGroup reserves space on the group, grouped toggles grow square",
+        "density contract > boxes > touch area > medium: small Button, ToggleButton and PaginationItem reach 24px",
+        "density contract > boxes > touch area > medium: small clickable Chip and small IconButton reach 24px",
+        "density contract > boxes > touch area > medium: small groups reach 24px: ButtonGroup reserves space on the group, grouped toggles grow square",
+        "density contract > inputs > high: a floating label without a notch starts where the value starts",
+        "density contract > inputs > medium: a floating label without a notch starts where the value starts",
+        "density contract > lists and menus > grouped Autocomplete: the group header lines up with its items"
+      ]
+    },
+    {
+      "reason": "MUI's simulatePointerDevice() and user-event dispatch an untrusted pointerdown before a script focus; Chromium 158 ignores untrusted events for its :focus-visible heuristic, so the focus still matches :focus-visible and these pass in MUI's browser mode, but native-dom counts dispatched input events as the user's (noteInputModality in packages/runtime/src/html-interaction.ts), so :focus-visible does not match; fails with layout on and off (t173)",
+      "tests": [
+        "<ButtonBase /> > event: focus > has a focus-visible polyfill",
+        "<Chip /> > event: focus > has a focus-visible polyfill",
+        "<MenuList> integration > MenuList text-based keyboard controls > should not get focusVisible class on click",
+        "<Tooltip /> > focus > ignores base focus"
+      ]
+    },
+    {
+      "reason": "the test imports vitest/browser for page.viewport(), which exists only in Vitest browser mode; it passes in Chromium 158 browser mode, so this is not a Chromium difference (t173)",
+      "tests": [
         "density contract > user overrides win wherever they win on master > TablePagination toolbar and select on a narrow portrait screen",
         "density contract > user overrides win wherever they win on master > TablePagination toolbar and select on a wide screen"
       ]
