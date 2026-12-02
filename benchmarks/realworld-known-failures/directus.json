@@ -1,0 +1,162 @@
+{
+  "source": "directus/directus d1ce52c6, app tests on Vitest 5; happy-dom passes every test listed here, and jsdom every test outside the jsdom group",
+  "groups": [
+    {
+      "reason": "redefines window.location or location.assign, which are [LegacyUnforgeable] and non-configurable in Chromium 158 as in native-dom (TypeError: Cannot redefine property); happy-dom makes them configurable",
+      "tests": [
+        "URL selection > calls window.location.assign when navigating to a different origin",
+        "navigateAfterLogin > /mcp-oauth/ paths > does not match paths that merely contain mcp-oauth",
+        "navigateAfterLogin > /mcp-oauth/ paths > prepends getRootPath() result when root is /",
+        "navigateAfterLogin > /mcp-oauth/ paths > prepends getRootPath() result when root is /subpath/",
+        "navigateAfterLogin > /mcp-oauth/ paths > sets window.location.href instead of calling router.push",
+        "navigateAfterLogin > /mcp-oauth/ paths > strips leading slash from target before prepending root path",
+        "navigateAfterLogin > regular paths > calls router.push for /content",
+        "navigateAfterLogin > regular paths > calls router.push for /settings",
+        "navigateAfterLogin > regular paths > calls router.push for nested path",
+        "navigateAfterLogin > unsafe paths > rejects paths containing backslashes",
+        "useContextStaging > stageVisualElement > forwards to parent window if opener exists"
+      ]
+    },
+    {
+      "reason": "assigns MouseEvent.pageX, a getter-only attribute that throws in strict mode in Chromium 158 as in native-dom",
+      "tests": ["VResizeable > Pointer interactions > starts dragging on pointer down"]
+    },
+    {
+      "reason": "reads inline colors back through CSSOM, which serializes them as rgb(), as Chromium 158 does; the expectations keep the authored #hex that happy-dom returns",
+      "tests": [
+        "buildCustomFormats: applying a format > wraps the selection in the configured tag, class, styles and attributes",
+        "buildCustomFormats: round-trip + active state > a configured custom-format span round-trips as a single span",
+        "buildCustomFormats: round-trip + active state > extra preserved attributes on a format span round-trip without duplicating the format class",
+        "keepInlineStyles on: style attribute > a custom format span keeps the declarations its format does not set",
+        "keepInlineStyles on: style attribute > a property the text style extension owns is written once",
+        "keepInlineStyles on: style attribute > changing an owned property leaves no stale copy behind",
+        "round-trip: faithful (StarterKit + TextStyleKit schema) > background color survives round-trip",
+        "round-trip: faithful (StarterKit + TextStyleKit schema) > text color survives round-trip",
+        "round-trip: preserved attributes (class/id/title/role/lang/dir/data-*/aria-*) > styled span keeps class survives round-trip unchanged",
+        "round-trip: preserved attributes (class/id/title/role/lang/dir/data-*/aria-*) > styled span keeps title"
+      ]
+    },
+    {
+      "reason": "Vue sets autofocus on stub elements as a property because HTMLElement.autofocus exists, as in Chromium 158, so the snapshot lacks the autofocus=\"false\" attribute happy-dom renders",
+      "tests": [
+        "InputCode > should render action button disabled when disabled is true",
+        "should render with object items",
+        "should render with string items"
+      ]
+    },
+    {
+      "reason": "the arrow's style serializes translate3d(6px, 0px, 0) as translate3d(6px, 0px, 0px), as Chromium 158 does",
+      "tests": [
+        "should place menu arrow at left when using placement \"bottom-start\" and using ltr",
+        "should place menu arrow at left when using placement \"top-start\" and using ltr",
+        "should place menu arrow right when using placement \"bottom-start\" and using rtl",
+        "should place menu arrow right when using placement \"top-start\" and using rtl"
+      ]
+    },
+    {
+      "reason": "iterates the white-space shorthand's longhands, as in Chromium 158; the expectation keeps the shorthand happy-dom returns (native-dom also orders the longhands differently from Chromium: text-wrap-mode first)",
+      "tests": ["findMarkupLoss > genuine loss > an inline style no rule claims"]
+    },
+    {
+      "reason": "native-dom gap: style.transform serializes scale(1, 1) as scale(1); Chromium 158 keeps scale(1, 1)",
+      "tests": ["ImagePresetPreviews > draws the source turned a quarter inside the rotated image"]
+    },
+    {
+      "reason": "native-dom gap: setting select.value to a value no option has keeps the first option selected; Chromium 158 deselects every option (value \"\", selectedIndex -1)",
+      "tests": [
+        "v-date-picker > month and year selection > ignores invalid month values (out of range)"
+      ]
+    },
+    {
+      "reason": "fails on jsdom: missing ResizeObserver, IntersectionObserver, ClipboardItem and ClipboardEvent, and tests written against happy-dom",
+      "doms": ["jsdom"],
+      "tests": [
+        "Component > should mount",
+        "Component > should not render .replace-toggle if nonEditable is true",
+        "Component > should set .replace-toggle to disabled if disabled",
+        "FormField > interfaceLocked > disables the raw editor drawer once the interface locks so viewing raw stays read-only",
+        "FormField > interfaceLocked > passes interfaceLocked=false to the menu by default",
+        "FormField > interfaceLocked > relays the interface readonly signal to the menu",
+        "FormField > isNonEditable > should pass non-editable=false when field.meta.readonly is true but non_editable is not set",
+        "FormField > isNonEditable > should pass non-editable=false when neither prop nor meta is set",
+        "FormField > isNonEditable > should pass non-editable=true when field.meta.non_editable is true",
+        "FormField > isNonEditable > should pass non-editable=true when nonEditable prop is true",
+        "FormField > should show FormFieldLabel in batch mode if field.meta.special does not include \"no-data\"",
+        "FormField > shows a note when the field relates to an inactive collection",
+        "FormFieldMenu raw-value option > shows \"Paste Raw Value\" for an unrestricted, unlocked field",
+        "IFrame source > does not update when only dynamicUrl changes",
+        "IFrame source > updates when both url and dynamicUrl props change",
+        "Mount component",
+        "PrivateViewHeaderBar > calls navBarStore.expand when nav toggle is clicked",
+        "PrivateViewHeaderBar > calls sidebarStore.toggle when sidebar toggle is clicked",
+        "PrivateViewHeaderBar > hides nav toggle when inlineNav is true and nav is not collapsed",
+        "PrivateViewHeaderBar > icon takes precedence over title-outer:prepend slot when both are provided",
+        "PrivateViewHeaderBar > only back button renders when showBack, icon, and slot are all provided",
+        "PrivateViewHeaderBar > renders actions slot content",
+        "PrivateViewHeaderBar > renders back icon when showBack prop is true",
+        "PrivateViewHeaderBar > renders custom icon when icon prop is provided",
+        "PrivateViewHeaderBar > renders the component",
+        "PrivateViewHeaderBar > renders title when provided",
+        "PrivateViewHeaderBar > renders title-outer:append slot content",
+        "PrivateViewHeaderBar > renders title-outer:prepend slot content",
+        "PrivateViewHeaderBar > renders title:append slot content",
+        "PrivateViewHeaderBar > renders title:prepend slot content",
+        "PrivateViewHeaderBar > showBack takes precedence over icon when both are provided",
+        "PrivateViewHeaderBar > showBack takes precedence over title-outer:prepend slot when both are provided",
+        "PrivateViewHeaderBar > shows nav toggle when showNavToggle is true",
+        "PrivateViewHeaderBar > shows sidebar toggle",
+        "VForm > apply function > allows editable field updates",
+        "VForm > apply function > allows hidden field updates (hidden is not readonly)",
+        "VForm > apply function > disables a field relating to an inactive collection",
+        "VForm > apply function > filters out conditionally readonly field updates (not in a group)",
+        "VForm > apply function > filters out keys that are not actual form fields",
+        "VForm > apply function > filters out top-level readonly field updates",
+        "VForm > apply function > preserves conditionally readonly field values when nested form passes through unchanged values",
+        "VForm > apply function > preserves grouped field values even when conditionally readonly",
+        "VForm > apply function > preserves grouped readonly field values during nested form updates",
+        "VForm > apply function > preserves meta keys starting with $",
+        "VForm > comparison mode with showDifferencesOnly > updates visible fields inside a group when showDifferencesOnly toggles",
+        "VForm > comparison mode with showDifferencesOnly > updates visible fields when showDifferencesOnly toggles",
+        "VForm > field identity across value changes > applies conditions on value changes and keeps unaffected field objects",
+        "VForm > field identity across value changes > keeps field objects for existing fields when a field is added",
+        "VForm > field identity across value changes > keeps field objects when values change and no field has conditions",
+        "VForm > group fields > does not re-render groups when the form re-renders for something they do not use",
+        "VForm > initial values > keeps unedited object values when typing in another field",
+        "VForm > initial values > shows the original value again after an edit that mutated it in place is undone",
+        "VTable > does not re-render rows when only column widths change",
+        "VTable > does not re-render rows when the table re-renders for unrelated changes",
+        "VTable > falls back to the raw value when an item slot renders nothing",
+        "VTable > falls back to the raw value when the parent removes an item slot",
+        "VTable > re-renders only the row whose item changed",
+        "VTable > re-renders rows when a header changes in a way rows use",
+        "VTable > renders item slots, falls back to the raw value, and renders item-append",
+        "VTable > shows item-append in rows when the parent adds it later",
+        "VTable > updates cells when an item slot reads reactive state from outside the row",
+        "VTable > uses an item slot the parent adds later",
+        "Version selector > adds a new version to the list when the URL contains a custom version key",
+        "Version selector > calls router.replace with the version-substituted URL when a version is selected",
+        "Version selector > is rendered when the URL matches a version template and user can read versions",
+        "clicking a linked image > a plain click does not follow the link",
+        "copy > writes the selected HTML + plain text to the clipboard",
+        "copy and paste > Ctrl+V after the copy button pastes the node",
+        "copy and paste > a native copy and paste stores the node without the clipboard marker",
+        "copy and paste > the copy button serializes the contributed node as its own markup",
+        "copy and paste > the paste button inserts copied markup back as the node",
+        "cut > copies then removes the selection",
+        "editMode prop",
+        "group detail comparison indicator > should render the indicator-muted class when opened on start",
+        "highlight prop",
+        "html comments > pasted comments are removed",
+        "html comments > pasting a copy from the same editor keeps its comments",
+        "named anchors > the editor shows an empty anchor as a marker with its name",
+        "paste warning > inline content copied from the editor pastes through without the slice marker",
+        "public content root class > a scoped extension rule outranks the core content styles",
+        "selection state > matches selected items by item key",
+        "selection state > matches selected keys when selectionUseKeys is set",
+        "selection state > toggles a row off based on its selected state",
+        "selection state > updates when the selection changes",
+        "zoomToFit prop applies a non-default scale"
+      ]
+    }
+  ]
+}

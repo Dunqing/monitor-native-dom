@@ -39,7 +39,10 @@ import {
 } from "./realworld-native-dom.js";
 
 type Ecosystem = "react" | "vue" | "solid" | "svelte" | "lit" | "non-ui";
-type SuiteTier = "default" | "extended";
+// "apps" suites are large open-source applications rather than libraries. They
+// run only when named with --suite or selected with --apps, so --extended and
+// --ecosystem select the same suites as before.
+type SuiteTier = "default" | "extended" | "apps";
 type DomEnvironment = "native-dom" | "happy-dom" | "jsdom" | "turbo-dom";
 
 // The environments --compare runs. turbo-dom, a third-party DOM, runs only when
@@ -292,6 +295,11 @@ const mantineActFiles = [
   "@mantine/schedule/src/components/ScheduleHeader/MonthYearSelect/MonthYearSelect\\.test\\.tsx",
   "@mantine/schedule/src/components/YearView/YearView\\.test\\.tsx"
 ];
+
+// GitButler files whose imports reach emojibase-data's JSON through Node, which
+// requires an import attribute, so they fail to load under every DOM.
+const gitbutlerJsonImport =
+  'loads emojibase-data/en/compact.json through Node without the "type: json" import attribute';
 
 function mantineFiles(files: string[]): string {
   return `/packages/(?:${files.join("|")})$`;
@@ -1039,6 +1047,129 @@ const suites: Suite[] = [
     commands: {
       "native-dom": ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
     }
+  },
+  // Applications, not libraries: see "Applications" in packages/bench/README.md.
+  {
+    name: "gitbutler",
+    ecosystem: "svelte",
+    tier: "apps",
+    cwd: join(defaultRoot, "gitbutler", "apps", "desktop"),
+    description:
+      "GitButler's desktop app (Svelte 5) at 996a89a6, moved to Vitest 5, overriding its default jsdom.",
+    commands: vitestCommands([]),
+    // These files fail to load in every environment, so no DOM runs them.
+    excludedFiles: [
+      {
+        glob: "src/components/branch/BranchHeaderContextMenu.svelte.test.ts",
+        reason: gitbutlerJsonImport
+      },
+      { glob: "src/components/diff/MultiDiffView.svelte.test.ts", reason: gitbutlerJsonImport },
+      { glob: "src/components/forge/BaseBranchSwitch.svelte.test.ts", reason: gitbutlerJsonImport },
+      { glob: "src/components/forge/CIChecksBadge.svelte.test.ts", reason: gitbutlerJsonImport },
+      {
+        glob: "src/components/onboarding/ProjectSetupTarget.svelte.test.ts",
+        reason: gitbutlerJsonImport
+      },
+      {
+        glob: "src/components/projectSettings/CredentialCheck.test.ts",
+        reason: gitbutlerJsonImport
+      },
+      {
+        glob: "src/components/projectSettings/DetailsForm.svelte.test.ts",
+        reason: gitbutlerJsonImport
+      },
+      {
+        glob: "src/components/projectSettings/GitHubOrgRestrictionNotice.svelte.test.ts",
+        reason: gitbutlerJsonImport
+      },
+      {
+        glob: "src/components/settings/GithubIntegration.oauth.test.ts",
+        reason: gitbutlerJsonImport
+      },
+      {
+        glob: "src/components/upstream/IntegrateUpstreamModal.svelte.test.ts",
+        reason: gitbutlerJsonImport
+      },
+      { glob: "src/lib/stacks/stack.test.ts", reason: gitbutlerJsonImport },
+      { glob: "src/lib/upstream/types.test.ts", reason: gitbutlerJsonImport },
+      { glob: "src/lib/upstream/upstreamIntegrationService.test.ts", reason: gitbutlerJsonImport },
+      { glob: "src/routes/*/projectLayout.svelte.test.ts", reason: gitbutlerJsonImport },
+      {
+        glob: "src/components/shared/AppUpdater.test.ts",
+        reason: "calls vi.mock outside the module's top level, which Vitest 5 rejects"
+      }
+    ]
+  },
+  {
+    name: "directus",
+    ecosystem: "vue",
+    tier: "apps",
+    cwd: join(defaultRoot, "directus", "app"),
+    description:
+      "Directus's app (Vue 3) at d1ce52c6, moved to Vitest 5, overriding its default happy-dom.",
+    // Its tests are written against happy-dom 21, newer than the harness's.
+    ownHappyDom: true,
+    // Paths are from the repository root, the config's test.dir. Whole files whose
+    // failing test is named "Mount component", a name 46 files share:
+    // skipping it by name would skip it in all of them.
+    excludedFiles: [
+      {
+        glob: "app/src/utils/get-root-path.test.ts",
+        reason:
+          "redefines window.location at the top level, which is non-configurable in Chromium 158 as in native-dom"
+      },
+      {
+        glob: "app/src/components/v-pagination.test.ts",
+        reason:
+          'snapshot expects autofocus="false" on stubs; Vue sets HTMLElement.autofocus as a property, as in Chromium 158'
+      },
+      {
+        glob: "app/src/displays/color/color.test.ts",
+        reason:
+          "snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158"
+      },
+      {
+        glob: "app/src/interfaces/input-rich-text-html/value-sync.test.ts",
+        reason:
+          "throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection",
+        doms: ["jsdom"]
+      },
+      {
+        glob: "app/src/components/v-progress-circular.test.ts",
+        reason:
+          "native-dom gap: stroke-dasharray: 0, 78.5 serializes as 0px, 78.5px; Chromium 158 keeps the numbers"
+      }
+    ],
+    commands: vitestCommands([])
+  },
+  {
+    name: "mattermost",
+    ecosystem: "react",
+    tier: "apps",
+    runner: "jest",
+    cwd: join(defaultRoot, "mattermost", "webapp", "channels"),
+    description: "Mattermost's web app (webapp/channels) Jest tests at 6ef31b4b, overriding jsdom.",
+    // No happy-dom command: @happy-dom/jest-environment 20.9.0 fails 8343 of 18512 tests in
+    // 896 of 1371 files (no window.alert or Notification, and console errors that the
+    // project's setup turns into failures), too many to compare like for like.
+    commands: withNativeDomArgs(
+      jestCommands([], ["native-dom", "jsdom"], "../node_modules/jest/bin/jest.js"),
+      // The config's testEnvironmentOptions.url is jsdom's option; native-dom's
+      // Jest environment takes the document's URL from nativeDom.url.
+      [
+        "--testEnvironmentOptions",
+        JSON.stringify({
+          url: "http://localhost:8065",
+          nativeDom: { url: "http://localhost:8065" }
+        })
+      ]
+    ),
+    excludedFiles: [
+      {
+        glob: "src/utils/syntax_highlighting_large_input\\.test\\.ts",
+        reason: "CPU time budgets, not DOM behavior; they fail under load in every environment"
+      }
+    ]
   }
 ];
 
@@ -1414,7 +1545,9 @@ function vitestCommands(
 // bench:real:install installs with the workspace's happy-dom.
 function jestCommands(
   paths: string[],
-  doms: DomEnvironment[] = domEnvironments
+  doms: DomEnvironment[] = domEnvironments,
+  // Jest's CLI relative to the suite's cwd; a workspace member finds it hoisted.
+  jest = "node_modules/jest/bin/jest.js"
 ): Partial<Record<DomEnvironment, string[]>> {
   const environment = (dom: DomEnvironment) =>
     dom === "native-dom"
@@ -1425,16 +1558,17 @@ function jestCommands(
   return Object.fromEntries(
     doms.map((dom) => [
       dom,
-      [
-        "node",
-        "node_modules/jest/bin/jest.js",
-        "--ci",
-        "--testEnvironment",
-        environment(dom),
-        ...paths
-      ]
+      ["node", jest, "--ci", "--testEnvironment", environment(dom), ...paths]
     ])
   );
+}
+
+function withNativeDomArgs(
+  commands: Partial<Record<DomEnvironment, string[]>>,
+  args: string[]
+): Partial<Record<DomEnvironment, string[]>> {
+  const command = commands["native-dom"];
+  return command ? { ...commands, "native-dom": [...command, ...args] } : commands;
 }
 
 function runSuite(
@@ -2095,11 +2229,14 @@ function selectSuites(names: string[]): Suite[] {
     if (byName.size > 0 && !byName.has(suite.name)) {
       return false;
     }
+    if (suite.tier === "apps" && byName.size === 0 && !options.includeApps) {
+      return false;
+    }
     if (
       byName.size === 0 &&
       options.ecosystems.length === 0 &&
       !options.includeExtended &&
-      suite.tier !== "default"
+      suite.tier === "extended"
     ) {
       return false;
     }
@@ -2124,6 +2261,7 @@ function parseArguments(args: string[]): {
   ecosystems: Ecosystem[];
   domEnvironments: DomEnvironment[];
   includeExtended: boolean;
+  includeApps: boolean;
   json: boolean;
   list: boolean;
   runtimeProfile: boolean;
@@ -2145,6 +2283,7 @@ function parseArguments(args: string[]): {
     ecosystems: [] as Ecosystem[],
     domEnvironments: ["native-dom"] as DomEnvironment[],
     includeExtended: false,
+    includeApps: false,
     json: false,
     list: false,
     runtimeProfile: false,
@@ -2167,6 +2306,10 @@ function parseArguments(args: string[]): {
     }
     if (arg === "--extended") {
       parsed.includeExtended = true;
+      continue;
+    }
+    if (arg === "--apps") {
+      parsed.includeApps = true;
       continue;
     }
     if (arg === "--compare") {

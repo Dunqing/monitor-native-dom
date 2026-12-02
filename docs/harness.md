@@ -230,6 +230,38 @@ git clone https://github.com/mantinedev/mantine && (cd mantine && git checkout 4
 - `ariakit` leaves out `*.jsdom.test` files the same way. Its happy-dom settings need happy-dom 21, so its happy-dom runs use Vitest's built-in environment with the suite's own happy-dom (`ownHappyDom`); 196 tests rely on happy-dom, so it has no jsdom command.
 - `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. happy-dom runs use `@happy-dom/jest-environment`, which `bench:real:install` installs into `$NATIVE_DOM_REALWORLD_ROOT/.happy-dom-jest-install` at the version of the workspace's happy-dom; each Jest suite gets a hard-linked copy with links to its own Jest packages, the environment's peer dependencies. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns of the timed runs are empty; `--own-cost` measures environment time from the profiles instead (see [Own cost](#own-cost)).
 
+### Applications
+
+The suites above are libraries. The `apps` tier holds large open-source applications, whose tests exercise app code, routing, stores and many components together. They run only when named with `--suite` or selected with `--apps`, so `bench:real`, `--extended` and `--ecosystem` select the same suites as before. The harness clones them at test time; nothing is vendored.
+
+| Suite        | Repository and commit             | License                | Runs                                                   | Runner, setup                                         | Environments      |
+| ------------ | --------------------------------- | ---------------------- | ------------------------------------------------------ | ----------------------------------------------------- | ----------------- |
+| `gitbutler`  | gitbutlerapp/gitbutler `996a89a6` | FSL-1.1-MIT            | `apps/desktop` (Svelte 5), 56 files, 454 tests         | Vitest 3.2 moved to 5.1.2; jsdom upstream; Node 24.23 | all three         |
+| `directus`   | directus/directus `d1ce52c6`      | MSCL-1.0-GPL           | `app` (Vue 3), 407 files, about 118,900 tests          | Vitest 4.1 moved to 5.1.2; happy-dom 21 upstream      | all three         |
+| `mattermost` | mattermost/mattermost `6ef31b4b`  | Apache-2.0 (`webapp/`) | `webapp/channels` (React 19), 1376 files, 18,657 tests | Jest 30.5; jsdom upstream                             | native-dom, jsdom |
+
+Install them with:
+
+```sh
+pnpm --filter @native-dom/bench bench:real:apps:install            # all of them
+pnpm --filter @native-dom/bench bench:real:apps:install directus   # one
+```
+
+`scripts/realworld-apps-install.sh` clones each app at its pin, installs it with its own lockfile and `--ignore-scripts`, and runs the steps its tests need:
+
+- `gitbutler` and `directus` move Vitest to 5.1.2 in their `pnpm-workspace.yaml` catalogs, as only Vitest 5 is supported, and build the workspace packages the app imports from their output. GitButler's `devEngines` makes its pnpm run the tests on Node 24.23, which it downloads; Directus asks for Node 26 but its app tests run on Node 22, so the install turns `engine-strict` off.
+- `mattermost` installs with npm 11.6.2, whose lockfile format it uses, with `engine-strict` off (it pins Node 24.11.1), then runs its postinstall, which applies its `patch-package` patches and builds the platform packages.
+
+Notes on each suite:
+
+- `gitbutler` leaves out 15 files that fail to load under every DOM: 14 import emojibase-data's JSON through Node without an import attribute, and one calls `vi.mock` outside the module's top level, which Vitest 5 rejects. Every remaining test passes in all three environments.
+- `directus` runs happy-dom with its own happy-dom 21 (`ownHappyDom`). Its `test.dir` is the repository root, so its `excludedFiles` globs start with `app/`. Four files are excluded because their one failing test is named `Mount component`, a name 46 files share, so skipping it by name would skip it everywhere; one more is excluded on jsdom, where ProseMirror throws an uncaught error. Its known failures are in `benchmarks/realworld-known-failures/directus.json`.
+- `mattermost` maps the config's `testEnvironmentOptions.url` for native-dom, whose Jest environment reads `nativeDom.url`. It has no happy-dom command: `@happy-dom/jest-environment` 20.9.0 fails 8343 of 18,512 tests in 896 of 1371 files (no `window.alert` or `Notification`, and console errors that the project's setup turns into failures). Two AppsForm tests run in place (`runInPlace`): their act() warnings move to the next test when one is skipped. `syntax_highlighting_large_input.test.ts` is excluded: its tests are CPU time budgets, which fail under load in either environment. jsdom passes every other test. The own-cost analysis recognizes Vitest workers only, so `--own-cost` reports none for this suite, and its native-dom workers peak at about 8.6 GB of PSS against jsdom's 5.4 GB, so give it a 16 GB machine.
+
+The known-failure files group each app's native-dom failures into native-dom gaps, Chromium behavior the tests' expectations differ from, and tests calibrated to jsdom or happy-dom, each checked against Playwright's Chromium 158.
+
+Three candidates were not wired up. n8n's editor-ui (Vue, Vitest 5, about 1650 test files) and Element Web (React, Vitest 5, happy-dom, about 800 files) install a git-hosted dependency as a tarball from `codeload.github.com`, which the cloud container's network policy refused with HTTP 403. Apache Superset's frontend (React, Jest 30, about 1675 files at `8a993124`) installs, but its Jest workers grow to 4-6 GB under jsdom as well as native-dom, and the kernel killed them in a 16 GB container; it would need sharding or `--workerIdleMemoryLimit`, and a wrapper for its jsdom subclass, which adds `fetch` and a `MessageChannel` polyfill.
+
 ### Regression guard
 
 Use JSON output with the root guard before treating a result as a regression signal:

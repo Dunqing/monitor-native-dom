@@ -13,7 +13,8 @@
     "Own-cost baselines (baseline*OwnCostMs) for those suites come from one --own-cost round at 35b076c with the t08 harness, after 3c973a5 changed own cost to a library's own frames; the guard prints own cost but does not budget it. mantine has none: the own-cost analysis recognizes Vitest workers only.",
     "ariakit was remeasured on 2026-11-29 after window.happyDOM was removed (t29), on 5fd71af with that change, before f9ddd22 and 150ae36, release binding, 4-core machine: 1 warmup and 2 interleaved runs per environment, plus one --own-cost round. Without window.happyDOM, @ariakit/test takes native-dom for a real browser and waits 150 ms instead of 4 ms per interaction (docs/design/defaults.md, \"happy-dom's window API\"), so its native-dom wall time roughly doubled (290 s to 640 s); the budgets keep the earlier margins over the new medians. Compare Ariakit timings only with runs from after this change.",
     "Own-cost baselines for tanstack-react-query, tanstack-solid-query, tldraw-editor, vueuse, tldraw-ui, nuxt-ui, element-plus and mui-material were measured on 2026-11-30 at main 1e9f30d (t81) with the release binding (stylo, layout off) on a 4-core machine: --compare rounds interleaved with an A/A native-dom round on a separate install copy, median environment time plus median profiled DOM CPU, 12 profiled runs per side for the first four suites and 4 for the rest. They replace earlier own-cost numbers, which undercounted Vitest workers' CPU (workers could exit before writing their profiles; the profiling preload now keeps them alive and the harness fails a run that loses one). happy-dom's known failures are now skipped in every environment, so these workloads differ slightly from the wall-time baselines above. Data and per-suite ratios: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t81-own-cost.",
-    "Own-cost baselines for reka-ui-core, mantine, lexical and ariakit were measured on 2026-11-30 at main 70eefa3 (t121) the same way: 2 rounds, 4 profiled runs per side for reka-ui-core and mantine and 2 for lexical and ariakit (1 timed run per round). Mantine's environment time comes from the profiles (Jest). They replace the earlier undercounted values; mantine had none. Data: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t121-own-cost."
+    "Own-cost baselines for reka-ui-core, mantine, lexical and ariakit were measured on 2026-11-30 at main 70eefa3 (t121) the same way: 2 rounds, 4 profiled runs per side for reka-ui-core and mantine and 2 for lexical and ariakit (1 timed run per round). Mantine's environment time comes from the profiles (Jest). They replace the earlier undercounted values; mantine had none. Data: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t121-own-cost.",
+    "gitbutler (996a89a6), directus (d1ce52c6) and mattermost (6ef31b4b, Jest) were measured on 2026-12-02 at main 8debba2 with the t224 harness, the release binding (stylo+layout, layout off), on a 4-core machine: --own-cost rounds of 1 timed and 1 profiled run per environment, 3 rounds for gitbutler, 2 for directus and 1 for mattermost, interleaved with an A/A native-dom round on a separate install copy (A/A wall medians: gitbutler 12.5 s against 12.9 s, directus 220.3 s against 214.8 s, mattermost 758.8 s against 705.8 s). mattermost has no happy-dom command and no own cost (Jest workers). Data: research/browser-mode-on-native-dom, research/browser-mode/data/2026-12-02-t224."
   ],
   "ownCostTarget": {
     "minHappyNativeRatio": 4,
@@ -133,6 +134,34 @@
       "baselineNativeOwnCostMs": 45460,
       "baselineHappyOwnCostMs": 84800,
       "baselineJsdomOwnCostMs": 89500
+    },
+    "gitbutler": {
+      "baselineNativeWallMedianMs": 12850,
+      "baselineHappyWallMedianMs": 16480,
+      "baselineJsdomWallMedianMs": 18010,
+      "maxNativeWallMedianMs": 17400,
+      "minHappyNativeRatio": 1.1,
+      "minJsdomNativeRatio": 1.2,
+      "baselineNativeOwnCostMs": 4130,
+      "baselineHappyOwnCostMs": 16790,
+      "baselineJsdomOwnCostMs": 23230
+    },
+    "directus": {
+      "baselineNativeWallMedianMs": 214800,
+      "baselineHappyWallMedianMs": 235170,
+      "baselineJsdomWallMedianMs": 297680,
+      "maxNativeWallMedianMs": 290000,
+      "minHappyNativeRatio": 0.95,
+      "minJsdomNativeRatio": 1.2,
+      "baselineNativeOwnCostMs": 39900,
+      "baselineHappyOwnCostMs": 114350,
+      "baselineJsdomOwnCostMs": 337630
+    },
+    "mattermost": {
+      "baselineNativeWallMedianMs": 705840,
+      "baselineJsdomWallMedianMs": 612310,
+      "maxNativeWallMedianMs": 952900,
+      "minJsdomNativeRatio": 0.75
     }
   }
 }
