@@ -1,0 +1,273 @@
+name: Run
+
+# Runs the real-world suites and browser-mode projects once on a native-dom
+# commit and reports pass counts. Wall times are recorded as data, not gated.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: native-dom branch, tag or commit
+        required: true
+        default: main
+      suites:
+        description: "Comma-separated suites and browser-mode projects (prefix with suite: or browser: to pick one kind), or all"
+        required: true
+        default: all
+  # The future trigger from native-dom's pushes to main: a repository_dispatch
+  # of type native-dom-push with the payload {"sha": "<commit>"}.
+  repository_dispatch:
+    types: [native-dom-push]
+
+concurrency:
+  group: run-${{ github.event.client_payload.sha || inputs.ref }}-${{ inputs.suites || 'all' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NATIVE_DOM_REPOSITORY: Dunqing/native-dom
+  # Outside the workspace, so the checkouts never sit inside this repository.
+  NATIVE_DOM_REALWORLD_ROOT: /home/runner/realworld
+  NODE_VERSION: 24
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  # Keep pnpm 11 installs inside each checkout, so caching the checkout caches
+  # its packages.
+  npm_config_enable_global_virtual_store: "false"
+  pnpm_config_enable_global_virtual_store: "false"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Resolve the native-dom commit
+        id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.event.client_payload.sha || inputs.ref }}
+        run: |
+          sha=$(gh api "repos/$NATIVE_DOM_REPOSITORY/commits/$REF" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "native-dom \`$REF\` is \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Matrix
+        id: matrix
+        env:
+          SUITES: ${{ inputs.suites || 'all' }}
+        run: echo "matrix=$(pnpm -s ci:matrix "$SUITES")" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build native-dom
+    needs: plan
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      - name: Cache the packed packages
+        id: packed
+        uses: actions/cache@v5
+        with:
+          path: packed
+          key: native-dom-packed-${{ needs.plan.outputs.sha }}
+
+      - uses: actions/checkout@v6
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - uses: actions/checkout@v6
+        if: steps.packed.outputs.cache-hit != 'true'
+        with:
+          repository: ${{ env.NATIVE_DOM_REPOSITORY }}
+          ref: ${{ needs.plan.outputs.sha }}
+          path: native-dom
+
+      - uses: pnpm/action-setup@v4
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - uses: actions/setup-node@v5
+        if: steps.packed.outputs.cache-hit != 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            native-dom/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - name: Cache cargo
+        if: steps.packed.outputs.cache-hit != 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            native-dom/target/
+          key: cargo-${{ hashFiles('native-dom/Cargo.lock') }}
+          restore-keys: cargo-
+
+      - name: Install
+        if: steps.packed.outputs.cache-hit != 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          (cd native-dom && pnpm install --frozen-lockfile)
+
+      # Browser mode needs the layout feature; the library suites run on it too.
+      # `pnpm -w build` would also build native-core again without layout, so
+      # the JavaScript packages are built on their own after the binding.
+      - name: Build the release binding with layout
+        if: steps.packed.outputs.cache-hit != 'true'
+        working-directory: native-dom/packages/native-core
+        run: pnpm exec napi build --platform --release --features layout
+
+      - name: Build the packages
+        if: steps.packed.outputs.cache-hit != 'true'
+        working-directory: native-dom
+        run: pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' build
+
+      - name: Pack
+        if: steps.packed.outputs.cache-hit != 'true'
+        run: pnpm bench:real:install --native-dom=native-dom --pack=packed
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: native-dom-packed
+          path: packed
+          retention-days: 7
+
+  run:
+    name: ${{ matrix.entry.kind }} ${{ matrix.entry.name }}
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      ENTRY_ID: ${{ matrix.entry.id }}
+      ENTRY_KIND: ${{ matrix.entry.kind }}
+      ENTRY_NAME: ${{ matrix.entry.name }}
+      CHECKOUT: ${{ matrix.entry.checkout }}
+    steps:
+      - name: Free disk space
+        if: matrix.entry.tier == 'apps'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Restore the checkout
+        id: checkout-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/${{ matrix.entry.checkout }}
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/deps
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ matrix.entry.checkout }}.json
+          key: checkout-${{ matrix.entry.checkout }}-${{ matrix.entry.setupKey }}-node${{ env.NODE_VERSION }}
+
+      - name: Set up the checkout
+        run: pnpm bench:real:setup "$CHECKOUT"
+
+      - name: Save the checkout
+        if: steps.checkout-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/${{ matrix.entry.checkout }}
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/deps
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ matrix.entry.checkout }}.json
+          key: checkout-${{ matrix.entry.checkout }}-${{ matrix.entry.setupKey }}-node${{ env.NODE_VERSION }}
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: native-dom-packed
+          path: packed
+
+      - name: Install native-dom
+        run: pnpm bench:real:install --tarballs=packed
+
+      - name: Run
+        run: |
+          mkdir -p results
+          start=$(date +%s)
+          set +e
+          if [ "$ENTRY_KIND" = suite ]; then
+            pnpm -s bench:real:raw --suite="$ENTRY_NAME" --dom=native-dom --runs=1 --warmup=0 --json > "results/$ENTRY_ID.json"
+          else
+            pnpm -s bench:browser --project="$ENTRY_NAME" --mode=native-dom --json > "results/$ENTRY_ID.json"
+          fi
+          code=$?
+          set -e
+          wall=$(( $(date +%s) - start ))
+          printf '{"id":"%s","kind":"%s","name":"%s","exitCode":%d,"wallSeconds":%d}\n' \
+            "$ENTRY_ID" "$ENTRY_KIND" "$ENTRY_NAME" "$code" "$wall" > "results/$ENTRY_ID.meta.json"
+          exit "$code"
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: results-${{ matrix.entry.id }}
+          path: |
+            results
+            tmp/realworld/*.log
+            tmp/browser-mode
+          if-no-files-found: ignore
+          retention-days: 30
+
+  summary:
+    name: Summary
+    needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: results-*
+          path: all
+          merge-multiple: true
+
+      - name: Summarize
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          mkdir -p all/results
+          pnpm -s ci:summary all/results "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"
