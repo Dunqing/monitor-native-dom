@@ -32,3 +32,13 @@ export function parseTestCounts(output: string): TestCounts | undefined {
   }
   return counts;
 }
+
+/**
+ * Whether Vitest's summary reports unhandled errors ("Errors  6 errors"). The
+ * summary goes to stdout and the errors to stderr, so check the whole output:
+ * with a long stderr, the summary falls out of any tail of it.
+ */
+export function hasUnhandledErrors(output: string): boolean {
+  // oxlint-disable-next-line no-control-regex
+  return /^\s+Errors\s+\d/m.test(output.replace(/\u001b\[[0-9;]*m/g, ""));
+}

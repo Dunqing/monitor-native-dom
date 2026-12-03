@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTestCounts } from "./realworld-output.js";
+import { hasUnhandledErrors, parseTestCounts } from "./realworld-output.js";
 
 describe("parseTestCounts", () => {
   it("reads Vitest's summary, not the test files line", () => {
@@ -34,5 +34,23 @@ describe("parseTestCounts", () => {
 
   it("returns undefined without a summary", () => {
     expect(parseTestCounts("Error: worker crashed\n")).toBeUndefined();
+  });
+});
+
+describe("hasUnhandledErrors", () => {
+  it("finds Vitest's Errors summary before a long stderr", () => {
+    const stdout = " Test Files  1 failed (1)\n      Tests  3 passed (3)\n     Errors  6 errors\n";
+    const stderr = "RangeError: Invalid child in posBefore\n    at posAtCoords\n".repeat(100);
+    expect(hasUnhandledErrors(`${stdout}\n${stderr}`)).toBe(true);
+  });
+
+  it("reads the summary with colors", () => {
+    expect(hasUnhandledErrors("     Errors  \u001b[1m\u001b[31m1 error\u001b[39m\u001b[22m\n")).toBe(
+      true
+    );
+  });
+
+  it("is false without the summary line", () => {
+    expect(hasUnhandledErrors("      Tests  1 failed | 2 passed (3)\nError: boom\n")).toBe(false);
   });
 });

@@ -21,7 +21,7 @@ import {
   projectRoot,
   suiteInstallPath
 } from "./realworld-native-dom.js";
-import { parseTestCounts, type TestCounts } from "./realworld-output.js";
+import { hasUnhandledErrors, parseTestCounts, type TestCounts } from "./realworld-output.js";
 import {
   type DomEnvironment,
   type ExcludedFile,
@@ -63,6 +63,8 @@ export interface RunResult {
   runtimeWrapperKinds?: Record<string, number>;
   environmentError?: string;
   outputTail: string;
+  /** Whether Vitest reported unhandled errors, which fail a run whatever its tests did. */
+  unhandledErrors: boolean;
   /**
    * Every failing test Vitest's summary names, as "file > test" lines. The tail
    * alone can hide them: long snapshot diffs push earlier failures out of it.
@@ -153,6 +155,7 @@ export function runProfiledSuite(
           wallMs: combined.wallMs + part.wallMs,
           exitCode: combined.exitCode || part.exitCode,
           failedTests: [...combined.failedTests, ...part.failedTests],
+          unhandledErrors: combined.unhandledErrors || part.unhandledErrors,
           environmentError: combined.environmentError ?? part.environmentError,
           // The last failing shard's output, as a failing run reports.
           outputTail:
@@ -261,6 +264,7 @@ export function runSuite(
     ...environmentCheck(suite, dom, result.status, nativeDomProfile.nativeDomSetupCount ?? 0),
     ...runtimeProfile,
     outputTail: tail(output, 80),
+    unhandledErrors: hasUnhandledErrors(output),
     failedTests: suite.runner === "jest" ? failedJestTests(output) : failedTestLines(output),
     outputFile
   };
@@ -272,7 +276,7 @@ export function checkRun(suite: Suite, result: RunResult, label: string): boolea
   if (
     result.exitCode !== 0 &&
     // Unhandled errors still fail the run.
-    !/^\s+Errors\s+\d/m.test(result.outputTail) &&
+    !result.unhandledErrors &&
     onlyAcceptedFailures(suite, result.failedTests)
   ) {
     console.log(`  accepted known failures: ${result.failedTests.join(", ")}`);

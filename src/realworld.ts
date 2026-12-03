@@ -165,7 +165,7 @@ for (const suite of selectedSuites) {
         result.exitCode !== 0 && !result.environmentError && result.failedTests.length > 0
           ? result.failedTests.filter((test) => !onlyAcceptedFailures(suite, [test]))
           : [];
-      if (profiledFailures.length > 0 && !/^\s+Errors\s+\d/m.test(result.outputTail)) {
+      if (profiledFailures.length > 0 && !result.unhandledErrors) {
         console.warn(
           `[${dom}] profiled run ${round + 1}: ${profiledFailures.length} test(s) failed under the profiler; the run still counts:`
         );
