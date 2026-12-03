@@ -20,7 +20,7 @@ export type DomEnvironment = "native-dom" | "happy-dom" | "jsdom" | "turbo-dom";
 
 // The environments --compare runs. turbo-dom, a third-party DOM, runs only when
 // --dom names it, from the package directory in NATIVE_DOM_REALWORLD_TURBO_DOM;
-// the workspace does not install it.
+// the harness does not install it.
 export const domEnvironments: DomEnvironment[] = ["native-dom", "happy-dom", "jsdom"];
 export const allDomEnvironments: DomEnvironment[] = [...domEnvironments, "turbo-dom"];
 
@@ -125,8 +125,6 @@ export function jsdomViewportFailures(tests: string[]): KnownFailure[] {
 export const defaultRoot = realworldRoot;
 export const happyDomVitestEnvironment = join(
   projectRoot,
-  "packages",
-  "bench",
   "src",
   "happy-dom-vitest-environment.ts"
 );
@@ -922,7 +920,7 @@ export const suites: Suite[] = [
       "native-dom": ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
     }
   },
-  // Applications, not libraries: see "Applications" in packages/bench/README.md.
+  // Applications, not libraries: see "Applications" in docs/harness.md.
   {
     name: "gitbutler",
     ecosystem: "svelte",
@@ -1175,7 +1173,7 @@ export function vitestCommands(
 
 // Jest suites name the environment with --testEnvironment, which overrides
 // the project's config. happy-dom runs use @happy-dom/jest-environment, which
-// bench:real:install installs with the workspace's happy-dom.
+// bench:real:install installs with the harness's happy-dom.
 export function jestCommands(
   paths: string[],
   doms: DomEnvironment[] = domEnvironments,

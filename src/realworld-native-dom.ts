@@ -21,7 +21,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const projectRoot = fileURLToPath(new URL("../../..", import.meta.url));
+export const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 export const realworldRoot = process.env.NATIVE_DOM_REALWORLD_ROOT ?? "/tmp/native-dom-realworld";
 export const nativeDomInstallRoot = join(realworldRoot, ".native-dom-install");
 export const nativeDomPackages = [
@@ -51,7 +51,7 @@ export const nativeDomJestEnvironment = join(
 
 /**
  * happy-dom's Jest environment, for Jest suites, installed with npm next to
- * the native-dom install at the version of the workspace's happy-dom, which
+ * the native-dom install at the version of the harness's happy-dom, which
  * the Vitest suites' happy-dom runs use. It is kept out of the native-dom
  * install so that install holds only native-dom's packages.
  */
@@ -132,7 +132,7 @@ export function installedFileHashes(): Record<string, string> {
  * and, for an install from a checkout, differences between the installed
  * packages' JavaScript and that checkout's build. The binding is compared with
  * the checkout's separately (bindingDiffersFrom), because check and test
- * replace the workspace binding with a debug build that must not be timed.
+ * replace a checkout's binding with a debug build that must not be timed.
  */
 export function staleInstalledFiles(): string[] {
   if (!existsSync(installedRuntime)) {
@@ -282,9 +282,7 @@ export function linkNativeDomForSuite(
  */
 export function linkHappyDomJestForSuite(suiteName: string, suiteCwd: string): string {
   if (!existsSync(happyDomJestEnvironment)) {
-    throw new Error(
-      `${happyDomJestEnvironment} is missing; run pnpm --filter @native-dom/bench bench:real:install`
-    );
+    throw new Error(`${happyDomJestEnvironment} is missing; run pnpm bench:real:install`);
   }
   const modules = happyDomJestSuiteModules(suiteName);
   rmSync(modules, { recursive: true, force: true });

@@ -174,7 +174,7 @@ for (const project of options.projects) {
   const cwd = join(realworldRoot, project.checkout, project.cwd);
   if (!existsSync(cwd)) {
     console.warn(
-      `skip ${project.name}: missing ${cwd}; set it up with \`pnpm --filter @native-dom/bench bench:real:setup ${project.checkout}\``
+      `skip ${project.name}: missing ${cwd}; set it up with \`pnpm bench:real:setup ${project.checkout}\``
     );
     continue;
   }
@@ -324,7 +324,7 @@ function checkBinding() {
     for (const problem of stale.slice(0, 5)) {
       console.error(`- ${problem}`);
     }
-    console.error("Reinstall it with `pnpm --filter @native-dom/bench bench:real:install`.");
+    console.error("Reinstall it with `pnpm bench:real:install`.");
     process.exit(1);
   }
   const installed = inspectInstalledBinding();
@@ -333,7 +333,7 @@ function checkBinding() {
   }
   if (!installed.features.includes("layout")) {
     console.error(
-      `${installed.path} has no layout feature; browser mode needs one: (cd packages/native-core && pnpm exec napi build --platform --release --features layout), then reinstall`
+      `${installed.path} has no layout feature; browser mode needs one: in the native-dom checkout, (cd packages/native-core && pnpm exec napi build --platform --release --features layout), then reinstall`
     );
     process.exit(1);
   }

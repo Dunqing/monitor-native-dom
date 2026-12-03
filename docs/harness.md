@@ -1,74 +1,8 @@
-# @native-dom/bench
+# Real-world harness
 
-Benchmark and compatibility harnesses for `native-dom`.
+How the harness runs real-world suites and browser-mode projects on native-dom, and compares it with happy-dom and jsdom. The [README](../README.md) covers getting started and CI.
 
-This package is private to the workspace. It compares `native-dom` with `happy-dom` and `jsdom`, runs selected compatibility checks, and drives real-world Vitest suites.
-
-## Commands
-
-```sh
-pnpm --filter @native-dom/bench test
-pnpm --filter @native-dom/bench typecheck
-pnpm --filter @native-dom/bench bench
-pnpm --filter @native-dom/bench bench:json
-pnpm --filter @native-dom/bench bench:history
-pnpm --filter @native-dom/bench bench:codspeed
-pnpm --filter @native-dom/bench bench:codspeed:release
-pnpm --filter @native-dom/bench bench:real:list
-pnpm --filter @native-dom/bench bench:real
-pnpm --filter @native-dom/bench bench:real:extended
-pnpm --filter @native-dom/bench bench:real:raw
-pnpm --filter @native-dom/bench bench:real:install
-pnpm --filter @native-dom/bench bench:real:setup
-pnpm --filter @native-dom/bench bench:real:guard -- --report /tmp/native-dom-realworld.json
-```
-
-`bench`, `bench:json`, and `bench:history` rebuild the native core in release mode before running microbenchmarks.
-`bench:codspeed:release` rebuilds the native core in release mode before running the CodSpeed suite.
-`bench:real` and `bench:real:extended` rebuild the native release binding, `@native-dom/runtime`, and `@native-dom/vitest`, then install them for the harness with `bench:real:install`, so measurements cannot use stale `dist` artifacts. `bench:real:raw` skips that rebuild for harness-only iteration; `pnpm -w check` and `pnpm -w test` leave a debug binding behind, so rebuild with `pnpm --filter @native-dom/native-core build:native` and reinstall before timing.
-
-## Web Platform Tests
-
-`pnpm --filter @native-dom/bench wpt` runs the WPT selection in `tests/compat/wpt/manifest.json` (see [its README](../../tests/compat/wpt/README.md)); run `pnpm -w build` and rebuild the release binding first. Failures are classified by that manifest, and each file's subtests are checked by name against `tests/compat/wpt/pass-counts.json`: a recorded passing subtest that fails, or a recorded subtest that no longer runs, is unexpected even when its failure is classified, as is a file with no record, and the run exits non-zero on any unexpected failure. Add `--update-pass-counts` to a run, or to `--reclassify=<raw report>`, to record the subtests once a file passes more; a record that loses a subtest also needs `--allow-pass-drops`.
-
-## Test Coverage
-
-The Vitest suite includes:
-
-- Selected happy-dom compatibility checks split by area.
-- React Testing Library smoke coverage.
-- Testing Library DOM smoke coverage.
-- Compatibility manifest checks.
-
-## Microbenchmarks
-
-`src/microbench.ts` measures parse, serialize, selector, append, `innerHTML`, `textContent`, delegated events, and React table render scenarios against `happy-dom` and `jsdom` where applicable.
-
-Use JSON output for automation:
-
-```sh
-pnpm --filter @native-dom/bench bench:json
-```
-
-Use history mode to append a local benchmark record under `benchmarks/history`:
-
-```sh
-pnpm --filter @native-dom/bench bench:history
-```
-
-## CodSpeed
-
-`src/native-dom.codspeed.bench.ts` contains native-dom-only Vitest benchmarks for CodSpeed. It focuses on DOM hot paths that are stable in CI: parse and serialize, selector lookups, indexed class queries, relation helpers, append loops, fragment append, `insertAdjacentHTML`, `outerHTML`, `innerHTML`, `textContent`, and delegated events.
-
-Run it locally with:
-
-```sh
-pnpm --filter @native-dom/bench bench:codspeed
-```
-
-The GitHub Actions CodSpeed workflow builds the native core first, then runs this suite through `CodSpeedHQ/action`.
-
-## Real-World Harness
+## Root
 
 `src/realworld.ts` (suite catalog in `src/realworld-suites.ts`) expects external repositories under:
 
@@ -79,16 +13,16 @@ The GitHub Actions CodSpeed workflow builds the native core first, then runs thi
 Override that root with:
 
 ```sh
-NATIVE_DOM_REALWORLD_ROOT=/path/to/repos pnpm --filter @native-dom/bench bench:real
+NATIVE_DOM_REALWORLD_ROOT=/path/to/repos pnpm bench:real
 ```
 
-### Setting up the suites
+## Setting up the suites
 
-The suites run in checkouts pinned by full commit in [`benchmarks/realworld-repos.json`](../../benchmarks/realworld-repos.json). `bench:real:setup` clones each under the root and runs its setup script, `benchmarks/realworld-setup/<dir>.sh`, in it with `bash -euo pipefail` and `ROOT` and `DEPS` set. Git-hosted dependencies listed as a checkout's `deps` are cloned under `$NATIVE_DOM_REALWORLD_ROOT/deps` first. A checkout whose pin and script are unchanged since its last successful setup is skipped; `--force` sets it up again, and `--list` lists the checkouts.
+The suites run in checkouts pinned by full commit in [`benchmarks/realworld-repos.json`](../benchmarks/realworld-repos.json). `bench:real:setup` clones each under the root and runs its setup script, `benchmarks/realworld-setup/<dir>.sh`, in it with `bash -euo pipefail` and `ROOT` and `DEPS` set. Git-hosted dependencies listed as a checkout's `deps` are cloned under `$NATIVE_DOM_REALWORLD_ROOT/deps` first. A checkout whose pin and script are unchanged since its last successful setup is skipped; `--force` sets it up again, and `--list` lists the checkouts.
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:setup                     # every checkout
-pnpm --filter @native-dom/bench bench:real:setup tanstack-query mui  # some
+pnpm bench:real:setup                     # every checkout
+pnpm bench:real:setup tanstack-query mui  # some
 ```
 
 A run warns when a suite's checkout is not at its pin, and the JSON report records each suite's checkout and commit under `checkouts`. To bump a pin, change the commit in `realworld-repos.json`, run `bench:real:setup` for it, and update the suite's known failures.
@@ -96,63 +30,64 @@ A run warns when a suite's checkout is not at its pin, and the JSON report recor
 List tracked suites:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:list
+pnpm bench:real:list
 ```
 
-### DOM environments
+## DOM environments
 
 `--dom` takes a comma-separated list of `native-dom`, `happy-dom`, and `jsdom`; `--compare` runs all three. A suite runs only the environments it defines commands for. The jsdom runs use Vitest's built-in `jsdom` environment with the suite's own jsdom. The comparison table shows each environment's median wall time with its min-max spread, and the happy/native and jsdom/native ratios.
 
-`--dom` also takes `turbo-dom`, a third-party DOM ([@miaskiewicz/turbo-dom](https://www.npmjs.com/package/@miaskiewicz/turbo-dom)), which `--compare` leaves out. The workspace does not install it. Install it in a separate directory with `npm install --ignore-scripts`, and set `NATIVE_DOM_REALWORLD_TURBO_DOM` to its package directory. Suites run through a config in `benchmarks/realworld-configs` take it there as a path, since Vitest 5 ignores the environment object its README shows. Its own cost counts the frames of that package. turbo-dom fails tests the suites' known failures don't list. `--skip-tests=<file>` reads a JSON object of suite name to full test names and skips them in every environment for that run, so all environments still run the same tests.
+`--dom` also takes `turbo-dom`, a third-party DOM ([@miaskiewicz/turbo-dom](https://www.npmjs.com/package/@miaskiewicz/turbo-dom)), which `--compare` leaves out. The harness does not install it. Install it in a separate directory with `npm install --ignore-scripts`, and set `NATIVE_DOM_REALWORLD_TURBO_DOM` to its package directory. Suites run through a config in `benchmarks/realworld-configs` take it there as a path, since Vitest 5 ignores the environment object its README shows. Its own cost counts the frames of that package. turbo-dom fails tests the suites' known failures don't list. `--skip-tests=<file>` reads a JSON object of suite name to full test names and skips them in every environment for that run, so all environments still run the same tests.
 
 Warmup runs come first, then the measured runs alternate between environments, rotating the order each round, so changes in machine load spread across all of them.
 
-### Installed native-dom
+## Installed native-dom
 
-The harness times native-dom installed from packed packages, as users get it. `bench:real:install` packs `@native-dom/native-core`, `@native-dom/runtime`, `@native-dom/vitest` and `@native-dom/jest-environment`, installs them with npm into `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, and copies in the binding. Vitest imports an environment through its module runner, which leaves only modules under `node_modules` to Node. Loaded from the workspace, the runtime resolves to `packages/runtime/dist`, so Vite transforms and evaluates all of it in every worker: on `tldraw-editor` that added about 3.5 s of summed environment time and 7% wall time. Each suite then gets its own copy under `.native-dom-install/suites/<suite>/node_modules`, made of hard links to the install plus a link to the suite's own `vitest`, so the environment's `vitest/...` imports resolve to the suite's Vitest as they would in a project. Vitest imports an environment under `node_modules` through Node, so without that link forked workers fail to load it.
+The harness times native-dom installed from packed packages, as users get it. `bench:real:install` packs `@native-dom/native-core`, `@native-dom/runtime`, `@native-dom/vitest` and `@native-dom/jest-environment`, installs them with npm into `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, and copies in the binding. Vitest imports an environment through its module runner, which leaves only modules under `node_modules` to Node. Loaded from a native-dom workspace, the runtime resolves to `packages/runtime/dist`, so Vite transforms and evaluates all of it in every worker: on `tldraw-editor` that added about 3.5 s of summed environment time and 7% wall time. Each suite then gets its own copy under `.native-dom-install/suites/<suite>/node_modules`, made of hard links to the install plus a link to the suite's own `vitest`, so the environment's `vitest/...` imports resolve to the suite's Vitest as they would in a project. Vitest imports an environment under `node_modules` through Node, so without that link forked workers fail to load it.
 
-The packages come from this workspace by default, or from elsewhere:
+The packages come from a built native-dom checkout or from tarballs packed from one; there is no default:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:install                                  # this workspace, built
-pnpm --filter @native-dom/bench bench:real:install -- --native-dom=/path/to/checkout # another built checkout
-pnpm --filter @native-dom/bench bench:real:install -- --pack=/tmp/nd-packed          # pack a checkout, don't install
-pnpm --filter @native-dom/bench bench:real:install -- --tarballs=/tmp/nd-packed      # install what --pack wrote
+pnpm bench:real:install --native-dom=/path/to/native-dom                       # a built checkout
+pnpm bench:real:install --native-dom=/path/to/native-dom --pack=/tmp/nd-packed # pack it, don't install
+pnpm bench:real:install --tarballs=/tmp/nd-packed                              # install what --pack wrote
 ```
+
+Build the checkout first, in native-dom: `(cd packages/native-core && pnpm exec napi build --platform --release --features layout)`, then `pnpm -w build` without native-core (`pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' build`), which would otherwise replace the layout binding with one without layout.
 
 A packed directory holds the four tarballs, the binding and `native-dom-source.json` with the commit. The install records its source, the commit and whether the checkout's tracked files were dirty, and the hashes of the files it installed in `.native-dom-install/native-dom-source.json`. Before running, the harness refuses a stale install: files changed since the install, or, for an install from a checkout, JavaScript or a release binding in that checkout that differs from the installed copy. JSON reports record the commit under `nativeBinding.commit`.
 
-### Release binding check
+## Release binding check
 
 Before timing native-dom, the harness loads `@native-dom/native-core` the way the installed `@native-dom/runtime` does and checks the `.node` file it picked for Cargo's debug profile: debug builds enable overflow checks, so their panic messages ("attempt to add with overflow") are in the binary, and release builds leave them out. Size is no guide: a release build is about 15 MB and a debug one about 25 MB. Debug timings can be 30% slower on real suites and reverse a comparison, so the harness refuses to run with a debug binding. `--allow-debug-binding` runs anyway, with a loud warning. JSON reports record the binding under `nativeBinding`, and `bench:real:guard` fails reports that timed a debug build.
 
-### Known failures
+## Known failures
 
 A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock. An entry or group with `"doms": ["happy-dom"]` is a failure of those environments only: it applies only to runs that include one of them, and then in every environment of the run, so a comparison still runs the same tests everywhere while the default native-dom-only run, which checks correctness, runs the tests only happy-dom fails. Suites with many known failures keep them in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason, and the harness adds them to the suite's list. A group with `"runInPlace": true` runs its tests instead of skipping them and accepts their failures, for tests whose failure depends on what ran before them in the file, where skipping one moves the failure to the next. A group can list `patterns` instead of `tests`: regular expressions that must match a whole name, for shared tests that fail under every component of a suite, where listing each name would pass the command-line length limit.
 
 An entry can name `bindingFeatures`, such as `["layout"]` or `["stylo"]`, for tests that fail only with that feature: it then applies only when the run uses a binding with all of them. The harness reads the features from the NativeDocument methods those builds add, and prints them on the binding line. Layout counts only when the run lays windows out: the environments keep layout off by default, even on a layout binding, and `--layout` turns it on by passing `NATIVE_DOM_LAYOUT=1` to native-dom runs. `--layout` is refused on a binding without the feature, and the binding line reads "layout on" or "layout off". An entry with `withoutBindingFeatures`, such as `["layout"]`, is a failure of runs without those features: it applies only when the run lacks at least one of them, so tests that fail only with layout off run when layout is on. A failing run prints every failing test and writes its whole output to `tmp/realworld/<suite>-<dom>-<run>.log`.
 
-### Phase timings
+## Phase timings
 
 The harness records Vitest duration fields and `NATIVE_DOM_VITEST_PROFILE` setup timings when the environment emits them. Each Vitest command also gets `src/realworld-phase-reporter.ts`, which prints the absolute per-phase times; Vitest 5 shows them only as percentages in its Duration line.
 
 Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`) and `NATIVE_DOM_REALWORLD_ENVIRONMENT` (the environment module path, which for native-dom is the installed copy, or `jsdom` for Vitest's built-in environment). Where a suite's config sets an environment that `--environment` does not override, such as per-project environments, the suite runs a `vitest.native-dom.config.ts` that reads the latter. Those configs live in `benchmarks/realworld-configs/<suite>/`, and the harness copies them into the suite's directory before each suite. A happy-dom or jsdom run that still sets up native-dom, or a passing native-dom run that sets it up in no test file, fails with an error instead of being reported under the wrong environment.
 
-### API usage
+## API usage
 
 `src/realworld-usage-hook.mjs` counts the DOM, CSSOM and HTML members a suite calls on native-dom, for research into which gaps the suites depend on. It is off unless preloaded:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=ariakit --dom=native-dom --runs=1 --warmup=0 \
-  --env=NODE_OPTIONS=--import=$PWD/packages/bench/src/realworld-usage-hook.mjs \
+pnpm bench:real:raw -- --suite=ariakit --dom=native-dom --runs=1 --warmup=0 \
+  --env=NODE_OPTIONS=--import=$PWD/src/realworld-usage-hook.mjs \
   --env=NATIVE_DOM_USAGE_DIR=/tmp/usage/ariakit
 ```
 
-When a process loads `@native-dom/runtime`, a module load hook hands the runtime's exports to `src/realworld-usage-shim.mjs`, which wraps every method and accessor on their prototypes (and on the interfaces a window exposes) with a counter. Each worker writes `usage-<pid>-<thread>.json` to `NATIVE_DOM_USAGE_DIR` as it goes and when its window closes: calls per member, the number of windows (about one per test file) that used it, the exceptions each member threw, and the arguments of a few members (selectors, event types, tag names, style properties, `getComputedStyle` pseudo-elements, `focus` and `scrollIntoView` options). With `NATIVE_DOM_USAGE_CHROMIUM` naming a JSON list of Chromium's interfaces and members, a Proxy at the top of each runtime prototype chain also counts lookups and `in` checks of members Chromium has and native-dom lacks; it returns what `Object.prototype` would, so feature detection behaves as before. Underscored internals are left alone, and runtime code that calls public members counts too. The wrappers slow the suite down, so don't time a usage run. The research branch has the aggregation scripts and the Chromium list (`research/browser-mode/data/2026-11-30-usage-gaps/`).
+When a process loads `@native-dom/runtime`, a module load hook hands the runtime's exports to `src/realworld-usage-shim.mjs`, which wraps every method and accessor on their prototypes (and on the interfaces a window exposes) with a counter. Each worker writes `usage-<pid>-<thread>.json` to `NATIVE_DOM_USAGE_DIR` as it goes and when its window closes: calls per member, the number of windows (about one per test file) that used it, the exceptions each member threw, and the arguments of a few members (selectors, event types, tag names, style properties, `getComputedStyle` pseudo-elements, `focus` and `scrollIntoView` options). With `NATIVE_DOM_USAGE_CHROMIUM` naming a JSON list of Chromium's interfaces and members, a Proxy at the top of each runtime prototype chain also counts lookups and `in` checks of members Chromium has and native-dom lacks; it returns what `Object.prototype` would, so feature detection behaves as before. Underscored internals are left alone, and runtime code that calls public members counts too. The wrappers slow the suite down, so don't time a usage run. native-dom's research branch has the aggregation scripts and the Chromium list (`research/browser-mode/data/2026-11-30-usage-gaps/`).
 
-### Browser-mode suites
+## Browser-mode suites
 
-`bench:browser` runs projects' own Vitest browser-mode tests on native-dom, through `@native-dom/vitest/browser` installed by `bench:real:install`, as users run it, or on Chromium through each project's own browser project (`--mode=native-dom,chromium`). It reports pass counts and the wall time of single runs; it doesn't gate on failures or time anything. The rotating timing scripts (Chromium, native-dom and an A/A copy of the same build, on the files that pass on both sides, with tree peak PSS) are on the research branch (`research/browser-mode/scripts/perf/`), and the latest numbers are in the [shared baseline](#shared-baselines) of 134257f and the root README.
+`bench:browser` runs projects' own Vitest browser-mode tests on native-dom, through `@native-dom/vitest/browser` installed by `bench:real:install`, as users run it, or on Chromium through each project's own browser project (`--mode=native-dom,chromium`). It reports pass counts and the wall time of single runs; it doesn't gate on failures or time anything. The rotating timing scripts (Chromium, native-dom and an A/A copy of the same build, on the files that pass on both sides, with tree peak PSS) are on native-dom's research branch (`research/browser-mode/scripts/perf/`), and the latest numbers are in the [shared baseline](#shared-baselines) of 134257f and native-dom's README.
 
 | Project               | Repository and commit            | Runs                                                     |
 | --------------------- | -------------------------------- | -------------------------------------------------------- |
@@ -166,11 +101,9 @@ When a process loads `@native-dom/runtime`, a module load hook hands the runtime
 | `base-ui-solid-reuse` | the same checkout                | `base-ui-solid` with `nativeDom({ reuseWorkers: true })` |
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:setup vuetify bits-ui umbraco-ui bootstrap preact vueuse-browser base-ui-solid
-(cd packages/native-core && pnpm exec napi build --platform --release --features layout)
-pnpm -r --filter @native-dom/runtime --filter @native-dom/vitest build
-pnpm --filter @native-dom/bench bench:real:install
-pnpm --filter @native-dom/bench bench:browser -- --project=preact,vueuse --mode=native-dom,chromium
+pnpm bench:real:setup vuetify bits-ui umbraco-ui bootstrap preact vueuse-browser base-ui-solid
+pnpm bench:real:install --native-dom=/path/to/native-dom   # built with --features layout
+pnpm bench:browser -- --project=preact,vueuse --mode=native-dom,chromium
 ```
 
 The binding needs the `layout` feature. Each project gets its own copy of the install, with links to its `vitest`, `@vitest/browser-playwright` and `@vitest/browser`, and its own `fsModuleCachePath`. The native-dom configs, `benchmarks/browser-mode-configs/<project>/`, are copied into the checkout before its runs. In Chromium mode each project's Playwright needs its own headless shell revision; `--playwright-browsers=/opt/pw-browsers` links every revision the projects expect to the newest headless shell there, as in a cloud container. Run logs are in `tmp/browser-mode/`.
@@ -187,14 +120,14 @@ When wiring up another project:
 - A custom command that starts a Vite server in the worker needs Node's timers: the package's window timers return integer ids, which have no `unref()`.
 - A file whose tests never finish takes the whole run with it. Bootstrap's `collapse.spec.js` recurses until the stack overflows, so its counts come from one run per file (`perfile.sh`).
 
-### Own cost
+## Own cost
 
 The real-world target in [`docs/design/defaults.md`](https://github.com/Dunqing/native-dom/blob/main/docs/design/defaults.md) ("Performance targets") is on native-dom's own cost, not wall time: Vitest's module loading takes most of the workers' CPU under every DOM and caps the wall-time ratio. A DOM library's own cost is Vitest's environment setup time plus the on-CPU time the library spends itself, both summed over workers. Test and app callbacks that the library runs from its timers, microtasks and event dispatch count for their own code, not the library's.
 
 Every run reports the first part: `environmentMs` is the sum of Vitest's per-file `environmentLoad` (loading the environment module and its `setup`), printed as "env med" and kept in the JSON summaries. `--own-cost` adds the second. After the timed runs of each suite, the harness runs it once more per environment (`--own-cost-runs=N` for more, alternating as the timed runs do) with `NODE_OPTIONS="--cpu-prof --cpu-prof-dir=..."` and `src/realworld-cpu-prof-exit.cjs` preloaded, which exits workers on the SIGTERM Vitest's forks pool stops them with, so they write their profiles. A Vitest worker would otherwise start exiting by itself once its last file ends and lose its profile when that SIGTERM lands mid-write, so the preload keeps it alive until the SIGTERM, holds back the SIGKILL Vitest sends after it (and its 5.1 watchdog's) while the profile is written, and marks each Vitest worker in the profile directory. `src/realworld-own-cost.ts` waits for the marked workers to exit, then reads the profiles of the processes that ran test files (the marked workers, or for Jest those with jest-runner's `runTestInternal` frame), fails the run if a marked worker wrote none, and sums, per environment:
 
 - `workerCpuMs`: every sample except `(idle)`;
-- `domCpuMs`: samples whose nearest JavaScript frame is the DOM library's, outside environment setup, whose time is already in `environmentMs`. Native code reached through a binding, and Node builtins, count for the JavaScript frame that called them, so the library's napi calls count and a user callback's `Math.sqrt` does not. Setup awaits module loading and the environment's promises, and their continuations run without Vitest's `setupBaseEnvironment` on the stack, so setup is told apart by time: in each worker, from its start, or from a sample under `setupBaseEnvironment` or `loadEnvironment`, until the first sample under the test runner (`runBaseTests`, `startTests`, `collectTests`, `runFiles`, `runSuite`, `runTest`, `callSuiteHook`). The library is the package the environment loads and the closure of its `dependencies`: `@native-dom/vitest`, `@native-dom/runtime` and `@native-dom/native-core` from the suite's install; the workspace's `happy-dom`; and the `jsdom` the suite's Vitest resolves;
+- `domCpuMs`: samples whose nearest JavaScript frame is the DOM library's, outside environment setup, whose time is already in `environmentMs`. Native code reached through a binding, and Node builtins, count for the JavaScript frame that called them, so the library's napi calls count and a user callback's `Math.sqrt` does not. Setup awaits module loading and the environment's promises, and their continuations run without Vitest's `setupBaseEnvironment` on the stack, so setup is told apart by time: in each worker, from its start, or from a sample under `setupBaseEnvironment` or `loadEnvironment`, until the first sample under the test runner (`runBaseTests`, `startTests`, `collectTests`, `runFiles`, `runSuite`, `runTest`, `callSuiteHook`). The library is the package the environment loads and the closure of its `dependencies`: `@native-dom/vitest`, `@native-dom/runtime` and `@native-dom/native-core` from the suite's install; the harness's `happy-dom`; and the `jsdom` the suite's Vitest resolves;
 - `domSelfCpuMs`: the part of `domCpuMs` in the library's own JavaScript frames, without the native code and builtins they call;
 - `domStackCpuMs`: samples with a library frame anywhere on the stack, for reference (JSON only). It also counts the event listeners, observer and timer callbacks the library runs, so it charges test and app code to the library;
 - `environmentSetupCpuMs` and `domInEnvironmentSetupCpuMs`: all samples, and DOM-library samples, before the runner starts, for reference. The first includes worker startup.
@@ -208,45 +141,45 @@ Own cost is the median `environmentMs` of the timed runs plus the median `domCpu
 `bench:real:guard` prints an own-cost table for reports that have it: each suite's own cost per environment, the happy/native and jsdom/native ratios, and the gap to `ownCostTarget.minHappyNativeRatio` in `realworld-baselines.json` (4x): how much native-dom's own cost must fall to meet it. The target is aspirational and the guard does not fail on it; the wall budgets remain the regression gate.
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json > /tmp/realworld.json
+pnpm bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json > /tmp/realworld.json
 pnpm bench:real:guard -- --report /tmp/realworld.json --suite tanstack-solid-query
 ```
 
-### tldraw
+## tldraw
 
 The `tldraw-editor` and `tldraw-ui` suites (extended tier) run tldraw at commit `9a831f6d`. Both packages use jsdom by default; the harness overrides it with `--environment` for each DOM.
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:setup tldraw
+pnpm bench:real:setup tldraw
 ```
 
 - `tldraw-editor` runs `packages/editor`. Three `TLLocalSyncClient.test.ts` tests spy on `window.alert`, which happy-dom does not define, and are known failures; native-dom and jsdom pass them.
 - `tldraw-ui` runs `packages/tldraw` scoped to `src/test/ui`. One `menuPaste.test.tsx` test expects `navigator.clipboard.read` to be undefined, as in jsdom, and is a known failure. Four test files assign `navigator.clipboard`, which happy-dom defines with a getter only, and fail to load on happy-dom, so runs that include happy-dom leave them out.
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-editor,tldraw-ui
 ```
 
-### Nuxt UI and TanStack Query
+## Nuxt UI and TanStack Query
 
 `nuxt-ui` runs nuxt/ui at `657697d` and only its `vue` test project, which uses happy-dom upstream, so it compares native-dom with happy-dom. Its snapshots were recorded under happy-dom; the snapshot tests native-dom fails, mostly from deliberate serialization differences, are listed in `benchmarks/realworld-known-failures/nuxt-ui.json`. `tanstack-react-query` and `tanstack-solid-query` run TanStack/query at `635aad6` and compare all three environments, with typecheck turned off.
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:setup nuxt-ui tanstack-query
+pnpm bench:real:setup nuxt-ui tanstack-query
 ```
 
-### Element Plus and Reka UI
+## Element Plus and Reka UI
 
 `element-plus` runs element-plus/element-plus at `d97102f4`, and `reka-ui-core` runs unovue/reka-ui at `0f0dfe60` in `packages/core`. Both use jsdom by default and Vitest 5, and compare all three environments.
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:setup element-plus reka-ui
+pnpm bench:real:setup element-plus reka-ui
 ```
 
 Their `knownFailures` list native-dom's and happy-dom's failures at those commits; jsdom passes every test. `element-plus` also excludes the select and autocomplete test files, which pin happy-dom in a docblock and would run it under every label, and, in runs that include happy-dom, the avatar and image test files, whose image mock fails in an `afterAll` hook on happy-dom.
 
-### MUI, Lexical, VueUse, Ariakit and Mantine
+## MUI, Lexical, VueUse, Ariakit and Mantine
 
 These suites are in the extended tier. Each is pinned to a commit, installed with its own lockfile and `--ignore-scripts`, and runs on Vitest 5 except Mantine, which runs on Jest 30.
 
@@ -259,15 +192,15 @@ These suites are in the extended tier. Each is pinned to a commit, installed wit
 | `mantine`      | mantinedev/mantine `49e2bcbf` | every Jest test, `--testEnvironment` per environment        | all three             |
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:setup mui lexical vueuse ariakit mantine
+pnpm bench:real:setup mui lexical vueuse ariakit mantine
 ```
 
 - happy-dom's failures in `mui-material`, `lexical`, `mantine`, `element-plus`, `reka-ui-core` and `tldraw-ui` are known failures in `benchmarks/realworld-known-failures`, in groups whose reason starts with "fails on happy-dom" and whose `doms` is `["happy-dom"]`, so a comparison runs the same tests in all three environments and a native-dom-only run still runs them. Lexical's happy-dom runs take about five times native-dom's wall time, and `LexicalElementNode.test.tsx` crashes happy-dom's worker with a V8 fatal error (a `WeakRef` check, Node 22) after its tests pass, so it is in lexical's `excludedFiles` for runs that include happy-dom.
 - `lexical` leaves out `packages/lexical-y`, which pins jsdom in docblocks, and `packages/lexical-devtools`, which needs the tsconfig WXT generates in a postinstall step. Vitest's `--exclude` does not reach projects, so the config sets both.
 - `ariakit` leaves out `*.jsdom.test` files the same way. Its happy-dom settings need happy-dom 21, so its happy-dom runs use Vitest's built-in environment with the suite's own happy-dom (`ownHappyDom`); 196 tests rely on happy-dom, so it has no jsdom command.
-- `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. happy-dom runs use `@happy-dom/jest-environment`, which `bench:real:install` installs into `$NATIVE_DOM_REALWORLD_ROOT/.happy-dom-jest-install` at the version of the workspace's happy-dom; each Jest suite gets a hard-linked copy with links to its own Jest packages, the environment's peer dependencies. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns of the timed runs are empty; `--own-cost` measures environment time from the profiles instead (see [Own cost](#own-cost)).
+- `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. happy-dom runs use `@happy-dom/jest-environment`, which `bench:real:install` installs into `$NATIVE_DOM_REALWORLD_ROOT/.happy-dom-jest-install` at the version of the harness's happy-dom; each Jest suite gets a hard-linked copy with links to its own Jest packages, the environment's peer dependencies. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns of the timed runs are empty; `--own-cost` measures environment time from the profiles instead (see [Own cost](#own-cost)).
 
-### Applications
+## Applications
 
 The suites above are libraries. The `apps` tier holds large open-source applications, whose tests exercise app code, routing, stores and many components together. They run only when named with `--suite` or selected with `--apps`, so `bench:real`, `--extended` and `--ecosystem` select the same suites as before. The harness clones them at test time; nothing is vendored.
 
@@ -282,7 +215,7 @@ The suites above are libraries. The `apps` tier holds large open-source applicat
 Set them up with:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:setup gitbutler directus mattermost n8n element-web
+pnpm bench:real:setup gitbutler directus mattermost n8n element-web
 ```
 
 Their setup scripts in `benchmarks/realworld-setup` install each app with its own lockfile and `--ignore-scripts`, and run the steps its tests need:
@@ -304,20 +237,20 @@ The known-failure files group each app's native-dom failures into native-dom gap
 
 One candidate was not wired up: Apache Superset's frontend (React, Jest 30, about 1675 files at `8a993124`) installs, but its Jest workers grow to 4-6 GB under jsdom as well as native-dom, and the kernel killed them in a 16 GB container; it would need sharding or `--workerIdleMemoryLimit`, and a wrapper for its jsdom subclass, which adds `fetch` and a `MessageChannel` polyfill.
 
-### Regression guard
+## Regression guard
 
-Use JSON output with the root guard before treating a result as a regression signal:
+Use JSON output with the guard before treating a result as a regression signal:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
-Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from.
+Budgets are stored in [`../benchmarks/realworld-baselines.json`](../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from.
 
-### Shared baselines
+## Shared baselines
 
-Performance work compares a change against the main commit it starts from. Each measured main commit gets one baseline file on the research branch (`research/browser-mode-on-native-dom`), at `research/browser-mode/data/baselines/<main-sha>.json`, named by the full SHA. A change based on a recorded commit reuses that file: it times only its own side, interleaved with one round of the baseline side to confirm the machine matches, instead of timing both sides in full. A number counts as that commit's only if the runtime, native-core and harness it ran are that commit's; a suite measured on another commit goes under `reused` with its own commit, or is left out.
+Performance work compares a change against the main commit it starts from. Each measured main commit gets one baseline file on native-dom's research branch (`research/browser-mode-on-native-dom`), at `research/browser-mode/data/baselines/<main-sha>.json`, named by the full SHA. A change based on a recorded commit reuses that file: it times only its own side, interleaved with one round of the baseline side to confirm the machine matches, instead of timing both sides in full. A number counts as that commit's only if the runtime, native-core and harness it ran are that commit's; a suite measured on another commit goes under `reused` with its own commit, or is left out.
 
 The file is one JSON object:
 

@@ -1,5 +1,5 @@
 // bench:real: runs the selected real-world suites in each DOM environment and reports
-// timings. See packages/bench/README.md; the modules are realworld-suites (catalog),
+// timings. See docs/harness.md; the modules are realworld-suites (catalog),
 // realworld-options, realworld-install-check, realworld-runner and realworld-report.
 
 import { existsSync, mkdirSync, rmSync } from "node:fs";
@@ -66,7 +66,7 @@ const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
 for (const suite of selectedSuites) {
   if (!existsSync(suite.cwd)) {
     console.warn(
-      `skip ${suite.name}: missing ${suite.cwd}; set it up with \`pnpm --filter @native-dom/bench bench:real:setup\``
+      `skip ${suite.name}: missing ${suite.cwd}; set it up with \`pnpm bench:real:setup\``
     );
     continue;
   }

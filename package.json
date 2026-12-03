@@ -1,0 +1,39 @@
+{
+  "name": "monitor-native-dom",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs real-world test suites and browser-mode projects on native-dom",
+  "type": "module",
+  "scripts": {
+    "bench:real": "tsx src/realworld.ts",
+    "bench:real:raw": "tsx src/realworld.ts",
+    "bench:real:extended": "tsx src/realworld.ts --extended",
+    "bench:real:list": "tsx src/realworld.ts --list",
+    "bench:real:install": "tsx src/realworld-install.ts",
+    "bench:real:setup": "tsx src/realworld-setup.ts",
+    "bench:real:guard": "node scripts/check-realworld-baseline.mjs",
+    "bench:browser": "tsx src/browser-mode.ts",
+    "ci:matrix": "tsx src/ci-matrix.ts",
+    "ci:summary": "tsx src/ci-summary.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "fmt": "oxfmt --check",
+    "fmt:fix": "oxfmt",
+    "check": "pnpm fmt && pnpm typecheck && pnpm test"
+  },
+  "dependencies": {
+    "happy-dom": "20.9.0",
+    "jsdom": "29.1.1",
+    "tsx": "4.21.0",
+    "vitest": "5.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "25.6.2",
+    "oxfmt": "0.79.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.28.0"
+}

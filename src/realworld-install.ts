@@ -1,18 +1,17 @@
-// Installs the packed native-dom packages outside the workspace for the
-// real-world harness, the way users get them.
+// Installs the packed native-dom packages for the real-world harness, the way
+// users get them.
 //
 // Vitest imports environment modules through its module runner, which only
-// leaves modules whose path contains /node_modules/ to Node. Loaded from the
+// leaves modules whose path contains /node_modules/ to Node. Loaded from a
 // workspace, @native-dom/runtime resolves to packages/runtime/dist, so Vite
 // transforms and evaluates all of it in every worker. On tldraw's editor tests
 // that added about 3.5 s of environment time and 7% wall time.
 //
 // The packages come from one of:
 //
-//   bench:real:install                          this workspace, built
-//   bench:real:install --native-dom=<checkout>  another built native-dom checkout
-//   bench:real:install --tarballs=<dir>         a directory --pack wrote
-//   bench:real:install --pack=<dir>             pack a checkout into <dir>, no install
+//   bench:real:install --native-dom=<checkout>             a built native-dom checkout
+//   bench:real:install --tarballs=<dir>                    a directory --pack wrote
+//   bench:real:install --native-dom=<checkout> --pack=<dir> pack a checkout into <dir>, no install
 //
 // A packed directory holds the four package tarballs, the release binding
 // (the native-core tarball ships none) and native-dom-source.json, which
@@ -41,8 +40,7 @@ import {
   installedNativeCore,
   installSourceFile,
   nativeDomInstallRoot,
-  nativeDomPackages,
-  projectRoot
+  nativeDomPackages
 } from "./realworld-native-dom.js";
 
 const options = parseArguments(process.argv.slice(2));
@@ -62,7 +60,7 @@ try {
       files: {}
     };
   } else {
-    const checkout = options.nativeDom;
+    const checkout = options.nativeDom!;
     mkdirSync(packDirectory, { recursive: true });
     for (const file of readdirSync(packDirectory)) {
       if (/\.(tgz|node)$|^native-dom-source\.json$/.test(file)) {
@@ -136,7 +134,7 @@ try {
     `installed native-dom ${source.commit ?? ""}${source.dirty ? " (dirty)" : ""} from ${source.path} into ${nativeDomInstallRoot}`
   );
 
-  // happy-dom's Jest environment for Jest suites, with the workspace's
+  // happy-dom's Jest environment for Jest suites, with the harness's
   // happy-dom, so Jest and Vitest suites time the same happy-dom. Its Jest
   // peers come from each suite (linkHappyDomJestForSuite).
   const happyDomVersion = (
@@ -174,8 +172,8 @@ function run(command: string, args: string[], cwd: string): void {
   execFileSync(command, args, { cwd, stdio: ["ignore", "ignore", "inherit"] });
 }
 
-function parseArguments(args: string[]): { nativeDom: string; tarballs?: string; pack?: string } {
-  let nativeDom = resolve(projectRoot);
+function parseArguments(args: string[]): { nativeDom?: string; tarballs?: string; pack?: string } {
+  let nativeDom: string | undefined;
   let tarballs: string | undefined;
   let pack: string | undefined;
   for (const arg of args) {
@@ -195,6 +193,11 @@ function parseArguments(args: string[]): { nativeDom: string; tarballs?: string;
     } else {
       throw new Error(`Unknown option ${arg}`);
     }
+  }
+  if (Boolean(nativeDom) === Boolean(tarballs)) {
+    throw new Error(
+      "Pass the packages' source: --native-dom=<built checkout> or --tarballs=<dir from --pack>"
+    );
   }
   if (tarballs && pack) {
     throw new Error("--tarballs and --pack exclude each other");

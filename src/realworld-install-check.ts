@@ -54,7 +54,7 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
       console.error(`- ${problem}`);
     }
     console.error(
-      "Reinstall it with `pnpm --filter @native-dom/bench bench:real:install` (see realworld-install.ts for its sources)."
+      "Reinstall it with `pnpm bench:real:install` (see realworld-install.ts for its sources)."
     );
     process.exit(1);
   }
@@ -76,7 +76,7 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
     console.error(debugBindingWarning(binding));
     if (!allowDebug) {
       console.error(
-        "Rebuild it with `pnpm --filter @native-dom/native-core build:native` and reinstall with `pnpm --filter @native-dom/bench bench:real:install`, or pass --allow-debug-binding to run anyway."
+        "Rebuild it in the native-dom checkout with `pnpm --filter @native-dom/native-core build:native` and reinstall with `pnpm bench:real:install`, or pass --allow-debug-binding to run anyway."
       );
       process.exit(1);
     }

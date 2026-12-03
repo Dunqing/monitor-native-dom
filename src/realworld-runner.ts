@@ -93,27 +93,9 @@ export interface RuntimeProfile {
   };
 }
 export const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
-export const phaseReporter = join(
-  projectRoot,
-  "packages",
-  "bench",
-  "src",
-  "realworld-phase-reporter.ts"
-);
-export const cpuProfileExit = join(
-  projectRoot,
-  "packages",
-  "bench",
-  "src",
-  "realworld-cpu-prof-exit.cjs"
-);
-export const jestCpuProfile = join(
-  projectRoot,
-  "packages",
-  "bench",
-  "src",
-  "realworld-jest-cpu-prof.cjs"
-);
+export const phaseReporter = join(projectRoot, "src", "realworld-phase-reporter.ts");
+export const cpuProfileExit = join(projectRoot, "src", "realworld-cpu-prof-exit.cjs");
+export const jestCpuProfile = join(projectRoot, "src", "realworld-jest-cpu-prof.cjs");
 
 // Suites whose upstream config cannot select the environment through
 // --environment get a config of their own from benchmarks/realworld-configs,
