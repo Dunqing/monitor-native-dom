@@ -114,7 +114,7 @@ Vuetify is on Vitest 4.1 at its pin, so its setup script moves it to Vitest 5.1.
 
 When wiring up another project:
 
-- `nativeDomBrowser()` keeps a project's own `test.environment`, so a config that sets `jsdom` for a jsdom mode runs in jsdom. Drop it, and check that one test sees Chromium's `navigator.userAgent`.
+- `nativeDomBrowser()` replaces a project's own `test.environment` unless it names native-dom's, so a config that sets `jsdom` for a jsdom mode still runs on native-dom. Check that one test sees Chromium's `navigator.userAgent`.
 - Keep the project's `browser` block in the config the plugin sees: it turns the block off itself, and Solid's Vite plugin defaults the environment to jsdom when `browser.enabled` is missing.
 - A testing library that the suite imports as an external CommonJS package loads its own copy of the framework through Node, where Chromium's pre-bundle has one. base-ui-solid needs `@solidjs/testing-library` in `server.deps.inline`, or the components it renders get no delegated events.
 - A custom command that starts a Vite server in the worker needs Node's timers: the package's window timers return integer ids, which have no `unref()`.
