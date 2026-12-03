@@ -10,7 +10,7 @@ unit.test.typecheck = { enabled: false };
 // label, and packages/lexical-devtools needs the tsconfig WXT generates in a
 // postinstall step that --ignore-scripts skips. The CLI's --exclude does not
 // reach projects, so they are left out here, as is the suite's excludedFiles
-// entry in packages/bench/src/realworld.ts (LexicalElementNode.test.tsx).
+// entry in packages/bench/src/realworld-suites.ts (LexicalElementNode.test.tsx).
 unit.test.exclude = [
   ...unit.test.exclude,
   "packages/lexical-y/**",

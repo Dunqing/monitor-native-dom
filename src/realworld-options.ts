@@ -1,0 +1,223 @@
+// bench:real's command-line options, parsed once on import, and suite selection.
+
+import { resolve } from "node:path";
+import {
+  type DomEnvironment,
+  type Ecosystem,
+  type Suite,
+  allDomEnvironments,
+  domEnvironments,
+  suites
+} from "./realworld-suites.js";
+
+export const options = parseArguments(process.argv.slice(2));
+
+export function selectSuites(names: string[]): Suite[] {
+  const byName = new Set(names);
+  const found = suites.filter((suite) => {
+    if (byName.size > 0 && !byName.has(suite.name)) {
+      return false;
+    }
+    if (suite.tier === "apps" && byName.size === 0 && !options.includeApps) {
+      return false;
+    }
+    if (
+      byName.size === 0 &&
+      options.ecosystems.length === 0 &&
+      !options.includeExtended &&
+      suite.tier === "extended"
+    ) {
+      return false;
+    }
+    if (options.ecosystems.length > 0 && !options.ecosystems.includes(suite.ecosystem)) {
+      return false;
+    }
+    return true;
+  });
+  const missing = [...byName].filter((name) => !suites.some((suite) => suite.name === name));
+  if (missing.length > 0) {
+    throw new Error(
+      `Unknown suite(s): ${missing.join(", ")}. Known suites: ${suites.map((suite) => suite.name).join(", ")}`
+    );
+  }
+  return found;
+}
+
+export function parseArguments(args: string[]): {
+  runs: number;
+  warmupRuns: number;
+  suiteNames: string[];
+  ecosystems: Ecosystem[];
+  domEnvironments: DomEnvironment[];
+  includeExtended: boolean;
+  includeApps: boolean;
+  json: boolean;
+  list: boolean;
+  runtimeProfile: boolean;
+  /** Adds CPU-profiled runs that measure each DOM library's own cost. */
+  ownCost: boolean;
+  ownCostRuns: number;
+  /** Jest suites: runs each profiled run as N consecutive --shard runs. */
+  jestShards: number;
+  keepProfiles: boolean;
+  allowDebugBinding: boolean;
+  /** Lays out native-dom windows (NATIVE_DOM_LAYOUT=1); needs a layout binding. */
+  layout: boolean;
+  /** A JSON file of extra tests to skip per suite in this run; see skippedTests. */
+  skipTests: string | undefined;
+  env: Record<string, string>;
+} {
+  const parsed = {
+    runs: 5,
+    warmupRuns: 1,
+    suiteNames: [] as string[],
+    ecosystems: [] as Ecosystem[],
+    domEnvironments: ["native-dom"] as DomEnvironment[],
+    includeExtended: false,
+    includeApps: false,
+    json: false,
+    list: false,
+    runtimeProfile: false,
+    ownCost: false,
+    ownCostRuns: 1,
+    jestShards: 1,
+    keepProfiles: false,
+    allowDebugBinding: false,
+    layout: false,
+    skipTests: undefined as string | undefined,
+    env: {} as Record<string, string>
+  };
+
+  for (const arg of args) {
+    if (arg === "--") {
+      continue;
+    }
+    if (arg === "--json") {
+      parsed.json = true;
+      continue;
+    }
+    if (arg === "--extended") {
+      parsed.includeExtended = true;
+      continue;
+    }
+    if (arg === "--apps") {
+      parsed.includeApps = true;
+      continue;
+    }
+    if (arg === "--compare") {
+      parsed.domEnvironments = [...domEnvironments];
+      continue;
+    }
+    if (arg === "--list") {
+      parsed.list = true;
+      continue;
+    }
+    if (arg === "--allow-debug-binding") {
+      parsed.allowDebugBinding = true;
+      continue;
+    }
+    if (arg === "--runtime-profile") {
+      parsed.runtimeProfile = true;
+      continue;
+    }
+    if (arg === "--own-cost") {
+      parsed.ownCost = true;
+      continue;
+    }
+    if (arg === "--keep-profiles") {
+      parsed.keepProfiles = true;
+      continue;
+    }
+    if (arg === "--layout") {
+      parsed.layout = true;
+      continue;
+    }
+    const [name, value] = splitOption(arg);
+    switch (name) {
+      case "--runs":
+        parsed.runs = positiveInteger(value, "--runs");
+        break;
+      case "--jest-shards":
+        parsed.jestShards = positiveInteger(value, "--jest-shards");
+        break;
+      case "--own-cost-runs":
+        parsed.ownCost = true;
+        parsed.ownCostRuns = positiveInteger(value, "--own-cost-runs");
+        break;
+      case "--warmup":
+        parsed.warmupRuns = positiveInteger(value, "--warmup");
+        break;
+      case "--suite":
+        parsed.suiteNames.push(...value.split(",").filter(Boolean));
+        break;
+      case "--ecosystem":
+        parsed.ecosystems.push(...parseEcosystems(value));
+        break;
+      case "--dom":
+        parsed.domEnvironments = parseDomEnvironments(value);
+        break;
+      case "--skip-tests":
+        parsed.skipTests = resolve(value);
+        break;
+      case "--env": {
+        const separator = value.indexOf("=");
+        if (separator === -1) {
+          throw new Error("--env expects KEY=VALUE");
+        }
+        parsed.env[value.slice(0, separator)] = value.slice(separator + 1);
+        break;
+      }
+      default:
+        throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+
+  return parsed;
+}
+
+export function parseDomEnvironments(value: string): DomEnvironment[] {
+  const valid = new Set<DomEnvironment>(allDomEnvironments);
+  const parsed = value
+    .split(",")
+    .filter(Boolean)
+    .map((dom) => {
+      if (!valid.has(dom as DomEnvironment)) {
+        throw new Error(
+          `Unknown DOM environment: ${dom}. Known environments: ${[...valid].join(", ")}`
+        );
+      }
+      return dom as DomEnvironment;
+    });
+  if (parsed.length === 0) {
+    throw new Error("--dom expects at least one environment");
+  }
+  return [...new Set(parsed)];
+}
+
+export function parseEcosystems(value: string): Ecosystem[] {
+  const valid = new Set<Ecosystem>(["react", "vue", "solid", "svelte", "lit", "non-ui"]);
+  return value
+    .split(",")
+    .filter(Boolean)
+    .map((ecosystem) => {
+      if (!valid.has(ecosystem as Ecosystem)) {
+        throw new Error(
+          `Unknown ecosystem: ${ecosystem}. Known ecosystems: ${[...valid].join(", ")}`
+        );
+      }
+      return ecosystem as Ecosystem;
+    });
+}
+
+export function splitOption(arg: string): [string, string] {
+  const separator = arg.indexOf("=");
+  return separator === -1 ? [arg, ""] : [arg.slice(0, separator), arg.slice(separator + 1)];
+}
+
+export function positiveInteger(value: string | undefined, name: string): number {
+  const numeric = Number(value);
+  if (!Number.isInteger(numeric) || numeric < 0) {
+    throw new Error(`${name} expects a non-negative integer`);
+  }
+  return numeric;
+}

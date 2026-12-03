@@ -70,7 +70,7 @@ The GitHub Actions CodSpeed workflow builds the native core first, then runs thi
 
 ## Real-World Harness
 
-`src/realworld.ts` expects external repositories under:
+`src/realworld.ts` (suite catalog in `src/realworld-suites.ts`) expects external repositories under:
 
 ```sh
 /tmp/native-dom-realworld
