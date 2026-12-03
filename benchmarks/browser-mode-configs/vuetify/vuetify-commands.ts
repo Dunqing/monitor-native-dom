@@ -5,6 +5,7 @@
 import { __INTERNAL } from "vitest/internal/browser";
 // @ts-ignore installed outside the checkout; resolved through the package's exports
 import {
+  cdpSession,
   clickAtPoint,
   hitsElement,
   nativeWindowApi,
@@ -48,8 +49,14 @@ let lockCount = 0;
 let lastLock: Promise<void> = Promise.resolve();
 
 registerCommands({
-  drag() {
-    throw new NeedsBrowserError("commands.drag (CDP touch input at viewport coordinates)");
+  async drag(start: [number, number], ...moves: number[][]) {
+    // Vuetify's command, through the package's in-process CDP session.
+    const touch = (type: string, x: number, y: number) =>
+      cdpSession.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x, y }] });
+    await touch("touchStart", start[0], start[1]);
+    await touch("touchMove", start[0], start[1]);
+    for (const move of moves) await touch("touchMove", move[0], move[1]);
+    await touch("touchEnd", moves.at(-1)![0], moves.at(-1)![1]);
   },
   async click(...args: [string] | [number, number]) {
     if (args.length === 1) {
