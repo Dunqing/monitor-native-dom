@@ -45,9 +45,9 @@ describe("hasUnhandledErrors", () => {
   });
 
   it("reads the summary with colors", () => {
-    expect(hasUnhandledErrors("     Errors  \u001b[1m\u001b[31m1 error\u001b[39m\u001b[22m\n")).toBe(
-      true
-    );
+    expect(
+      hasUnhandledErrors("     Errors  \u001b[1m\u001b[31m1 error\u001b[39m\u001b[22m\n")
+    ).toBe(true);
   });
 
   it("is false without the summary line", () => {
