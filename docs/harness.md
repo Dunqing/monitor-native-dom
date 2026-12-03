@@ -19,6 +19,7 @@ pnpm --filter @native-dom/bench bench:real
 pnpm --filter @native-dom/bench bench:real:extended
 pnpm --filter @native-dom/bench bench:real:raw
 pnpm --filter @native-dom/bench bench:real:install
+pnpm --filter @native-dom/bench bench:real:setup
 pnpm --filter @native-dom/bench bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
@@ -81,6 +82,17 @@ Override that root with:
 NATIVE_DOM_REALWORLD_ROOT=/path/to/repos pnpm --filter @native-dom/bench bench:real
 ```
 
+### Setting up the suites
+
+The suites run in checkouts pinned by full commit in [`benchmarks/realworld-repos.json`](../../benchmarks/realworld-repos.json). `bench:real:setup` clones each under the root and runs its setup script, `benchmarks/realworld-setup/<dir>.sh`, in it with `bash -euo pipefail` and `ROOT` and `DEPS` set. Git-hosted dependencies listed as a checkout's `deps` are cloned under `$NATIVE_DOM_REALWORLD_ROOT/deps` first. A checkout whose pin and script are unchanged since its last successful setup is skipped; `--force` sets it up again, and `--list` lists the checkouts.
+
+```sh
+pnpm --filter @native-dom/bench bench:real:setup                     # every checkout
+pnpm --filter @native-dom/bench bench:real:setup tanstack-query mui  # some
+```
+
+A run warns when a suite's checkout is not at its pin, and the JSON report records each suite's checkout and commit under `checkouts`. To bump a pin, change the commit in `realworld-repos.json`, run `bench:real:setup` for it, and update the suite's known failures.
+
 List tracked suites:
 
 ```sh
@@ -97,7 +109,18 @@ Warmup runs come first, then the measured runs alternate between environments, r
 
 ### Installed native-dom
 
-The harness times native-dom installed from packed packages, as users get it. `bench:real:install` packs `@native-dom/native-core`, `@native-dom/runtime`, and `@native-dom/vitest`, installs them with npm into `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, and copies in the workspace binding. Vitest imports an environment through its module runner, which leaves only modules under `node_modules` to Node. Loaded from the workspace, the runtime resolves to `packages/runtime/dist`, so Vite transforms and evaluates all of it in every worker: on `tldraw-editor` that added about 3.5 s of summed environment time and 7% wall time. Each suite then gets its own copy under `.native-dom-install/suites/<suite>/node_modules`, made of hard links to the install plus a link to the suite's own `vitest`, so the environment's `vitest/...` imports resolve to the suite's Vitest as they would in a project. Vitest imports an environment under `node_modules` through Node, so without that link forked workers fail to load it. Before running, the harness compares the installed JavaScript and release binding with the workspace build and refuses a stale install.
+The harness times native-dom installed from packed packages, as users get it. `bench:real:install` packs `@native-dom/native-core`, `@native-dom/runtime`, `@native-dom/vitest` and `@native-dom/jest-environment`, installs them with npm into `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, and copies in the binding. Vitest imports an environment through its module runner, which leaves only modules under `node_modules` to Node. Loaded from the workspace, the runtime resolves to `packages/runtime/dist`, so Vite transforms and evaluates all of it in every worker: on `tldraw-editor` that added about 3.5 s of summed environment time and 7% wall time. Each suite then gets its own copy under `.native-dom-install/suites/<suite>/node_modules`, made of hard links to the install plus a link to the suite's own `vitest`, so the environment's `vitest/...` imports resolve to the suite's Vitest as they would in a project. Vitest imports an environment under `node_modules` through Node, so without that link forked workers fail to load it.
+
+The packages come from this workspace by default, or from elsewhere:
+
+```sh
+pnpm --filter @native-dom/bench bench:real:install                                  # this workspace, built
+pnpm --filter @native-dom/bench bench:real:install -- --native-dom=/path/to/checkout # another built checkout
+pnpm --filter @native-dom/bench bench:real:install -- --pack=/tmp/nd-packed          # pack a checkout, don't install
+pnpm --filter @native-dom/bench bench:real:install -- --tarballs=/tmp/nd-packed      # install what --pack wrote
+```
+
+A packed directory holds the four tarballs, the binding and `native-dom-source.json` with the commit. The install records its source, the commit and whether the checkout's tracked files were dirty, and the hashes of the files it installed in `.native-dom-install/native-dom-source.json`. Before running, the harness refuses a stale install: files changed since the install, or, for an install from a checkout, JavaScript or a release binding in that checkout that differs from the installed copy. JSON reports record the commit under `nativeBinding.commit`.
 
 ### Release binding check
 
@@ -129,7 +152,29 @@ When a process loads `@native-dom/runtime`, a module load hook hands the runtime
 
 ### Browser-mode suites
 
-Browser-mode projects are not in the harness. To measure one on native-dom, run its own browser project through `@native-dom/vitest/browser` as users do, with the package installed outside the suite and a binding built with `--features layout`. The research branch has the installs, configs, pins and timing scripts: `research/browser-mode/scripts/run-suite.sh <project> package` and `scripts/perf/t58/install.sh` for Vuetify and bits-ui (Vuetify's pin needs `scripts/perf/t161/vitest5.sh` to move it to Vitest 5, and its custom commands need the in-process versions in `scripts/perf/t58/configs/vuetify/vuetify-commands.ts`, or every test is skipped), and `scripts/perf/t146/` (its README has the steps) for Umbraco.UI, Bootstrap, Preact, VueUse and base-ui-solid. The timing scripts run a warmup per side, then rounds rotating Chromium, native-dom and an A/A copy of the same build, on the files that pass on both sides, with tree peak PSS. The latest numbers are in the [shared baseline](#shared-baselines) of 134257f and the root README.
+`bench:browser` runs projects' own Vitest browser-mode tests on native-dom, through `@native-dom/vitest/browser` installed by `bench:real:install`, as users run it, or on Chromium through each project's own browser project (`--mode=native-dom,chromium`). It reports pass counts and the wall time of single runs; it doesn't gate on failures or time anything. The rotating timing scripts (Chromium, native-dom and an A/A copy of the same build, on the files that pass on both sides, with tree peak PSS) are on the research branch (`research/browser-mode/scripts/perf/`), and the latest numbers are in the [shared baseline](#shared-baselines) of 134257f and the root README.
+
+| Project         | Repository and commit            | Runs                                                     |
+| --------------- | -------------------------------- | -------------------------------------------------------- |
+| `vuetify`       | vuetifyjs/vuetify `9a5ca3b9`     | the `browser` project of `packages/vuetify`, on Vitest 5 |
+| `bits-ui`       | huntabyte/bits-ui `951affd8`     | the `browser` project of `tests`, without retries        |
+| `umbraco-ui`    | umbraco/Umbraco.UI `7aa90326`    | the root browser tests (Lit)                             |
+| `bootstrap`     | twbs/bootstrap `ace67b72`        | `js/tests`, without `collapse.spec.js`                   |
+| `preact`        | preactjs/preact `05d9e9bf`       | the `1 (chromium)` project                               |
+| `vueuse`        | vueuse/vueuse `6680e578`         | the `browser (chromium)` project, in its own checkout    |
+| `base-ui-solid` | ZerNico/base-ui-solid `7110af2c` | the `base-ui-solid` and `@base-ui-solid/utils` projects  |
+
+```sh
+pnpm --filter @native-dom/bench bench:real:setup vuetify bits-ui umbraco-ui bootstrap preact vueuse-browser base-ui-solid
+(cd packages/native-core && pnpm exec napi build --platform --release --features layout)
+pnpm -r --filter @native-dom/runtime --filter @native-dom/vitest build
+pnpm --filter @native-dom/bench bench:real:install
+pnpm --filter @native-dom/bench bench:browser -- --project=preact,vueuse --mode=native-dom,chromium
+```
+
+The binding needs the `layout` feature. Each project gets its own copy of the install, with links to its `vitest`, `@vitest/browser-playwright` and `@vitest/browser`, and its own `fsModuleCachePath`. The native-dom configs, `benchmarks/browser-mode-configs/<project>/`, are copied into the checkout before its runs. In Chromium mode each project's Playwright needs its own headless shell revision; `--playwright-browsers=/opt/pw-browsers` links every revision the projects expect to the newest headless shell there, as in a cloud container. Run logs are in `tmp/browser-mode/`.
+
+Vuetify is on Vitest 4.1 at its pin, so its setup script moves it to Vitest 5.1.2 and drops its `@vitest/browser` patch, and its custom commands need the in-process versions in `vuetify-commands.ts`, or every test is skipped. Bootstrap's `collapse.spec.js` recurses until the stack overflows on native-dom, and the whole run never ends, so it is left out in both modes.
 
 When wiring up another project:
 
@@ -169,11 +214,7 @@ pnpm bench:real:guard -- --report /tmp/realworld.json --suite tanstack-solid-que
 The `tldraw-editor` and `tldraw-ui` suites (extended tier) run tldraw at commit `9a831f6d`. Both packages use jsdom by default; the harness overrides it with `--environment` for each DOM.
 
 ```sh
-cd /tmp/native-dom-realworld
-git clone https://github.com/tldraw/tldraw
-cd tldraw
-git checkout 9a831f6d
-corepack pnpm install --frozen-lockfile --ignore-scripts
+pnpm --filter @native-dom/bench bench:real:setup tldraw
 ```
 
 - `tldraw-editor` runs `packages/editor`. Three `TLLocalSyncClient.test.ts` tests spy on `window.alert`, which happy-dom does not define, and are known failures; native-dom and jsdom pass them.
@@ -189,9 +230,7 @@ pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-
 `nuxt-ui` runs nuxt/ui at `657697d` and only its `vue` test project, which uses happy-dom upstream, so it compares native-dom with happy-dom. Its snapshots were recorded under happy-dom; the snapshot tests native-dom fails, mostly from deliberate serialization differences, are listed in `benchmarks/realworld-known-failures/nuxt-ui.json`. `tanstack-react-query` and `tanstack-solid-query` run TanStack/query at `635aad6` and compare all three environments, with typecheck turned off.
 
 ```sh
-cd /tmp/native-dom-realworld
-git clone https://github.com/nuxt/ui nuxt-ui && (cd nuxt-ui && git checkout 657697d && corepack pnpm install --frozen-lockfile --ignore-scripts && corepack pnpm run dev:prepare)
-git clone https://github.com/TanStack/query tanstack-query && (cd tanstack-query && git checkout 635aad6 && corepack pnpm install --frozen-lockfile --ignore-scripts)
+pnpm --filter @native-dom/bench bench:real:setup nuxt-ui tanstack-query
 ```
 
 ### Element Plus and Reka UI
@@ -199,9 +238,7 @@ git clone https://github.com/TanStack/query tanstack-query && (cd tanstack-query
 `element-plus` runs element-plus/element-plus at `d97102f4`, and `reka-ui-core` runs unovue/reka-ui at `0f0dfe60` in `packages/core`. Both use jsdom by default and Vitest 5, and compare all three environments.
 
 ```sh
-cd /tmp/native-dom-realworld
-git clone https://github.com/element-plus/element-plus && (cd element-plus && git checkout d97102f4 && corepack pnpm install --frozen-lockfile --ignore-scripts)
-git clone https://github.com/unovue/reka-ui && (cd reka-ui && git checkout 0f0dfe60 && corepack pnpm install --frozen-lockfile --ignore-scripts)
+pnpm --filter @native-dom/bench bench:real:setup element-plus reka-ui
 ```
 
 Their `knownFailures` list native-dom's and happy-dom's failures at those commits; jsdom passes every test. `element-plus` also excludes the select and autocomplete test files, which pin happy-dom in a docblock and would run it under every label, and, in runs that include happy-dom, the avatar and image test files, whose image mock fails in an `afterAll` hook on happy-dom.
@@ -219,12 +256,7 @@ These suites are in the extended tier. Each is pinned to a commit, installed wit
 | `mantine`      | mantinedev/mantine `49e2bcbf` | every Jest test, `--testEnvironment` per environment        | all three             |
 
 ```sh
-cd /tmp/native-dom-realworld
-git clone https://github.com/mui/material-ui mui && (cd mui && git checkout a26374c0ffa5e7e574ca2bea93fe6770d414bfe3 && corepack pnpm install --frozen-lockfile --ignore-scripts)
-git clone https://github.com/facebook/lexical && (cd lexical && git checkout b753a6ad65674e06784459fb7e63bdd2b1850788 && corepack pnpm install --frozen-lockfile --ignore-scripts)
-git clone https://github.com/vueuse/vueuse && (cd vueuse && git checkout 6680e578f1499c2071dcbf2c8e94dd0aa235745c && corepack pnpm install --frozen-lockfile --ignore-scripts)
-git clone https://github.com/ariakit/ariakit && (cd ariakit && git checkout 5ad09adbacaeedf770ff40c395d2e7285b28db7c && corepack pnpm install --frozen-lockfile --ignore-scripts)
-git clone https://github.com/mantinedev/mantine && (cd mantine && git checkout 49e2bcbfe10f2b231370cd7761d7e777dcca5f16 && corepack yarn install --immutable)
+pnpm --filter @native-dom/bench bench:real:setup mui lexical vueuse ariakit mantine
 ```
 
 - happy-dom's failures in `mui-material`, `lexical`, `mantine`, `element-plus`, `reka-ui-core` and `tldraw-ui` are known failures in `benchmarks/realworld-known-failures`, in groups whose reason starts with "fails on happy-dom" and whose `doms` is `["happy-dom"]`, so a comparison runs the same tests in all three environments and a native-dom-only run still runs them. Lexical's happy-dom runs take about five times native-dom's wall time, and `LexicalElementNode.test.tsx` crashes happy-dom's worker with a V8 fatal error (a `WeakRef` check, Node 22) after its tests pass, so it is in lexical's `excludedFiles` for runs that include happy-dom.
@@ -244,17 +276,16 @@ The suites above are libraries. The `apps` tier holds large open-source applicat
 | `n8n`         | n8n-io/n8n `0aa1436b`             | Sustainable Use License             | `packages/frontend/editor-ui` (Vue 3), 1654 files, 27,945 tests | Vitest 5.0.1; jsdom upstream                          | all three         |
 | `element-web` | element-hq/element-web `2673d3f7` | AGPL-3.0 or GPL-3.0 (or commercial) | `apps/web` unit tests (React 19), 813 files, 8475 tests         | Vitest 5.1.2; happy-dom 21 upstream                   | all three         |
 
-Install them with:
+Set them up with:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:apps:install            # all of them
-pnpm --filter @native-dom/bench bench:real:apps:install directus   # one
+pnpm --filter @native-dom/bench bench:real:setup gitbutler directus mattermost n8n element-web
 ```
 
-`scripts/realworld-apps-install.sh` clones each app at its pin, installs it with its own lockfile and `--ignore-scripts`, and runs the steps its tests need:
+Their setup scripts in `benchmarks/realworld-setup` install each app with its own lockfile and `--ignore-scripts`, and run the steps its tests need:
 
 - `gitbutler` and `directus` move Vitest to 5.1.2 in their `pnpm-workspace.yaml` catalogs, as only Vitest 5 is supported, and build the workspace packages the app imports from their output. GitButler's `devEngines` makes its pnpm run the tests on Node 24.23, which it downloads; Directus asks for Node 26 but its app tests run on Node 22, so the install turns `engine-strict` off.
-- `n8n` and `element-web` have git-hosted dependencies (wa-sqlite; matrix-js-sdk and element-call's ESLint plugin), which their lockfiles fetch as tarballs from `codeload.github.com`. The cloud container's proxy refuses those tarballs (HTTP 403) for repositories that aren't attached to the session, so the script clones each at the commit the lockfile pins into `$NATIVE_DOM_REALWORLD_ROOT/deps` and points the dependency at that directory (`file:`) in the harness copy. matrix-js-sdk is built first, as a git-hosted install's `prepare` script would. n8n installs only the editor and the workspace packages it imports, with `engine-strict` off (it asks for Node 26), and builds them; Element Web builds its workspace packages with its `test:unit:prepare` target.
+- `n8n` and `element-web` have git-hosted dependencies (wa-sqlite; matrix-js-sdk and element-call's ESLint plugin), which their lockfiles fetch as tarballs from `codeload.github.com`. The cloud container's proxy refuses those tarballs (HTTP 403) for repositories that aren't attached to the session, so `realworld-repos.json` lists each as a dep at the commit the lockfile pins, which `bench:real:setup` clones into `$NATIVE_DOM_REALWORLD_ROOT/deps`, and the setup script points the dependency at that directory (`file:`) in the harness copy. matrix-js-sdk is built first, as a git-hosted install's `prepare` script would. n8n installs only the editor and the workspace packages it imports, with `engine-strict` off (it asks for Node 26), and builds them; Element Web builds its workspace packages with its `test:unit:prepare` target.
 - `mattermost` installs with npm 11.6.2, whose lockfile format it uses, with `engine-strict` off (it pins Node 24.11.1), then runs its postinstall, which applies its `patch-package` patches and builds the platform packages.
 
 Notes on each suite:
@@ -264,7 +295,7 @@ Notes on each suite:
 - `mattermost` maps the config's `testEnvironmentOptions.url` for native-dom, whose Jest environment reads `nativeDom.url`. It has no happy-dom command: `@happy-dom/jest-environment` 20.9.0 fails 8343 of 18,512 tests in 896 of 1371 files (no `window.alert` or `Notification`, and console errors that the project's setup turns into failures). Two AppsForm tests run in place (`runInPlace`): their act() warnings move to the next test when one is skipped. `syntax_highlighting_large_input.test.ts` is excluded: its tests are CPU time budgets, which fail under load in either environment. jsdom passes every other test. `--own-cost` measures it with Jest's rotating in-process profiles (see [Own cost](#own-cost)); its profiled runs take 10 to 13 minutes per environment. Its native-dom workers peak at about 8.6 GB of PSS against jsdom's 5.4 GB, so give it a 16 GB machine.
 
 - `n8n` leaves out `Canvas.test.ts`, which pins jsdom in a docblock. Under happy-dom it also leaves out `ExpressionOutput.test.ts` and `ParameterInput.test.ts`: happy-dom 20.9's `MutationObserver` reads private fields on `this` and throws when CodeMirror calls it through a Vue proxy, an unhandled error that fails the run. Its known failures are in `benchmarks/realworld-known-failures/n8n.json`.
-- `element-web` runs the "unit" project of `apps/web` through `benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts`. Upstream, the project's environment is node and 697 files pick happy-dom in a docblock, which would override the harness's environment, so the install script turns those docblocks into a `// native-dom-realworld: dom` marker; the config runs the marked files in the harness's environment and the other 116 on node, and leaves out the two files that pin jsdom. It runs happy-dom with its own happy-dom 21 (`ownHappyDom`). Under jsdom, `EditWysiwygComposer.test.tsx` loops until React's update-depth limit and then exits the worker, which ends the run, so the config leaves it out under jsdom only. Some files set happy-dom options in a docblock, which only happy-dom reads; three of them fail elsewhere because of it (a document URL, a user agent). Its known failures are in `benchmarks/realworld-known-failures/element-web.json`.
+- `element-web` runs the "unit" project of `apps/web` through `benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts`. Upstream, the project's environment is node and 697 files pick happy-dom in a docblock, which would override the harness's environment, so the setup script turns those docblocks into a `// native-dom-realworld: dom` marker; the config runs the marked files in the harness's environment and the other 116 on node, and leaves out the two files that pin jsdom. It runs happy-dom with its own happy-dom 21 (`ownHappyDom`). Under jsdom, `EditWysiwygComposer.test.tsx` loops until React's update-depth limit and then exits the worker, which ends the run, so the config leaves it out under jsdom only. Some files set happy-dom options in a docblock, which only happy-dom reads; three of them fail elsewhere because of it (a document URL, a user agent). Its known failures are in `benchmarks/realworld-known-failures/element-web.json`.
 
 The known-failure files group each app's native-dom failures into native-dom gaps, Chromium behavior the tests' expectations differ from, and tests calibrated to jsdom or happy-dom, each checked against Playwright's Chromium 158.
 

@@ -1,6 +1,7 @@
 // Where the real-world harness installs native-dom, and checks that the
-// installed copy still matches the workspace build.
+// installed copy still matches what it was installed from.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   closeSync,
   copyFileSync,
@@ -9,6 +10,7 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
+  readFileSync,
   readlinkSync,
   readSync,
   realpathSync,
@@ -32,7 +34,6 @@ export const nativeDomPackages = [
 export const installedModules = join(nativeDomInstallRoot, "node_modules");
 export const installedNativeCore = join(installedModules, "@native-dom", "native-core");
 export const installedRuntime = join(installedModules, "@native-dom", "runtime");
-export const workspaceNativeCore = join(projectRoot, "packages", "native-core");
 export const nativeDomVitestEnvironment = join(
   installedModules,
   "@native-dom",
@@ -73,25 +74,98 @@ const happyDomJestPeers = [
 ];
 
 /**
- * Lists the differences between the installed packages' JavaScript and the
- * workspace build, which mean the install is stale. The binding is compared
- * separately, because check and test replace the workspace binding with a
- * debug build that must not be timed.
+ * Where an install came from (see realworld-install.ts), with the hashes of
+ * the files it installed: the packages' JavaScript and the binding.
+ */
+export interface InstallSource {
+  kind: "checkout" | "tarballs";
+  path: string;
+  commit?: string;
+  dirty?: boolean;
+  files: Record<string, string>;
+}
+
+export const installSourceFile = join(nativeDomInstallRoot, "native-dom-source.json");
+
+export function readInstallSource(): InstallSource | undefined {
+  return existsSync(installSourceFile)
+    ? (JSON.parse(readFileSync(installSourceFile, "utf8")) as InstallSource)
+    : undefined;
+}
+
+/** The commit of a native-dom checkout, and whether tracked files changed. */
+export function checkoutCommit(checkout: string): { commit?: string; dirty?: boolean } {
+  try {
+    const git = (args: string[]) =>
+      execFileSync("git", ["-C", checkout, ...args], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"]
+      }).trim();
+    return {
+      commit: git(["rev-parse", "HEAD"]),
+      dirty: git(["status", "--porcelain", "--untracked-files=no"]) !== ""
+    };
+  } catch {
+    return {};
+  }
+}
+
+const installedJavaScriptPackages = ["runtime", "vitest", "jest-environment"];
+
+/** Hashes of the installed packages' JavaScript and bindings, by path in node_modules. */
+export function installedFileHashes(): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const name of installedJavaScriptPackages) {
+    const dist = join(installedModules, "@native-dom", name, "dist");
+    for (const file of listJavaScript(dist)) {
+      files[`@native-dom/${name}/dist/${file}`] = hashFile(join(dist, file));
+    }
+  }
+  for (const file of readdirSync(installedNativeCore).filter((name) => name.endsWith(".node"))) {
+    files[`@native-dom/native-core/${file}`] = hashFile(join(installedNativeCore, file));
+  }
+  return files;
+}
+
+/**
+ * Lists what makes the install stale: files changed since it was installed,
+ * and, for an install from a checkout, differences between the installed
+ * packages' JavaScript and that checkout's build. The binding is compared with
+ * the checkout's separately (bindingDiffersFrom), because check and test
+ * replace the workspace binding with a debug build that must not be timed.
  */
 export function staleInstalledFiles(): string[] {
   if (!existsSync(installedRuntime)) {
     return [`${nativeDomInstallRoot} is missing`];
   }
+  const source = readInstallSource();
+  if (!source) {
+    return [`${installSourceFile} is missing`];
+  }
   const stale: string[] = [];
-  for (const name of ["runtime", "vitest", "jest-environment"]) {
-    const installed = join(installedModules, "@native-dom", name, "dist");
-    const workspace = join(projectRoot, "packages", name, "dist");
-    const installedFiles = new Set(listJavaScript(installed));
-    for (const file of listJavaScript(workspace)) {
+  const installed = installedFileHashes();
+  for (const [file, hash] of Object.entries(source.files)) {
+    if (installed[file] !== hash) {
+      stale.push(`${file} changed since it was installed`);
+    }
+  }
+  for (const file of Object.keys(installed)) {
+    if (!(file in source.files)) {
+      stale.push(`${file} was added after the install`);
+    }
+  }
+  if (source.kind !== "checkout") {
+    return stale;
+  }
+  for (const name of installedJavaScriptPackages) {
+    const installedDist = join(installedModules, "@native-dom", name, "dist");
+    const checkoutDist = join(source.path, "packages", name, "dist");
+    const installedFiles = new Set(listJavaScript(installedDist));
+    for (const file of listJavaScript(checkoutDist)) {
       if (!installedFiles.has(file)) {
         stale.push(`@native-dom/${name}/dist/${file} is not installed`);
-      } else if (!sameContents(join(installed, file), join(workspace, file))) {
-        stale.push(`@native-dom/${name}/dist/${file} differs from the workspace build`);
+      } else if (!sameContents(join(installedDist, file), join(checkoutDist, file))) {
+        stale.push(`@native-dom/${name}/dist/${file} differs from the build in ${source.path}`);
       }
     }
   }
@@ -142,16 +216,25 @@ export function inspectInstalledBinding(): { path: string; features: string[] } 
   return JSON.parse(output) ?? undefined;
 }
 
-/** Whether the workspace binding is a newer build than the installed one. */
-export function bindingDiffersFrom(installedBinding: string) {
-  const workspaceBinding = join(
-    workspaceNativeCore,
-    relative(installedNativeCore, installedBinding)
-  );
-  if (!existsSync(workspaceBinding) || isDebugBinding(workspaceBinding)) {
+/**
+ * Whether the checkout the install came from has a newer release binding than
+ * the installed one. An install from tarballs has nothing to compare with.
+ */
+export function bindingDiffersFrom(installedBinding: string): boolean {
+  const source = readInstallSource();
+  if (source?.kind !== "checkout") {
     return false;
   }
-  return !sameContents(installedBinding, workspaceBinding);
+  const checkoutBinding = join(
+    source.path,
+    "packages",
+    "native-core",
+    relative(installedNativeCore, installedBinding)
+  );
+  if (!existsSync(checkoutBinding) || isDebugBinding(checkoutBinding)) {
+    return false;
+  }
+  return !sameContents(installedBinding, checkoutBinding);
 }
 
 /**
@@ -169,16 +252,25 @@ export function bindingDiffersFrom(installedBinding: string) {
 export function linkNativeDomForSuite(
   suiteName: string,
   suiteCwd: string,
-  runnerPackage: "vitest" | "jest-environment-node" = "vitest"
+  runnerPackages: string | string[] = "vitest"
 ): string {
   const modules = join(nativeDomInstallRoot, "suites", suiteName, "node_modules");
   rmSync(modules, { recursive: true, force: true });
   linkTree(join(installedModules, "@native-dom"), join(modules, "@native-dom"));
-  const runner = findPackage(suiteCwd, runnerPackage);
-  if (!runner) {
-    throw new Error(`Could not find ${runnerPackage} from ${suiteCwd}`);
+  const found: string[] = [];
+  for (const name of typeof runnerPackages === "string" ? [runnerPackages] : runnerPackages) {
+    // A package the suite doesn't depend on directly, such as @vitest/browser
+    // under @vitest/browser-playwright, resolves from the ones found before it.
+    const runner =
+      findPackage(suiteCwd, name) ??
+      found.map((directory) => findPackage(directory, name)).find(Boolean);
+    if (!runner) {
+      throw new Error(`Could not find ${name} from ${suiteCwd}`);
+    }
+    found.push(runner);
+    mkdirSync(dirname(join(modules, name)), { recursive: true });
+    symlinkSync(runner, join(modules, name), "dir");
   }
-  symlinkSync(runner, join(modules, runnerPackage), "dir");
   return modules;
 }
 
@@ -295,6 +387,24 @@ function sameContents(left: string, right: string): boolean {
   } finally {
     closeSync(leftFd);
     closeSync(rightFd);
+  }
+}
+
+function hashFile(path: string): string {
+  const hash = createHash("sha256");
+  const chunk = Buffer.allocUnsafe(chunkBytes);
+  const fd = openSync(path, "r");
+  try {
+    for (let position = 0; ;) {
+      const read = readSync(fd, chunk, 0, chunkBytes, position);
+      if (read === 0) {
+        return hash.digest("hex");
+      }
+      hash.update(chunk.subarray(0, read));
+      position += read;
+    }
+  } finally {
+    closeSync(fd);
   }
 }
 

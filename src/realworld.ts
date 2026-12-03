@@ -33,10 +33,13 @@ import {
   nativeDomJestEnvironment,
   nativeDomVitestEnvironment,
   projectRoot,
+  readInstallSource,
   realworldRoot,
   staleInstalledFiles,
   suiteInstallPath
 } from "./realworld-native-dom.js";
+import { parseTestCounts, type TestCounts } from "./realworld-output.js";
+import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
 
 type Ecosystem = "react" | "vue" | "solid" | "svelte" | "lit" | "non-ui";
 // "apps" suites are large open-source applications rather than libraries. They
@@ -155,6 +158,11 @@ interface NativeBinding {
   profile: "release" | "debug";
   /** Optional Cargo features of the build; see inspectInstalledBinding. */
   features: string[];
+  /** The native-dom commit the install came from, and whether its tree was dirty. */
+  commit?: string;
+  dirty?: boolean;
+  /** The checkout or tarball directory it was installed from. */
+  source?: string;
 }
 
 interface RunResult {
@@ -163,6 +171,8 @@ interface RunResult {
   index: number;
   exitCode: number | null;
   wallMs: number;
+  /** The runner's test counts, when it printed them. */
+  tests?: TestCounts;
   durationMs?: number;
   transformMs?: number;
   setupMs?: number;
@@ -1285,11 +1295,24 @@ if (options.layout && !nativeBinding?.features.includes("layout")) {
 }
 const results: RunResult[] = [];
 const ownCostRuns: OwnCostRun[] = [];
+const realworldRepos = readRealworldRepos();
+const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
 
 for (const suite of selectedSuites) {
   if (!existsSync(suite.cwd)) {
-    console.warn(`skip ${suite.name}: missing ${suite.cwd}`);
+    console.warn(
+      `skip ${suite.name}: missing ${suite.cwd}; set it up with \`pnpm --filter @native-dom/bench bench:real:setup\``
+    );
     continue;
+  }
+  const checkout = suiteCheckout(suite.cwd, realworldRepos);
+  if (checkout) {
+    checkouts[suite.name] = checkout;
+    if (!checkout.pinned) {
+      console.warn(
+        `${suite.name}: ${checkout.dir} is at ${checkout.commit ?? "an unknown commit"}, not the commit benchmarks/realworld-repos.json pins`
+      );
+    }
   }
 
   const doms = options.domEnvironments.filter((dom) => {
@@ -1450,6 +1473,7 @@ if (results.length > 0) {
       JSON.stringify(
         {
           nativeBinding,
+          checkouts,
           results,
           summaries: summarizeSuites(results),
           ...(options.ownCost
@@ -1474,8 +1498,8 @@ if (nativeBinding?.profile === "debug") {
 }
 
 // The harness times native-dom installed from packed packages, as users get
-// it (see realworld-install.ts), so first check that the install matches the
-// workspace build.
+// it (see realworld-install.ts), so first check that the install matches what
+// it was installed from.
 //
 // It then checks the binding that the installed @native-dom/runtime loads. A
 // debug build can be 30% slower on real suites, which is enough to reverse a
@@ -1486,25 +1510,31 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
   const installed = stale.length === 0 ? inspectInstalledBinding() : undefined;
   const path = installed?.path;
   if (path && bindingDiffersFrom(path)) {
-    stale.push(`${path} differs from the workspace release binding`);
+    stale.push(`${path} differs from the release binding in ${readInstallSource()?.path}`);
   }
   if (stale.length > 0) {
     console.error(`The native-dom install in ${nativeDomInstallRoot} is stale:`);
     for (const problem of stale.slice(0, 5)) {
       console.error(`- ${problem}`);
     }
-    console.error("Reinstall it with `pnpm --filter @native-dom/bench bench:real:install`.");
+    console.error(
+      "Reinstall it with `pnpm --filter @native-dom/bench bench:real:install` (see realworld-install.ts for its sources)."
+    );
     process.exit(1);
   }
   if (!path) {
     throw new Error("Could not locate the native-dom binding loaded by @native-dom/runtime");
   }
   const bytes = statSync(path).size;
+  const source = readInstallSource();
   const binding: NativeBinding = {
     path,
     bytes,
     profile: isDebugBinding(path) ? "debug" : "release",
-    features: installed?.features ?? []
+    features: installed?.features ?? [],
+    commit: source?.commit,
+    dirty: source?.dirty,
+    source: source?.path
   };
   if (binding.profile === "debug") {
     console.error(debugBindingWarning(binding));
@@ -1519,7 +1549,12 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
     const layout = binding.features.includes("layout")
       ? `, layout ${layoutEnabled() ? "on" : "off"}`
       : "";
-    console.log(`native-dom binding: ${path} (${formatBytes(bytes)}, release${features}${layout})`);
+    const commit = binding.commit
+      ? `, ${binding.commit.slice(0, 10)}${binding.dirty ? " dirty" : ""}`
+      : "";
+    console.log(
+      `native-dom binding: ${path} (${formatBytes(bytes)}, release${features}${layout}${commit})`
+    );
   }
   return binding;
 }
@@ -1764,6 +1799,7 @@ function runSuite(
     index,
     exitCode: result.status,
     wallMs,
+    tests: parseTestCounts(output),
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),
     ...nativeDomProfile,
@@ -2777,6 +2813,7 @@ function formatRun(label: string, result: RunResult): string {
   return [
     `${label}:`,
     `exit=${result.exitCode ?? "signal"}`,
+    `passed=${result.tests ? `${result.tests.passed}/${result.tests.total}` : "-"}`,
     `wall=${formatMs(result.wallMs)}`,
     `duration=${formatMs(result.durationMs)}`,
     `env=${formatMs(result.environmentMs)}`,

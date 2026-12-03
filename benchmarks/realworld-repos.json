@@ -1,0 +1,138 @@
+{
+  "notes": [
+    "The checkouts the real-world suites run in, pinned by full commit. `pnpm --filter @native-dom/bench bench:real:setup` clones each under $NATIVE_DOM_REALWORLD_ROOT/<dir> and runs benchmarks/realworld-setup/<dir>.sh in it.",
+    "deps are git-hosted dependencies of the checkout's lockfile, cloned under $NATIVE_DOM_REALWORLD_ROOT/deps/<dir> and installed from there: their tarballs come from codeload.github.com, which cloud containers' proxy refuses.",
+    "The browser-mode projects (vuetify to base-ui-solid) are run by `bench:browser`; vueuse-browser is VueUse at the vueuse pin, installed with its scripts for its browser project."
+  ],
+  "repos": [
+    {
+      "dir": "tanstack-query",
+      "url": "https://github.com/TanStack/query",
+      "commit": "635aad6a95b08dffc91ba1973c043b219f085cd6"
+    },
+    {
+      "dir": "nuxt-ui",
+      "url": "https://github.com/nuxt/ui",
+      "commit": "657697d97a83b8ebb06f05bfa9dc18b276da5d4f"
+    },
+    {
+      "dir": "tldraw",
+      "url": "https://github.com/tldraw/tldraw",
+      "commit": "9a831f6d9ebcdd454aebdbbee2b8c6522f88f63f"
+    },
+    {
+      "dir": "element-plus",
+      "url": "https://github.com/element-plus/element-plus",
+      "commit": "d97102f4d9beb9a515fa882ef34acffb402ad62d"
+    },
+    {
+      "dir": "reka-ui",
+      "url": "https://github.com/unovue/reka-ui",
+      "commit": "0f0dfe60eb0397f9309620f4b647b37f5786977c"
+    },
+    {
+      "dir": "mui",
+      "url": "https://github.com/mui/material-ui",
+      "commit": "a26374c0ffa5e7e574ca2bea93fe6770d414bfe3"
+    },
+    {
+      "dir": "lexical",
+      "url": "https://github.com/facebook/lexical",
+      "commit": "b753a6ad65674e06784459fb7e63bdd2b1850788"
+    },
+    {
+      "dir": "vueuse",
+      "url": "https://github.com/vueuse/vueuse",
+      "commit": "6680e578f1499c2071dcbf2c8e94dd0aa235745c"
+    },
+    {
+      "dir": "ariakit",
+      "url": "https://github.com/ariakit/ariakit",
+      "commit": "5ad09adbacaeedf770ff40c395d2e7285b28db7c"
+    },
+    {
+      "dir": "mantine",
+      "url": "https://github.com/mantinedev/mantine",
+      "commit": "49e2bcbfe10f2b231370cd7761d7e777dcca5f16"
+    },
+    {
+      "dir": "gitbutler",
+      "url": "https://github.com/gitbutlerapp/gitbutler",
+      "commit": "996a89a604123e65a29de20a3ef3f22bf446a24b"
+    },
+    {
+      "dir": "directus",
+      "url": "https://github.com/directus/directus",
+      "commit": "d1ce52c68d5d14a1c1ed3000f95e707231de89ab"
+    },
+    {
+      "dir": "mattermost",
+      "url": "https://github.com/mattermost/mattermost",
+      "commit": "6ef31b4bbb7d7d35fe368cd4066e1f5815bb1635"
+    },
+    {
+      "dir": "n8n",
+      "url": "https://github.com/n8n-io/n8n",
+      "commit": "0aa1436b3d02999ca4ec7986222e7da58d6f98a7",
+      "deps": [
+        {
+          "dir": "wa-sqlite",
+          "url": "https://github.com/rhashimoto/wa-sqlite",
+          "commit": "779219540f66cecaa159da32b3b8936697ba10a7"
+        }
+      ]
+    },
+    {
+      "dir": "element-web",
+      "url": "https://github.com/element-hq/element-web",
+      "commit": "2673d3f7b512a01d280dd9cd8d5d74d21b818ff0",
+      "deps": [
+        {
+          "dir": "matrix-js-sdk",
+          "url": "https://github.com/matrix-org/matrix-js-sdk",
+          "commit": "85fd814ed0fff730c0a621b8a5480fa4a55c48da"
+        },
+        {
+          "dir": "element-call",
+          "url": "https://github.com/element-hq/element-call",
+          "commit": "ab8340e3c2de7f823ceb8eadd5fab195c62d9095"
+        }
+      ]
+    },
+    {
+      "dir": "vuetify",
+      "url": "https://github.com/vuetifyjs/vuetify",
+      "commit": "9a5ca3b983d23b771581fe2974d2f1b9da0a27de"
+    },
+    {
+      "dir": "bits-ui",
+      "url": "https://github.com/huntabyte/bits-ui",
+      "commit": "951affd85fee36889059c718c85c52037a69df21"
+    },
+    {
+      "dir": "umbraco-ui",
+      "url": "https://github.com/umbraco/Umbraco.UI",
+      "commit": "7aa90326ce6a8ca46b9035c9bc21f4fed3bf392d"
+    },
+    {
+      "dir": "bootstrap",
+      "url": "https://github.com/twbs/bootstrap",
+      "commit": "ace67b724759f376250f6ac0a64c7b386a27f86f"
+    },
+    {
+      "dir": "preact",
+      "url": "https://github.com/preactjs/preact",
+      "commit": "05d9e9bfbf89fd0e9d2121f7b8eb92982fcc1295"
+    },
+    {
+      "dir": "vueuse-browser",
+      "url": "https://github.com/vueuse/vueuse",
+      "commit": "6680e578f1499c2071dcbf2c8e94dd0aa235745c"
+    },
+    {
+      "dir": "base-ui-solid",
+      "url": "https://github.com/ZerNico/base-ui-solid",
+      "commit": "7110af2ca04074ad4c8339e49ce46c89a78260b8"
+    }
+  ]
+}
