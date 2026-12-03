@@ -46,6 +46,8 @@ interface BrowserProject {
   name: string;
   /** The checkout under the real-world root (see realworld-repos.json). */
   checkout: string;
+  /** The directory under benchmarks/browser-mode-configs, when it isn't the name. */
+  configs?: string;
   /** Where Vitest runs, relative to the checkout. */
   cwd: string;
   /** Where the files of benchmarks/browser-mode-configs/<name> go, relative to cwd. */
@@ -131,6 +133,24 @@ const projects: BrowserProject[] = [
       "@base-ui-solid/utils (chromium)"
     ],
     env: { VITEST_ENV: "chromium", TZ: "UTC" }
+  },
+  {
+    // base-ui-solid with nativeDom({ reuseWorkers: true }) (ND_REUSE in its
+    // config), the browser-mode setting packages/vitest/README.md recommends.
+    // Its Chromium mode is base-ui-solid's.
+    name: "base-ui-solid-reuse",
+    checkout: "base-ui-solid",
+    configs: "base-ui-solid",
+    cwd: ".",
+    configDir: ".",
+    config: "vitest.package.config.mts",
+    chromiumArgs: [
+      "--project",
+      "base-ui-solid (chromium)",
+      "--project",
+      "@base-ui-solid/utils (chromium)"
+    ],
+    env: { VITEST_ENV: "chromium", TZ: "UTC", ND_REUSE: "1" }
   }
 ];
 
@@ -166,13 +186,14 @@ for (const project of options.projects) {
     );
   }
   console.log(`\n${project.name} [${options.modes.join(", ")}]`);
-  for (const file of readdirSync(
-    join(projectRoot, "benchmarks", "browser-mode-configs", project.name)
-  )) {
-    copyFileSync(
-      join(projectRoot, "benchmarks", "browser-mode-configs", project.name, file),
-      join(cwd, project.configDir, file)
-    );
+  const configs = join(
+    projectRoot,
+    "benchmarks",
+    "browser-mode-configs",
+    project.configs ?? project.name
+  );
+  for (const file of readdirSync(configs)) {
+    copyFileSync(join(configs, file), join(cwd, project.configDir, file));
   }
   for (const file of project.excludedFiles ?? []) {
     console.log(`  excluded in every mode: ${file.glob} (${file.reason})`);

@@ -175,5 +175,89 @@
       "baselineHappyOwnCostMs": 230870,
       "baselineJsdomOwnCostMs": 447260
     }
+  },
+  "browserMode": {
+    "notes": [
+      "Browser mode by default and with nativeDom({ reuseWorkers: true, youngGeneration: false }), measured on 2026-12-03 at main fe25d54 (v22) with the release --features layout binding (17,583,920 B, md5 a584a5c2759dbb8fcce44c6c5a766c2a), Node 22, a 4-core machine, --maxWorkers=4: a warmup and 4 rounds rotating Chromium (the project's own browser project), native-dom by default, an A/A copy of the same build and reuse, each on its own install copy and fsModuleCachePath, over v17's lists of files that pass on both sides. Medians of the 4 rounds; peak PSS of the process tree.",
+      "Not budgets: bench:real:guard doesn't read this block, and these wall times are 35-45% above earlier rounds on other containers of the same kind (base-ui-solid's Chromium took 82.6 s in v20), so compare only runs from one machine. bench:browser runs base-ui-solid both ways (base-ui-solid, base-ui-solid-reuse) and reports pass counts.",
+      "Pass counts on these file lists: bits-ui and Vuetify passed the same tests in every run on every side (Vuetify's 15 failures are pre-existing, Chromium included). base-ui-solid passed every test in all 16 default runs, and under reuse 1-5 of 5 focus tests (PreviewCard positioner and trigger, Tooltip trigger) failed in 17 of 25 runs, with no '_$HY is not defined' error.",
+      "wholeProject: pass counts of the whole browser project, default and reuse, from the same machine (warmup and 3 rounds for bits-ui and Vuetify at fe25d54; 2 bench:browser runs for base-ui-solid at 3a06bf7 with this change). Only bits-ui matched; see docs/design/defaults.md, 'Reused workers in browser mode'.",
+      "Data and scripts: research/browser-mode-on-native-dom, research/vitest/data/2026-12-03-v22 and research/vitest/scripts/v22."
+    ],
+    "suites": {
+      "base-ui-solid": {
+        "files": 324,
+        "tests": 4823,
+        "nativeWallMedianMs": 114201,
+        "aaWallMedianMs": 113647,
+        "reuseWallMedianMs": 56634,
+        "chromiumWallMedianMs": 111608,
+        "reuseNativeRatio": 0.496,
+        "chromiumReuseRatio": 1.971,
+        "chromiumNativeRatio": 0.977,
+        "nativePeakPssMB": 1256,
+        "reusePeakPssMB": 3402.5,
+        "chromiumPeakPssMB": 3045,
+        "nativePassed": "4823 in 16/16 runs",
+        "reusePassed": "4818-4823; 17 of 25 runs below 4823",
+        "wholeProject": {
+          "tests": 10644,
+          "nativePassed": "10107 (62 failed) in 2/2 runs",
+          "reusePassed": "9955 and 9970 (214 and 199 failed, a different extra set each run)",
+          "nativeWallMs": [213100, 210200],
+          "reuseWallMs": [169700, 159000]
+        }
+      },
+      "bits-ui": {
+        "files": 33,
+        "tests": 792,
+        "nativeWallMedianMs": 28800,
+        "aaWallMedianMs": 28897,
+        "reuseWallMedianMs": 23737,
+        "chromiumWallMedianMs": 46734,
+        "reuseNativeRatio": 0.824,
+        "chromiumReuseRatio": 1.969,
+        "chromiumNativeRatio": 1.623,
+        "nativePeakPssMB": 1551.5,
+        "reusePeakPssMB": 2163.5,
+        "chromiumPeakPssMB": 2008.5,
+        "nativePassed": "792 in every run",
+        "reusePassed": "792 in every run",
+        "wholeProject": {
+          "tests": 1620,
+          "nativePassed": "1605-1606",
+          "reusePassed": "1605-1606 (pin-input flakes on both sides)",
+          "nativeWallMedianMs": 47767,
+          "reuseWallMedianMs": 39854,
+          "nativePeakPssMB": 1619,
+          "reusePeakPssMB": 2309
+        }
+      },
+      "vuetify": {
+        "files": 51,
+        "tests": 423,
+        "nativeWallMedianMs": 27738,
+        "aaWallMedianMs": 27740,
+        "reuseWallMedianMs": 17819,
+        "chromiumWallMedianMs": 32212,
+        "reuseNativeRatio": 0.642,
+        "chromiumReuseRatio": 1.808,
+        "chromiumNativeRatio": 1.161,
+        "nativePeakPssMB": 1191,
+        "reusePeakPssMB": 1808.5,
+        "chromiumPeakPssMB": 2228,
+        "nativePassed": "408 in every run",
+        "reusePassed": "408 in every run",
+        "wholeProject": {
+          "tests": 1491,
+          "nativePassed": "1400-1402",
+          "reusePassed": "1400-1401; VDivider 'accepts custom margin' fails in every reuse run, isolatedFiles included",
+          "nativeWallMedianMs": 110785,
+          "reuseWallMedianMs": 99717,
+          "nativePeakPssMB": 3085,
+          "reusePeakPssMB": 5919
+        }
+      }
+    }
   }
 }

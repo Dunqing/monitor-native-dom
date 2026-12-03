@@ -12,6 +12,16 @@ import shared from './vitest.shared.mts';
 
 const pkg = process.env.ND_BROWSER_PACKAGE!;
 const { nativeDomBrowser } = await import(pkg);
+// v22: ND_REUSE=1 (the base-ui-solid-reuse project) adds nativeDom({ reuseWorkers: true }) from the
+// same install, with youngGeneration off as nativeDomBrowser() leaves it out.
+const reuse = process.env.ND_REUSE
+  ? [
+      (await import(pkg.replace(/browser\/index\.js$/, 'config.js'))).nativeDom({
+        reuseWorkers: true,
+        youngGeneration: false,
+      }),
+    ]
+  : [];
 
 const project = (dir: string, name: string) => {
   // The shared config sets environment: 'jsdom' for its jsdom mode, and nativeDomBrowser() keeps a
@@ -21,7 +31,7 @@ const project = (dir: string, name: string) => {
   const { environment: _env, environmentOptions: _envOptions, ...test } = (shared as any).test;
   return mergeConfig({ ...(shared as any), test }, {
     root: resolve(import.meta.dirname, dir),
-    plugins: [nativeDomBrowser()],
+    plugins: [nativeDomBrowser(), ...reuse],
     resolve: {
       alias: [
         {
