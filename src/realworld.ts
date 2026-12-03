@@ -199,6 +199,8 @@ interface OwnCostRun extends OwnCostProfile {
   index: number;
   wallMs: number;
   environmentMs?: number;
+  /** Tests that failed only under the profiler; the timed runs passed them. */
+  failedTests?: string[];
 }
 
 /** A suite's own cost under one DOM, from the timed and the profiled runs. */
@@ -256,6 +258,7 @@ const happyDomVitestEnvironment = join(
 const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
 const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-phase-reporter.ts");
 const cpuProfileExit = join(projectRoot, "packages", "bench", "src", "realworld-cpu-prof-exit.cjs");
+const jestCpuProfile = join(projectRoot, "packages", "bench", "src", "realworld-jest-cpu-prof.cjs");
 
 // Mantine test files left out of every environment, as path regexps under
 // packages/; see the mantine suite's excludedFiles.
@@ -1365,17 +1368,24 @@ for (const suite of selectedSuites) {
       );
       rmSync(directory, { recursive: true, force: true });
       mkdirSync(directory, { recursive: true });
-      const result = runSuite(suite, dom, round + 1, suiteModules, {
-        NODE_OPTIONS: [
-          process.env.NODE_OPTIONS,
-          `--require=${cpuProfileExit}`,
-          "--cpu-prof",
-          `--cpu-prof-dir=${directory}`
-        ]
-          .filter(Boolean)
-          .join(" ")
-      });
-      if (!checkRun(suite, result, `profiled run ${round + 1}`)) {
+      const result = runProfiledSuite(suite, dom, round + 1, suiteModules, directory);
+      // The timed runs establish which tests pass. Tests that fail only under the
+      // profiler (Mattermost's timing-sensitive ones) leave the profiles intact, so the
+      // run still counts and the next environment still runs; a run that fails in any
+      // other way stops the pass.
+      const profiledFailures =
+        result.exitCode !== 0 && !result.environmentError && result.failedTests.length > 0
+          ? result.failedTests.filter((test) => !onlyAcceptedFailures(suite, [test]))
+          : [];
+      if (profiledFailures.length > 0 && !/^\s+Errors\s+\d/m.test(result.outputTail)) {
+        console.warn(
+          `[${dom}] profiled run ${round + 1}: ${profiledFailures.length} test(s) failed under the profiler; the run still counts:`
+        );
+        for (const test of profiledFailures) {
+          console.warn(`  ${test}`);
+        }
+        console.log(`[${dom}] ${formatRun(`profiled run ${round + 1}`, result)}`);
+      } else if (!checkRun(suite, result, `profiled run ${round + 1}`)) {
         break;
       }
       const library = domLibraryDirs(suite, dom, suiteModules);
@@ -1415,6 +1425,7 @@ for (const suite of selectedSuites) {
         dom,
         index: round + 1,
         wallMs: result.wallMs,
+        ...(profiledFailures.length > 0 ? { failedTests: profiledFailures } : {}),
         // Jest reports no environment time; the profile measures it.
         environmentMs: suite.runner === "jest" ? profile.environmentCpuMs : result.environmentMs,
         ...profile
@@ -1610,12 +1621,70 @@ function withNativeDomArgs(
   return command ? { ...commands, "native-dom": [...command, ...args] } : commands;
 }
 
+// One --own-cost run. Vitest suites run under --cpu-prof; Jest suites under the
+// rotating in-process profiler (realworld-jest-cpu-prof.cjs), whose workers'
+// --cpu-prof profiles are lost past about 100 MB, and as --jest-shards consecutive
+// --shard runs when asked, combined into one result.
+function runProfiledSuite(
+  suite: Suite,
+  dom: DomEnvironment,
+  index: number,
+  suiteModules: string | undefined,
+  directory: string
+): RunResult {
+  const nodeOptions = (...flags: string[]) =>
+    [process.env.NODE_OPTIONS, `--require=${cpuProfileExit}`, ...flags].filter(Boolean).join(" ");
+  if (suite.runner !== "jest") {
+    return runSuite(suite, dom, index, suiteModules, {
+      NODE_OPTIONS: nodeOptions("--cpu-prof", `--cpu-prof-dir=${directory}`)
+    });
+  }
+  const env = {
+    NODE_OPTIONS: nodeOptions(`--require=${jestCpuProfile}`),
+    NATIVE_DOM_CPU_PROF_DIR: directory
+  };
+  const shards = options.jestShards;
+  let combined: RunResult | undefined;
+  for (let shard = 1; shard <= shards; shard++) {
+    const part = runSuite(
+      suite,
+      dom,
+      index,
+      suiteModules,
+      env,
+      shards > 1 ? [`--shard=${shard}/${shards}`] : []
+    );
+    if (shards > 1) {
+      console.log(`[${dom}] ${formatRun(`profiled run ${index} shard ${shard}/${shards}`, part)}`);
+    }
+    combined = combined
+      ? {
+          ...part,
+          wallMs: combined.wallMs + part.wallMs,
+          exitCode: combined.exitCode || part.exitCode,
+          failedTests: [...combined.failedTests, ...part.failedTests],
+          environmentError: combined.environmentError ?? part.environmentError,
+          // The last failing shard's output, as a failing run reports.
+          outputTail:
+            part.exitCode !== 0 || combined.exitCode === 0 ? part.outputTail : combined.outputTail,
+          outputFile: part.outputFile ?? combined.outputFile
+        }
+      : part;
+    // A shard that crashed (no failing tests to name) ends the run.
+    if (part.environmentError || (part.exitCode !== 0 && part.failedTests.length === 0)) {
+      break;
+    }
+  }
+  return combined!;
+}
+
 function runSuite(
   suite: Suite,
   dom: DomEnvironment,
   index: number,
   suiteModules: string | undefined,
-  extraEnv: Record<string, string> = {}
+  extraEnv: Record<string, string> = {},
+  extraArgs: string[] = []
 ): RunResult {
   // Native-dom and happy-dom Jest paths point into the shared installs; use
   // the suite's copy.
@@ -1635,6 +1704,7 @@ function runSuite(
       ? [
           ...configuredArgs,
           ...knownFailureArgs(suite),
+          ...extraArgs,
           // Jest's excludedFiles globs are path regexps. The flag replaces the
           // config's ignore patterns, so node_modules is ignored again.
           ...(applicableExcludedFiles(suite).length
@@ -2307,6 +2377,8 @@ function parseArguments(args: string[]): {
   /** Adds CPU-profiled runs that measure each DOM library's own cost. */
   ownCost: boolean;
   ownCostRuns: number;
+  /** Jest suites: runs each profiled run as N consecutive --shard runs. */
+  jestShards: number;
   keepProfiles: boolean;
   allowDebugBinding: boolean;
   /** Lays out native-dom windows (NATIVE_DOM_LAYOUT=1); needs a layout binding. */
@@ -2328,6 +2400,7 @@ function parseArguments(args: string[]): {
     runtimeProfile: false,
     ownCost: false,
     ownCostRuns: 1,
+    jestShards: 1,
     keepProfiles: false,
     allowDebugBinding: false,
     layout: false,
@@ -2383,6 +2456,9 @@ function parseArguments(args: string[]): {
     switch (name) {
       case "--runs":
         parsed.runs = positiveInteger(value, "--runs");
+        break;
+      case "--jest-shards":
+        parsed.jestShards = positiveInteger(value, "--jest-shards");
         break;
       case "--own-cost-runs":
         parsed.ownCost = true;

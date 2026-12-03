@@ -163,18 +163,25 @@ export function analyzeOwnCost(
     unreadableWorkerProfiles: 0
   };
   const files = settledProfiles(profileDirectory);
-  // Vitest workers, by pid, as the profiling preload marks them.
-  const workers = new Set(
-    files.filter((file) => file.endsWith(".vitest-worker")).map((file) => file.split(".")[0])
-  );
+  const marked = (suffix: string) =>
+    new Set(files.filter((file) => file.endsWith(suffix)).map((file) => file.split(".")[0]));
+  // Vitest and Jest workers, by pid, as the profiling preloads mark them.
+  const workers = marked(".vitest-worker");
+  const jestWorkers = marked(".jest-worker");
   const profiled = new Set<string>();
   for (const file of files) {
     if (!file.endsWith(".cpuprofile")) {
       continue;
     }
-    // CPU.<date>.<time>.<pid>.<thread>.<sequence>.cpuprofile
+    // CPU.<date>.<time>.<pid>.<thread>.<sequence>.cpuprofile; Jest's rotated chunks are
+    // CPU.<process start>.<chunk>.<pid>.0.001.cpuprofile.
     const pid = file.split(".")[3];
-    const worker = workers.size === 0 ? undefined : workers.has(pid);
+    // Every chunk of a Jest worker counts, though a short one can miss jest-runner's frames.
+    const worker: WorkerKind | false | undefined = jestWorkers.has(pid)
+      ? "jest"
+      : workers.size === 0
+        ? undefined
+        : workers.has(pid) && "vitest";
     profiled.add(pid);
     let profile: CpuProfile;
     try {
@@ -189,19 +196,21 @@ export function analyzeOwnCost(
     addProfile(total, profile, isLibrary, isEnvironment, worker);
   }
   // Workers with an unreadable profile count there, not here.
-  total.missingWorkerProfiles = [...workers].filter((pid) => !profiled.has(pid)).length;
+  total.missingWorkerProfiles = [...workers, ...jestWorkers].filter(
+    (pid) => !profiled.has(pid)
+  ).length;
   return total;
 }
 
 // Workers the pool stopped write their profiles as they exit, which can be
-// after the test runner's main process has exited: wait until every Vitest
-// worker the preload marked has exited, up to a minute, and then until the
+// after the test runner's main process has exited: wait until every Vitest or
+// Jest worker a preload marked has exited, up to a minute, and then until the
 // directory has stopped changing.
 function settledProfiles(directory: string): string[] {
   const sleeper = new Int32Array(new SharedArrayBuffer(4));
   const sleep = (ms: number) => Atomics.wait(sleeper, 0, 0, ms);
   const pids = readdirSync(directory)
-    .filter((file) => file.endsWith(".vitest-worker"))
+    .filter((file) => file.endsWith(".vitest-worker") || file.endsWith(".jest-worker"))
     .map((file) => Number(file.split(".")[0]));
   const isRunning = (pid: number) => {
     try {
@@ -266,12 +275,15 @@ const runnerFunctions = new Set([
   "callSuiteHook"
 ]);
 
+type WorkerKind = "vitest" | "jest";
+
 function addProfile(
   total: OwnCostProfile,
   profile: CpuProfile,
   isLibrary: (url: string) => boolean,
   isEnvironment: (url: string) => boolean,
-  vitestWorker: boolean | undefined
+  // A marked worker, or not a worker (false); undefined: decide by the profile's frames.
+  worker: WorkerKind | false | undefined
 ): void {
   const byId = new Map(profile.nodes.map((node) => [node.id, node]));
   const parent = new Map<number, number>();
@@ -293,8 +305,9 @@ function addProfile(
       jest = true;
     }
   }
-  if (vitestWorker !== undefined) {
-    vitest = vitestWorker;
+  if (worker !== undefined) {
+    vitest = worker === "vitest";
+    jest = worker === "jest";
   }
   // The pnpm, Vitest and Jest main processes run no test file.
   if (!vitest && !jest) {

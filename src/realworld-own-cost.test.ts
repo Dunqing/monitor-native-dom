@@ -216,6 +216,46 @@ test("counts the Vitest workers the preload marked, whatever their frames, and r
   expect(result.missingWorkerProfiles).toBe(1);
 });
 
+test("counts every rotated chunk of a marked Jest worker and reports a worker that wrote none", () => {
+  directory = mkdtempSync(join(tmpdir(), "own-cost-"));
+  const jestRunner = "file:///repo/node_modules/jest-runner/build/testWorker.js";
+  const chunk = (name: string, root: Frame) =>
+    writeFileSync(join(directory!, name), JSON.stringify(profileOf(root)));
+  // Two chunks of one worker: the second's samples missed jest-runner's frames.
+  chunk("CPU.1764752400000.0000.4194401.0.001.cpuprofile", {
+    name: "(root)",
+    url: "",
+    children: [
+      {
+        name: "runTestInternal",
+        url: jestRunner,
+        children: [{ name: "parse", url: `file://${lib}/parse.js`, ms: 10 }]
+      }
+    ]
+  });
+  chunk("CPU.1764752400000.0001.4194401.0.001.cpuprofile", {
+    name: "(root)",
+    url: "",
+    children: [{ name: "parse", url: `file://${lib}/parse.js`, ms: 20 }]
+  });
+  // Jest's main process, not marked and running no test file.
+  chunk("CPU.1764752399000.0000.4194400.0.001.cpuprofile", {
+    name: "(root)",
+    url: "",
+    children: [
+      { name: "scheduleTests", url: "file:///repo/node_modules/@jest/core/build/index.js", ms: 50 }
+    ]
+  });
+  writeFileSync(join(directory, "4194401.jest-worker"), "");
+  writeFileSync(join(directory, "4194402.jest-worker"), "");
+
+  const result = analyzeOwnCost(directory, [lib]);
+  expect(result.workerProfiles).toBe(2);
+  expect(result.workerCpuMs).toBeCloseTo(30);
+  expect(result.domCpuMs).toBeCloseTo(30);
+  expect(result.missingWorkerProfiles).toBe(1);
+});
+
 test("skips a truncated profile and counts it as a worker's when it may be one", () => {
   directory = mkdtempSync(join(tmpdir(), "own-cost-"));
   const worker = JSON.stringify(
