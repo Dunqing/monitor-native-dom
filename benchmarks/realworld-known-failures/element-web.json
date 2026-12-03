@@ -158,13 +158,6 @@
       ]
     },
     {
-      "reason": "native-dom gap: getComputedStyle reads document.styleSheets through its public getter, so a test that mocks the getter with plain objects makes it throw (sheet._isAlternate is not a function); Chromium 158 ignores the mock",
-      "tests": [
-        "theme > setTheme > should switch theme if CSS are preloaded",
-        "theme > setTheme > should switch theme if CSS is loaded during pooling"
-      ]
-    },
-    {
       "reason": "unclassified: a dialog's focus lock focuses its first button (Cancel) in native-dom and the close button in happy-dom, so the close button's tooltip (aria-describedby, aria-label on tabs) is missing from the snapshot; not checked against Chromium (Element's app code doesn't load in Vitest browser mode here)",
       "tests": [
         "<ExportDialog /> > renders export dialog",

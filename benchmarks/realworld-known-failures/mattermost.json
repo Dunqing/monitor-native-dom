@@ -48,15 +48,6 @@
       ]
     },
     {
-      "reason": "native-dom gap: CSSStyleDeclaration has no dashed-name properties (style['background-color']), so jest-dom's toHaveStyle with CSS text and toMatchObject on a style object fail; Chromium 158 has them",
-      "tests": [
-        "components/Markdown > ordered lists > should start lists at the correct number and set padding based on the final number",
-        "components/channel_banner > should render banner with correct text and styling",
-        "components/channel_banner > should render for private channels",
-        "components/channel_banner > should render markdown in banner text"
-      ]
-    },
-    {
       "reason": "native-dom gap: Screen's attributes are own data properties of window.screen, not accessors on Screen.prototype as in Chromium 158, so jest.spyOn(window.screen, 'height', 'get') throws",
       "tests": [
         "PostList > onScroll > should hide search channel hint in case of dismiss",
@@ -192,6 +183,12 @@
         "components/avanced_text_editor/advanced_text_editor > emoji picker > should be able to add an emoji in the middle of the text without adding an extra space",
         "components/login/Login > should handle gitlab text and color props",
         "components/login/Login > should handle openid text and color props"
+      ]
+    },
+    {
+      "reason": "expects jsdom's declared value from getComputedStyle: padding-left: 2.5ch computes to 15px in native-dom as in Chromium 158 (font-size 12px), so toMatchObject({'padding-left': '2.5ch'}) fails; counter-reset matches",
+      "tests": [
+        "components/Markdown > ordered lists > should start lists at the correct number and set padding based on the final number"
       ]
     }
   ]
