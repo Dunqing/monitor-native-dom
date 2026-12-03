@@ -62,12 +62,6 @@
       "tests": ["ImagePresetPreviews > draws the source turned a quarter inside the rotated image"]
     },
     {
-      "reason": "native-dom gap: setting select.value to a value no option has keeps the first option selected; Chromium 158 deselects every option (value \"\", selectedIndex -1)",
-      "tests": [
-        "v-date-picker > month and year selection > ignores invalid month values (out of range)"
-      ]
-    },
-    {
       "reason": "fails on jsdom: missing ResizeObserver, IntersectionObserver, ClipboardItem and ClipboardEvent, and tests written against happy-dom",
       "doms": ["jsdom"],
       "tests": [

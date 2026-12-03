@@ -2,81 +2,11 @@
   "source": "mattermost/mattermost 6ef31b4b, webapp/channels Jest tests; jsdom passes every test listed here",
   "groups": [
     {
-      "reason": "native-dom gap: addEventListener, removeEventListener and dispatchEvent called with an undefined this (a detached method) throw; Chromium 158 runs them on the window, as WebIDL does for interfaces Window implements",
-      "tests": [
-        "PostComponent > AI-generated indicator > should not show AI-generated indicator for regular posts",
-        "PostComponent > AI-generated indicator > should show AI-generated indicator for AI posts in non-compact mode",
-        "PostComponent > AI-generated indicator > should show AI-generated indicator for consecutive AI posts",
-        "PostComponent > AI-generated indicator > should show AI-generated indicator for consecutive AI posts in threads",
-        "PostComponent > AI-generated indicator > should show AI-generated indicator for non-consecutive posts in threads",
-        "PostComponent > AI-generated indicator > should show AI-generated indicator in PostUserProfile for compact mode in CENTER",
-        "PostComponent > MM-62710 should attempt to load missing root post when CRT is disabled",
-        "PostComponent > file list > should show file list in edit container when editing",
-        "PostComponent > file list > should show file list in post",
-        "PostComponent > plugin channel icon override > renders default SVG archive icon when no plugin matcher matches",
-        "PostComponent > plugin channel icon override > renders override SVG icon for archived channel in search view when plugin matches",
-        "PostComponent > post attributes chips > should not show chips on a board card",
-        "PostComponent > post attributes chips > should not show chips on a concealed burn-on-read post",
-        "PostComponent > post attributes chips > should not show chips on a deleted post",
-        "PostComponent > post attributes chips > should not show chips on a system message",
-        "PostComponent > post attributes chips > should not show the unavailable marker on a deleted post",
-        "PostComponent > post attributes chips > should show chips on a burn-on-read post that is not concealed",
-        "PostComponent > priority labels > should not show priority label for deleted post with important priority metadata",
-        "PostComponent > priority labels > should not show priority label for deleted post with priority metadata",
-        "PostComponent > priority labels > should not show priority label for post without priority metadata",
-        "PostComponent > priority labels > should show priority label for non-deleted post with important priority metadata",
-        "PostComponent > priority labels > should show priority label for non-deleted post with priority metadata",
-        "PostComponent > reactions > should show only show reactions in search results with pinned/saved posts visible",
-        "PostComponent > reactions > should show reactions in the center channel",
-        "PostComponent > reactions > should show reactions in thread view",
-        "PostComponent > should not attempt to load missing root post when CRT is enabled",
-        "PostComponent > thread footer > reply/X replies link > should jump to post when clicked in a search result on another team",
-        "PostComponent > thread footer > reply/X replies link > should navigate within popout on cross-team reply click instead of jumping",
-        "PostComponent > thread footer > reply/X replies link > should navigate within popout when clicking reply on a search result in a popout window",
-        "PostComponent > thread footer > reply/X replies link > should not navigate within popout when not a search result item",
-        "PostComponent > thread footer > reply/X replies link > should select post in RHS when clicked in a search result on the current team",
-        "PostComponent > thread footer > reply/X replies link > should select post in RHS when clicked in center channel",
-        "PostComponent > thread footer > reply/X replies link > should select post in RHS when clicked in center channel in a DM/GM",
-        "PostComponent > thread footer > should never show thread footer for a comment",
-        "PostComponent > thread footer > should never show thread footer for a post that isn't part of a thread",
-        "PostComponent > thread footer > should not show thread footer with CRT disabled",
-        "PostComponent > thread footer > should only show thread footer for a root post in the center channel and search results",
-        "PostComponent — PostHeader plugin component render site > does not render the component on a consecutive CENTER post (timestamp is hidden)",
-        "PostComponent — PostHeader plugin component render site > does not render the component on a consecutive RHS_COMMENT post (timestamp is reflowed to narrow style)",
-        "PostComponent — PostHeader plugin component render site > renders a registered PostHeader component in the badges area",
-        "PostComponent — PostHeader plugin component render site > renders the component on a consecutive RHS_COMMENT post in compactDisplay mode (timestamp stays in badges area)"
-      ]
-    },
-    {
-      "reason": "native-dom gap: Screen's attributes are own data properties of window.screen, not accessors on Screen.prototype as in Chromium 158, so jest.spyOn(window.screen, 'height', 'get') throws",
-      "tests": [
-        "PostList > onScroll > should hide search channel hint in case of dismiss",
-        "PostList > onScroll > should hide search channel hint in case of resize to mobile",
-        "PostList > onScroll > should not show search channel hint if it has already been dismissed",
-        "PostList > onScroll > should not show search channel hint if user scrolls not that far away",
-        "PostList > onScroll > should not show search channel hint on mobile",
-        "PostList > onScroll > should show search channel hint if user scrolled too far away from the bottom of the list"
-      ]
-    },
-    {
-      "reason": "native-dom gap: under @native-dom/jest-environment, DOMException.prototype does not inherit from the test realm's Error.prototype, so a DOMException is not instanceof Error; it is in Chromium 158 and jsdom",
-      "tests": [
-        "useGraphOptionJoin > fetch lifecycle > an AbortError rejection is not rendered as an error",
-        "useGraphOptionJoin > fetch lifecycle > an AbortError rejection leaves previously loaded options intact"
-      ]
-    },
-    {
       "reason": "native-dom gap: contain-intrinsic-size is not supported (style.containIntrinsicSize reads back empty); Chromium 158 supports it",
       "tests": [
         "PostAttachmentOpenGraphImage > should size the placeholder of a tall thumbnail to fit within the thumbnail box",
         "components/SizeAwareImage > should apply the style prop to both the placeholder and the real image so their size caps match",
         "components/SizeAwareImage > should give the placeholder the natural size of the image so CSS scales it like the real image"
-      ]
-    },
-    {
-      "reason": "native-dom gap: window.print is missing (an iframe's contentWindow.print); Chromium 158 has it",
-      "tests": [
-        "components/admin_console/health_dashboard/export_menu > Print / Save as PDF prints the HTML export from a sandboxed hidden iframe, titled after the export file"
       ]
     },
     {
