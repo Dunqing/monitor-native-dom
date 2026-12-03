@@ -1055,6 +1055,17 @@ export const suites: Suite[] = [
         glob: "src/features/workflows/canvas/components/Canvas.test.ts",
         reason: "pins jsdom in a docblock, which overrides --environment"
       },
+      // n8n's theme sets .cm-content's padding-top to var(--spacing--2xs), which
+      // the tests never define, so it computes to 0px as in Chromium (jsdom
+      // drops the declaration and keeps CodeMirror's 4px). user-event clicks at
+      // (0, 0), now inside the line, and CodeMirror's posAtCoordsInline throws
+      // when no child has a rect: n8n's setup mocks Range.getClientRects to
+      // return none. jsdom throws the same way for a click at (5, 5).
+      {
+        glob: "src/features/shared/editors/components/SqlEditor/SQLEditor.test.ts",
+        reason:
+          "CodeMirror's mousedown throws without client rects once an undefined var() zeroes the content padding (unhandled error)"
+      },
       // happy-dom 20.9's MutationObserver reads private fields on `this`, so
       // observe() and disconnect() throw when CodeMirror calls them through a
       // Vue reactive proxy: an unhandled error, which fails the run even with
