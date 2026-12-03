@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Clones and installs the real-world harness's application suites (tier "apps") at their
 # pinned commits, under $NATIVE_DOM_REALWORLD_ROOT (default /tmp/native-dom-realworld).
-#   realworld-apps-install.sh [gitbutler] [directus] [mattermost]
-# With no arguments it installs all three. Each app installs with its own lockfile and
+#   realworld-apps-install.sh [gitbutler] [directus] [mattermost] [n8n] [element-web]
+# With no arguments it installs all of them. Each app installs with its own lockfile and
 # --ignore-scripts; see "Applications" in packages/bench/README.md for why each step is there.
 set -euo pipefail
 root=${NATIVE_DOM_REALWORLD_ROOT:-/tmp/native-dom-realworld}
@@ -50,11 +50,53 @@ mattermost() {
   (cd mattermost/webapp && npx -y npm@11.6.2 ci --engine-strict=false --ignore-scripts --no-audit --no-fund && npm run postinstall)
 }
 
+# Git-hosted dependencies are cloned at the commit the app's lockfile pins and installed
+# from that directory: their tarballs come from codeload.github.com, which the cloud
+# container's proxy refuses for repositories not attached to the session.
+dep() { # <dir> <url> <commit>
+  mkdir -p "$root/deps"
+  (cd "$root/deps" && clone "$@")
+}
+
+n8n() {
+  clone n8n https://github.com/n8n-io/n8n 0aa1436b3d02999ca4ec7986222e7da58d6f98a7
+  dep wa-sqlite https://github.com/rhashimoto/wa-sqlite 779219540f66cecaa159da32b3b8936697ba10a7
+  cd n8n
+  sed -i "s#\"github:rhashimoto/wa-sqlite\#779219540f66cecaa159da32b3b8936697ba10a7\"#\"file:$root/deps/wa-sqlite\"#" \
+    packages/frontend/editor-ui/package.json
+  # Only the editor and the workspace packages it imports; engine-strict off: the
+  # repository asks for Node 26, and the editor's tests run on Node 22.
+  CI=true corepack pnpm install --no-frozen-lockfile --ignore-scripts --config.engine-strict=false \
+    --filter "n8n-editor-ui..."
+  corepack pnpm --filter "n8n-editor-ui^..." -r build
+  cd "$root"
+}
+
+element_web() {
+  clone element-web https://github.com/element-hq/element-web 2673d3f7b512a01d280dd9cd8d5d74d21b818ff0
+  dep matrix-js-sdk https://github.com/matrix-org/matrix-js-sdk 85fd814ed0fff730c0a621b8a5480fa4a55c48da
+  dep element-call https://github.com/element-hq/element-call ab8340e3c2de7f823ceb8eadd5fab195c62d9095
+  # A git-hosted install runs the package's prepare script, which builds lib/.
+  (cd "$root/deps/matrix-js-sdk" && CI=true corepack pnpm install --frozen-lockfile --ignore-scripts && corepack pnpm build)
+  cd element-web
+  sed -i "s#\"github:element-hq/element-call\#main&path:/eslint\"#\"file:$root/deps/element-call/eslint\"#" package.json
+  sed -i "s#\"github:matrix-org/matrix-js-sdk\#develop\"#\"file:$root/deps/matrix-js-sdk\"#" apps/web/package.json
+  # Test files pick happy-dom in a docblock, which overrides the harness's environment.
+  # Turn the docblock into a marker that vitest.native-dom.config.ts reads instead.
+  grep -rlZ --include='*.test.ts' --include='*.test.tsx' '^// @vitest-environment happy-dom$' apps/web/src |
+    xargs -0 sed -i 's#^// @vitest-environment happy-dom$#// native-dom-realworld: dom#'
+  CI=true corepack pnpm install --no-frozen-lockfile --ignore-scripts
+  # The unit tests import the workspace packages from their built output.
+  corepack pnpm exec nx run element-web:test:unit:prepare --outputStyle=stream
+  cd "$root"
+}
+
 apps=("$@")
-[ ${#apps[@]} -gt 0 ] || apps=(gitbutler directus mattermost)
+[ ${#apps[@]} -gt 0 ] || apps=(gitbutler directus mattermost n8n element-web)
 for app in "${apps[@]}"; do
   case "$app" in
-    gitbutler | directus | mattermost) "$app" ;;
+    gitbutler | directus | mattermost | n8n) "$app" ;;
+    element-web) element_web ;;
     *) echo "unknown app: $app" >&2; exit 1 ;;
   esac
 done

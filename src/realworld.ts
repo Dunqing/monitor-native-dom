@@ -1170,6 +1170,45 @@ const suites: Suite[] = [
         reason: "CPU time budgets, not DOM behavior; they fail under load in every environment"
       }
     ]
+  },
+  {
+    name: "n8n",
+    ecosystem: "vue",
+    tier: "apps",
+    cwd: join(defaultRoot, "n8n", "packages", "frontend", "editor-ui"),
+    description: "n8n's editor-ui (Vue 3) at 0aa1436b on Vitest 5, overriding its default jsdom.",
+    commands: vitestCommands([]),
+    excludedFiles: [
+      {
+        glob: "src/features/workflows/canvas/components/Canvas.test.ts",
+        reason: "pins jsdom in a docblock, which overrides --environment"
+      },
+      // happy-dom 20.9's MutationObserver reads private fields on `this`, so
+      // observe() and disconnect() throw when CodeMirror calls them through a
+      // Vue reactive proxy: an unhandled error, which fails the run even with
+      // the file's failing tests skipped.
+      {
+        glob: "src/features/shared/editors/components/InlineExpressionEditor/ExpressionOutput.test.ts",
+        reason: "happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error)",
+        doms: ["happy-dom"]
+      },
+      {
+        glob: "src/features/ndv/parameters/components/ParameterInput.test.ts",
+        reason: "happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error)",
+        doms: ["happy-dom"]
+      }
+    ]
+  },
+  {
+    name: "element-web",
+    ecosystem: "react",
+    tier: "apps",
+    cwd: join(defaultRoot, "element-web", "apps", "web"),
+    description:
+      "Element Web's unit tests (React 19) at 2673d3f7 on Vitest 5, overriding the happy-dom its files pick.",
+    // Its tests are written against happy-dom 21, newer than the harness's.
+    ownHappyDom: true,
+    commands: realworldConfigCommands()
   }
 ];
 
