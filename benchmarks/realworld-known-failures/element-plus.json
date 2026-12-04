@@ -130,6 +130,48 @@
       ]
     },
     {
+      "reason": "Animation frame callbacks are each followed by a microtask checkpoint, as in Chromium 158. The tests await test-utils rAF() (two nested requestAnimationFrame calls) requested before the two that Vue Transition requests from the render the test triggered, so the test resumes after the helper’s second callback and before Vue’s, which finishes the enter or leave (after-enter and show, focus moved into the popper, aria-expanded, removal of a closed message or notification). jsdom runs a frame’s callbacks back to back. Chromium 158 browser mode fails the same tests with the same errors, except the dropdown and table tooltip ones, which fail there earlier on browser-mode differences.",
+      "tests": [
+        "<ElTooltip /> > functionality > should be able to open & close tooltip content",
+        "<ElTooltip /> > functionality > should be able to toggle visibility of tooltip content",
+        "<ElTooltip /> > functionality > should not focus on trigger element when trigger contains hover and focusOnTarget is false",
+        "<ElTooltip /> > functionality > should respond to focus trigger correctly",
+        "<ElTooltip /> > functionality > should show tooltip when input is focused with trigger=\"focus\"",
+        "Dropdown > accessibility > Trigger dropdown via click",
+        "Dropdown > accessibility > Trigger dropdown via focus",
+        "Message on command > correct space when set offset",
+        "Message on command > it should appendTo specified HTMLElement",
+        "Message on command > it should appendTo specified selector",
+        "Message on command > it should be able to manually close a message",
+        "Message on command > it should close all messages",
+        "Message on command > it should close all messages by specified placement",
+        "Message on command > it should close all messages of the specified type",
+        "Message on command > it should close all messages with mixed placement",
+        "Message on command > it should get component handle",
+        "Message on command > it should render vnode function",
+        "Message on command > it should stack messages",
+        "MessageBox > confirm",
+        "MessageBox > create and close",
+        "Notification on command > it should appendTo specified HTMLElement",
+        "Notification on command > it should appendTo specified selector",
+        "Notification on command > it should be able to close notification by manually close",
+        "Notification on command > it should close all notifications",
+        "Notification on command > it should get component handle",
+        "Popover.vue > should be able to emit after-enter and after-leave",
+        "Popover.vue > test v-model:visible",
+        "Table.vue > test show-overflow-tooltip trigger",
+        "Table.vue > use-tooltip-formatter",
+        "TimePicker > ref handleClose",
+        "TimePicker(range) > cancel button",
+        "TimePicker(range) > dismiss events restore picker > should be able to focus back and callout picker after pick"
+      ]
+    },
+    {
+      "reason": "Follows from the frame order above: the earlier tests of notify.test.tsx close notifications whose Vue leave finishes in a later frame callback, and Vitest starts the next test in the same microtask chain, so that callback has not run and the test selects the old notifications with :nth-child. It passes alone, and in Chromium 158 browser mode, whose runner waits for a task between tests.",
+      "runInPlace": true,
+      "tests": ["Notification on command > it should update offsets notifications"]
+    },
+    {
       "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected true to be false // Object.is equality",
       "doms": ["happy-dom"],
       "tests": [
