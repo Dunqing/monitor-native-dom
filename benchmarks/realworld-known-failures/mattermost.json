@@ -2,11 +2,9 @@
   "source": "mattermost/mattermost 6ef31b4b, webapp/channels Jest tests; jsdom passes every test listed here",
   "groups": [
     {
-      "reason": "native-dom gap: contain-intrinsic-size is not supported (style.containIntrinsicSize reads back empty); Chromium 158 supports it",
+      "reason": "style.aspectRatio = \"1\" reads back as \"1 / 1\", as in Chromium 158; the test expects jsdom's \"1\"",
       "tests": [
-        "PostAttachmentOpenGraphImage > should size the placeholder of a tall thumbnail to fit within the thumbnail box",
-        "components/SizeAwareImage > should apply the style prop to both the placeholder and the real image so their size caps match",
-        "components/SizeAwareImage > should give the placeholder the natural size of the image so CSS scales it like the real image"
+        "components/SizeAwareImage > should apply the style prop to both the placeholder and the real image so their size caps match"
       ]
     },
     {
