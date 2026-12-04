@@ -1005,11 +1005,6 @@ export const suites: Suite[] = [
         reason:
           "throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection",
         doms: ["jsdom"]
-      },
-      {
-        glob: "app/src/components/v-progress-circular.test.ts",
-        reason:
-          "native-dom gap: stroke-dasharray: 0, 78.5 serializes as 0px, 78.5px; Chromium 158 keeps the numbers"
       }
     ],
     commands: vitestCommands([])

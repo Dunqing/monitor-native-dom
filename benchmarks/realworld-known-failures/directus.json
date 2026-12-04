@@ -54,12 +54,8 @@
       ]
     },
     {
-      "reason": "iterates the white-space shorthand's longhands, as in Chromium 158; the expectation keeps the shorthand happy-dom returns (native-dom also orders the longhands differently from Chromium: text-wrap-mode first)",
+      "reason": "iterates the white-space shorthand's longhands, as in Chromium 158; the expectation keeps the shorthand happy-dom returns",
       "tests": ["findMarkupLoss > genuine loss > an inline style no rule claims"]
-    },
-    {
-      "reason": "native-dom gap: style.transform serializes scale(1, 1) as scale(1); Chromium 158 keeps scale(1, 1)",
-      "tests": ["ImagePresetPreviews > draws the source turned a quarter inside the rotated image"]
     },
     {
       "reason": "fails on jsdom: missing ResizeObserver, IntersectionObserver, ClipboardItem and ClipboardEvent, and tests written against happy-dom",
