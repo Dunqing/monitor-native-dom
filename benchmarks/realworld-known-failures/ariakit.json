@@ -72,6 +72,18 @@
       "runInPlace": true
     },
     {
+      "reason": "these tests expect happy-dom's unresolved stroke-width (toHaveStyle({ strokeWidth: \"2\" }), as the test file's comment says): since e0f149a native-dom keeps an inline unitless stroke-width as \"2\" and getComputedStyle resolves it to \"2px\", as Chromium 158 does (checked with Playwright), so jest-dom compares \"2\" with \"2px\". Ariakit's test-browser.ts covers the px form",
+      "tests": [
+        "arrow takes the new theme colors when the popover opens after a theme switch",
+        "arrow stroke matches the thin ring box-shadow",
+        "arrow stroke matches the fractional ring box-shadow",
+        "arrow stroke matches the thick ring box-shadow",
+        "arrow stroke matches the tailwind ring box-shadow",
+        "arrow stroke matches the inset ring box-shadow",
+        "arrow stroke matches the current color ring box-shadow"
+      ]
+    },
+    {
       "reason": "Solid warns \"multiple instances of Solid\": vite-plugin-solid treats only environments named jsdom or happy-dom as DOM test runs, so under native-dom a package Vitest externalizes (@solid-primitives/utils, from ariakit-solid-utils) imports a second, native copy of solid-js; the warning comes from that import and lands on whichever test runs first, so these run in place",
       "runInPlace": true,
       "tests": [
