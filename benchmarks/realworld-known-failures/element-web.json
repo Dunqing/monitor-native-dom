@@ -512,6 +512,15 @@
         "useTheme > reports system theme matching without changing the chosen theme",
         "useTheme > returns the chosen theme as the effective theme when not matching the system"
       ]
+    },
+    {
+      "reason": "native-dom only, pending the perf board fix (src/hooks/useLatestResult.test.ts): the file fakes timers at module level, and renderHook's appendChild schedules native-dom's 16 ms animation frame on the faked setTimeout (D3 in docs/design/stylo-servo-gaps.md, \"Animation frames\"), so vi.advanceTimersToNextTimer() fires the frame instead of the test's own timer; the timers left over then fire in a later test. Chromium's rendering frames are not timers a fake clock sees; jsdom and happy-dom pass. Skipped rather than run in place, so the WebPlatform favicon failure is still accepted on its own",
+      "doms": ["native-dom"],
+      "tests": [
+        "renderhook tests > should return a result",
+        "renderhook tests > should not let a slower response to an earlier query overwrite the result of a later query",
+        "renderhook tests > should return expected results when all response times similar"
+      ]
     }
   ]
 }
