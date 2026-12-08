@@ -100,13 +100,13 @@ export function markdown(rows: Row[], commit?: string): string {
     "",
     `${rows.filter((row) => row.status === "pass").length} of ${rows.length} passed.`,
     "",
-    "| Suite | Kind | Status | Passed | Failed | Skipped | Total | Wall (s) |",
-    "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |"
+    "| Suite | Kind | Status | Exit | Passed | Failed | Skipped | Total | Wall (s) |",
+    "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"
   ];
   for (const row of rows) {
     const tests = row.tests;
     lines.push(
-      `| ${row.name} | ${row.kind} | ${icon[row.status]} ${row.status} | ${tests?.passed ?? "-"} | ${tests?.failed ?? "-"} | ${tests?.skipped ?? "-"} | ${tests?.total ?? "-"} | ${row.wallSeconds ?? "-"} |`
+      `| ${row.name} | ${row.kind} | ${icon[row.status]} ${row.status} | ${row.exitCode ?? "-"} | ${tests?.passed ?? "-"} | ${tests?.failed ?? "-"} | ${tests?.skipped ?? "-"} | ${tests?.total ?? "-"} | ${row.wallSeconds ?? "-"} |`
     );
   }
   return `${lines.join("\n")}\n`;

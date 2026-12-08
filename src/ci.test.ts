@@ -48,7 +48,7 @@ describe("ci-summary", () => {
     );
     expect(missing.status).toBe("no result");
     expect(markdown([row, missing], "abc")).toContain(
-      "| a | suite | ❌ fail | 9 | 1 | 2 | 12 | 30 |"
+      "| a | suite | ❌ fail | 1 | 9 | 1 | 2 | 12 | 30 |"
     );
   });
 });
