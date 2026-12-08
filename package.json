@@ -13,6 +13,7 @@
     "bench:real:setup": "tsx src/realworld-setup.ts",
     "bench:real:guard": "node scripts/check-realworld-baseline.mjs",
     "bench:browser": "tsx src/browser-mode.ts",
+    "monitor": "tsx src/monitor.ts",
     "ci:matrix": "tsx src/ci-matrix.ts",
     "ci:summary": "tsx src/ci-summary.ts",
     "typecheck": "tsc --noEmit",

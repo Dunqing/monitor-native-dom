@@ -125,26 +125,11 @@ jobs:
 
       - name: Install
         if: steps.packed.outputs.cache-hit != 'true'
-        run: |
-          pnpm install --frozen-lockfile
-          (cd native-dom && pnpm install --frozen-lockfile)
+        run: pnpm install --frozen-lockfile
 
-      # Browser mode needs the layout feature; the library suites run on it too.
-      # `pnpm -w build` would also build native-core again without layout, so
-      # the JavaScript packages are built on their own after the binding.
-      - name: Build the release binding with layout
+      - name: Build and pack
         if: steps.packed.outputs.cache-hit != 'true'
-        working-directory: native-dom/packages/native-core
-        run: pnpm exec napi build --platform --release --features layout
-
-      - name: Build the packages
-        if: steps.packed.outputs.cache-hit != 'true'
-        working-directory: native-dom
-        run: pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' build
-
-      - name: Pack
-        if: steps.packed.outputs.cache-hit != 'true'
-        run: pnpm bench:real:install --native-dom=native-dom --pack=packed
+        run: bash scripts/build-native-dom.sh native-dom packed
 
       - uses: actions/upload-artifact@v5
         with:
@@ -162,7 +147,6 @@ jobs:
       matrix:
         entry: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      ENTRY_ID: ${{ matrix.entry.id }}
       ENTRY_KIND: ${{ matrix.entry.kind }}
       ENTRY_NAME: ${{ matrix.entry.name }}
       CHECKOUT: ${{ matrix.entry.checkout }}
@@ -214,21 +198,7 @@ jobs:
         run: pnpm bench:real:install --tarballs=packed
 
       - name: Run
-        run: |
-          mkdir -p results
-          start=$(date +%s)
-          set +e
-          if [ "$ENTRY_KIND" = suite ]; then
-            pnpm -s bench:real:raw --suite="$ENTRY_NAME" --dom=native-dom --runs=1 --warmup=0 --json > "results/$ENTRY_ID.json"
-          else
-            pnpm -s bench:browser --project="$ENTRY_NAME" --mode=native-dom --json > "results/$ENTRY_ID.json"
-          fi
-          code=$?
-          set -e
-          wall=$(( $(date +%s) - start ))
-          printf '{"id":"%s","kind":"%s","name":"%s","exitCode":%d,"wallSeconds":%d}\n' \
-            "$ENTRY_ID" "$ENTRY_KIND" "$ENTRY_NAME" "$code" "$wall" > "results/$ENTRY_ID.meta.json"
-          exit "$code"
+        run: bash scripts/run-entry.sh "$ENTRY_KIND" "$ENTRY_NAME" results
 
       - name: Upload the results
         if: always()
