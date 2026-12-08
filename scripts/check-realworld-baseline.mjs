@@ -34,6 +34,11 @@ if (report.nativeBinding?.profile === "debug") {
 for (const result of report.results ?? []) {
   if (result.exitCode !== 0) {
     failures.push(`${result.suite} [${result.dom}] run ${result.index} failed`);
+  } else if (result.environmentError) {
+    // The tests passed, but not in the environment the run was meant to time.
+    failures.push(
+      `${result.suite} [${result.dom}] run ${result.index}: ${result.environmentError}`
+    );
   }
 }
 
