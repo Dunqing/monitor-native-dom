@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasUnhandledErrors, parseTestCounts } from "./realworld-output.js";
+import { hasUnhandledErrors, parseTestCounts, splitFailedTests } from "./realworld-output.js";
 
 describe("parseTestCounts", () => {
   it("reads Vitest's summary, not the test files line", () => {
@@ -52,5 +52,28 @@ describe("hasUnhandledErrors", () => {
 
   it("is false without the summary line", () => {
     expect(hasUnhandledErrors("      Tests  1 failed | 2 passed (3)\nError: boom\n")).toBe(false);
+  });
+});
+
+describe("splitFailedTests", () => {
+  it("separates known failures that run in place from unexpected failures", () => {
+    const knownFailures = [
+      { test: "form > refreshes the nonce", runInPlace: true },
+      // Skipped by name, so a failure under this name is unexpected.
+      { test: "form > skipped" }
+    ];
+    expect(
+      splitFailedTests(
+        [
+          "src/form.test.ts > form > refreshes the nonce",
+          "src/form.test.ts > form > skipped",
+          "src/menu.test.ts > menu > opens"
+        ],
+        knownFailures
+      )
+    ).toEqual({
+      unexpected: ["src/form.test.ts > form > skipped", "src/menu.test.ts > menu > opens"],
+      accepted: ["src/form.test.ts > form > refreshes the nonce"]
+    });
   });
 });

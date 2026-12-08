@@ -33,7 +33,15 @@ if (report.nativeBinding?.profile === "debug") {
 // not a timing result.
 for (const result of report.results ?? []) {
   if (result.exitCode !== 0) {
-    failures.push(`${result.suite} [${result.dom}] run ${result.index} failed`);
+    // failedTests names only the unexpected failures; acceptedFailures, in
+    // reports that have it, the known failures that ran in place.
+    const counts = [
+      result.failedTests?.length ? `${result.failedTests.length} unexpected failing tests` : "",
+      result.acceptedFailures?.length ? `${result.acceptedFailures.length} accepted` : ""
+    ].filter(Boolean);
+    failures.push(
+      `${result.suite} [${result.dom}] run ${result.index} failed${counts.length ? ` (${counts.join(", ")})` : ""}`
+    );
   } else if (result.environmentError) {
     // The tests passed, but not in the environment the run was meant to time.
     failures.push(

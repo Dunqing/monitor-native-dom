@@ -42,3 +42,23 @@ export function hasUnhandledErrors(output: string): boolean {
   // oxlint-disable-next-line no-control-regex
   return /^\s+Errors\s+\d/m.test(output.replace(/\u001b\[[0-9;]*m/g, ""));
 }
+
+/**
+ * Splits a run's failing tests, "file > test" names, into the unexpected
+ * failures, which fail the run, and the failures of known failures that run in
+ * place, which are accepted. Known-failure names leave the file out.
+ */
+export function splitFailedTests(
+  failedTests: string[],
+  knownFailures: { test: string; runInPlace?: boolean }[]
+): { unexpected: string[]; accepted: string[] } {
+  const inPlace = new Set(
+    knownFailures.filter((failure) => failure.runInPlace).map((failure) => failure.test)
+  );
+  const unexpected: string[] = [];
+  const accepted: string[] = [];
+  for (const test of failedTests) {
+    (inPlace.has(test.slice(test.indexOf(" > ") + 3)) ? accepted : unexpected).push(test);
+  }
+  return { unexpected, accepted };
+}

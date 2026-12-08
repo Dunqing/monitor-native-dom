@@ -19,6 +19,8 @@ export interface OwnCostRun extends OwnCostProfile {
   environmentMs?: number;
   /** Tests that failed only under the profiler; the timed runs passed them. */
   failedTests?: string[];
+  /** Known failures that ran in place and failed, as accepted. */
+  acceptedFailures?: string[];
 }
 
 /** A suite's own cost under one DOM, from the timed and the profiled runs. */
@@ -386,6 +388,9 @@ export function formatRun(label: string, result: RunResult): string {
     `${label}:`,
     `exit=${result.exitCode ?? "signal"}`,
     `passed=${result.tests ? `${result.tests.passed}/${result.tests.total}` : "-"}`,
+    // The unexpected failures; the runner's failed count includes accepted ones.
+    ...(result.failedTests.length > 0 ? [`failed=${result.failedTests.length}`] : []),
+    ...(result.acceptedFailures.length > 0 ? [`accepted=${result.acceptedFailures.length}`] : []),
     `wall=${formatMs(result.wallMs)}`,
     `duration=${formatMs(result.durationMs)}`,
     `env=${formatMs(result.environmentMs)}`,

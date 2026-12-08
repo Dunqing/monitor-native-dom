@@ -21,7 +21,12 @@ import {
   projectRoot,
   suiteInstallPath
 } from "./realworld-native-dom.js";
-import { hasUnhandledErrors, parseTestCounts, type TestCounts } from "./realworld-output.js";
+import {
+  hasUnhandledErrors,
+  parseTestCounts,
+  splitFailedTests,
+  type TestCounts
+} from "./realworld-output.js";
 import {
   type DomEnvironment,
   type ExcludedFile,
@@ -66,10 +71,16 @@ export interface RunResult {
   /** Whether Vitest reported unhandled errors, which fail a run whatever its tests did. */
   unhandledErrors: boolean;
   /**
-   * Every failing test Vitest's summary names, as "file > test" lines. The tail
-   * alone can hide them: long snapshot diffs push earlier failures out of it.
+   * The unexpected failing tests the runner names, as "file > test" lines: the
+   * ones that fail the run. The tail alone can hide them: long snapshot diffs
+   * push earlier failures out of it.
    */
   failedTests: string[];
+  /**
+   * Known failures that run in place and failed, as accepted. The runner's
+   * failed count in `tests` includes them.
+   */
+  acceptedFailures: string[];
   /** The whole output of a failing run, under tmp/realworld. */
   outputFile?: string;
 }
@@ -155,6 +166,7 @@ export function runProfiledSuite(
           wallMs: combined.wallMs + part.wallMs,
           exitCode: combined.exitCode || part.exitCode,
           failedTests: [...combined.failedTests, ...part.failedTests],
+          acceptedFailures: [...combined.acceptedFailures, ...part.acceptedFailures],
           unhandledErrors: combined.unhandledErrors || part.unhandledErrors,
           environmentError: combined.environmentError ?? part.environmentError,
           // The last failing shard's output, as a failing run reports.
@@ -164,7 +176,10 @@ export function runProfiledSuite(
         }
       : part;
     // A shard that crashed (no failing tests to name) ends the run.
-    if (part.environmentError || (part.exitCode !== 0 && part.failedTests.length === 0)) {
+    if (
+      part.environmentError ||
+      (part.exitCode !== 0 && part.failedTests.length + part.acceptedFailures.length === 0)
+    ) {
       break;
     }
   }
@@ -251,6 +266,10 @@ export function runSuite(
   }
   const nativeDomProfile = summarizeNativeDomProfiles(parseNativeDomProfiles(output));
   const runtimeProfile = summarizeRuntimeProfiles(parseRuntimeProfiles(output));
+  const failures = splitFailedTests(
+    suite.runner === "jest" ? failedJestTests(output) : failedTestLines(output),
+    applicableKnownFailures(suite)
+  );
   return {
     suite: suite.name,
     dom,
@@ -265,7 +284,8 @@ export function runSuite(
     ...runtimeProfile,
     outputTail: tail(output, 80),
     unhandledErrors: hasUnhandledErrors(output),
-    failedTests: suite.runner === "jest" ? failedJestTests(output) : failedTestLines(output),
+    failedTests: failures.unexpected,
+    acceptedFailures: failures.accepted,
     outputFile
   };
 }
@@ -277,10 +297,14 @@ export function checkRun(suite: Suite, result: RunResult, label: string): boolea
     result.exitCode !== 0 &&
     // Unhandled errors still fail the run.
     !result.unhandledErrors &&
-    onlyAcceptedFailures(suite, result.failedTests)
+    onlyAcceptedFailures(result)
   ) {
-    console.log(`  accepted known failures: ${result.failedTests.join(", ")}`);
     result.exitCode = 0;
+  }
+  if (result.exitCode === 0 && result.acceptedFailures.length > 0) {
+    console.log(
+      `  ${result.acceptedFailures.length} accepted known failures: ${result.acceptedFailures.join(", ")}`
+    );
   }
   console.log(`[${result.dom}] ${formatRun(label, result)}`);
 
@@ -292,8 +316,15 @@ export function checkRun(suite: Suite, result: RunResult, label: string): boolea
   if (result.exitCode !== 0) {
     console.error(result.outputTail);
     if (result.failedTests.length > 0) {
-      console.error(`\n${result.failedTests.length} failing tests:`);
+      console.error(`\n${result.failedTests.length} unexpected failing tests:`);
       for (const test of result.failedTests) {
+        console.error(`  ${test}`);
+      }
+    }
+    // Known failures that ran in place failed too; they don't fail the run.
+    if (result.acceptedFailures.length > 0) {
+      console.error(`\n${result.acceptedFailures.length} accepted known failures, not counted:`);
+      for (const test of result.acceptedFailures) {
         console.error(`  ${test}`);
       }
     }
@@ -499,17 +530,10 @@ export function knownFailureArgs(suite: Suite): string[] {
 }
 
 // Whether a failed run failed only in known failures that run in place.
-// failedTests start with the file, which the known-failure names leave out.
-export function onlyAcceptedFailures(suite: Suite, failedTests: string[]): boolean {
-  const accepted = new Set(
-    applicableKnownFailures(suite)
-      .filter((failure) => failure.runInPlace)
-      .map((failure) => failure.test)
-  );
-  return (
-    failedTests.length > 0 &&
-    failedTests.every((test) => accepted.has(test.slice(test.indexOf(" > ") + 3)))
-  );
+export function onlyAcceptedFailures(
+  result: Pick<RunResult, "failedTests" | "acceptedFailures">
+): boolean {
+  return result.failedTests.length === 0 && result.acceptedFailures.length > 0;
 }
 
 export function parseVitestDuration(output: string): Partial<RunResult> {
