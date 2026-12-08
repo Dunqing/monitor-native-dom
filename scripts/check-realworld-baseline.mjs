@@ -29,6 +29,13 @@ if (report.nativeBinding?.profile === "debug") {
 } else if (!report.nativeBinding) {
   console.warn("warning: report does not record its native-dom binding; it may predate the check");
 }
+// Reports include failing runs, for their test counts; a report with one is
+// not a timing result.
+for (const result of report.results ?? []) {
+  if (result.exitCode !== 0) {
+    failures.push(`${result.suite} [${result.dom}] run ${result.index} failed`);
+  }
+}
 
 for (const suite of selectedSuites) {
   const budget = baseline.suites?.[suite];

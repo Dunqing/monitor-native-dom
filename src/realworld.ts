@@ -129,11 +129,14 @@ for (const suite of selectedSuites) {
 
   for (const step of schedule) {
     const result = runSuite(suite, step.dom, step.index, suiteModules);
-    if (!checkRun(suite, result, step.warmup ? "warmup" : `run ${result.index}`)) {
-      break;
-    }
+    const passed = checkRun(suite, result, step.warmup ? "warmup" : `run ${result.index}`);
+    // A failing measured run is reported too, so the JSON has its test counts
+    // and failing tests; the exit code still fails the whole run.
     if (!step.warmup) {
       results.push(result);
+    }
+    if (!passed) {
+      break;
     }
   }
 
