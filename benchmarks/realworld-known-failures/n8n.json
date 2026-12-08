@@ -200,6 +200,16 @@
       "tests": ["usePrefetchModals > uses a timeout when requestIdleCallback does not exist"]
     },
     {
+      "reason": "needs layout: AG Grid 34 skips its theme CSS when document.fonts.forEach is missing (its IS_SSR check), as under jsdom; native-dom has document.fonts since 3cd84a0, as Chromium 158 does, so the theme gives .ag-center-cols-viewport width:100%, and without layout getComputedStyle reports that computed '100%', which AG Grid parses as a 100px viewport and virtualises the stock and add-column columns away (Chromium reports the used px width); all pass with NATIVE_DOM_LAYOUT=1",
+      "withoutBindingFeatures": ["layout"],
+      "tests": [
+        "InstanceAiDataTablePreview > closes the open column popover when the agent locks the displayed grid",
+        "InstanceAiDataTablePreview > keeps rows editable and locks columns on a protected instance",
+        "InstanceAiDataTablePreview > updates editing controls in place from readOnly=false",
+        "InstanceAiDataTablePreview > updates editing controls in place from readOnly=true"
+      ]
+    },
+    {
       "reason": "unclassified: the sign-in form's first field already has focus when the test presses Tab (FormInput's focusInitially), so Tab moves past it; jsdom leaves focus on body; not checked against Chromium",
       "tests": [
         "ForgotMyPasswordView > should show form and submit",
