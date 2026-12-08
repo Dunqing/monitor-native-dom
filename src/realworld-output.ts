@@ -62,3 +62,18 @@ export function splitFailedTests(
   }
   return { unexpected, accepted };
 }
+
+// An attempt label: "5 times", "initial run", "2nd retry", "1st repeat",
+// "2nd retry of 1st repeat" or "3 times in 2nd retry".
+const attempt = String.raw`(?:\d+ times(?: in [^,()]+)?|initial run|\d+(?:st|nd|rd|th) (?:retry|repeat)(?: of \d+(?:st|nd|rd|th) repeat)?)`;
+const attemptSuffix = new RegExp(String.raw` \(${attempt}(?:, ${attempt})*\)$`);
+
+/**
+ * A test name from Vitest's " FAIL " summary line without what Vitest appends
+ * to it: the attempts that failed with the error printed below, as in
+ * "(5 times)" when several attempts or tests share an error, and the file as
+ * " [ path ]". Known failures name the test without them.
+ */
+export function stripFailureSuffix(name: string): string {
+  return name.replace(/ \[ [^\]]+ \]$/, "").replace(attemptSuffix, "");
+}

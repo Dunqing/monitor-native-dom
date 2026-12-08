@@ -136,6 +136,7 @@ printTable(
   rows
 );
 
+printPeakMemory(report, baseline, selectedSuites, failures);
 printOwnCost(report, baseline, selectedSuites);
 
 if (failures.length > 0) {
@@ -348,6 +349,64 @@ Options:
   --baseline <path>       Baseline JSON path. Defaults to benchmarks/realworld-baselines.json.
   --suite <a,b>           Restrict to specific suites.
   --allow-missing         Skip suites missing from the report.`);
+}
+
+// Peak PSS of each run's process tree and of its largest process, which the
+// harness samples from /proc. It fails only a suite whose budget sets
+// maxNativePeakPssMB, against native-dom's median.
+function printPeakMemory(report, baseline, suites, failures) {
+  const rows = [];
+  for (const suite of suites) {
+    for (const dom of ["native-dom", "happy-dom", "jsdom", "turbo-dom"]) {
+      const runs = (report.results ?? []).filter(
+        (result) =>
+          result.suite === suite && result.dom === dom && typeof result.peakPssMB === "number"
+      );
+      if (runs.length === 0) {
+        continue;
+      }
+      const tree = summarize(runs.map((result) => result.peakPssMB));
+      const largest = Math.max(...runs.map((result) => result.peakProcessPssMB ?? 0));
+      const limit = dom === "native-dom" ? baseline.suites?.[suite]?.maxNativePeakPssMB : undefined;
+      const over = typeof limit === "number" && tree.median > limit;
+      if (over) {
+        failures.push(
+          `${suite}: native peak PSS ${formatMB(tree.median)} > budget ${formatMB(limit)}`
+        );
+      }
+      rows.push([
+        suite,
+        dom,
+        String(runs.length),
+        formatMB(tree.median),
+        formatMB(tree.max),
+        formatMB(largest),
+        typeof limit === "number" ? formatMB(limit) : "-",
+        typeof limit === "number" ? (over ? "fail" : "pass") : "-"
+      ]);
+    }
+  }
+  if (rows.length === 0) {
+    return;
+  }
+  console.log("\nPeak PSS: the run's process tree, sampled from /proc.");
+  printTable(
+    [
+      "suite",
+      "dom",
+      "runs",
+      "tree median",
+      "tree max",
+      "largest process",
+      "native budget",
+      "status"
+    ],
+    rows
+  );
+}
+
+function formatMB(value) {
+  return `${Math.round(value)} MB`;
 }
 
 // Own cost (docs/design/defaults.md, "Performance targets"): environment

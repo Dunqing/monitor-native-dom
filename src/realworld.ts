@@ -2,7 +2,8 @@
 // timings. See docs/harness.md; the modules are realworld-suites (catalog),
 // realworld-options, realworld-install-check, realworld-runner and realworld-report.
 
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { pssIntervalMs } from "./realworld-memory.js";
 import { join } from "node:path";
 import { analyzeOwnCost } from "./realworld-own-cost.js";
 import {
@@ -242,21 +243,27 @@ for (const suite of selectedSuites) {
 
 if (results.length > 0) {
   if (options.json) {
-    console.log(
-      JSON.stringify(
-        {
-          nativeBinding,
-          checkouts,
-          results,
-          summaries: summarizeSuites(results),
-          ...(options.ownCost
-            ? { ownCost: { runs: ownCostRuns, suites: summarizeOwnCost(results, ownCostRuns) } }
-            : {})
-        },
-        null,
-        2
-      )
+    const report = JSON.stringify(
+      {
+        nativeBinding,
+        checkouts,
+        ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
+        pssIntervalMs,
+        results,
+        summaries: summarizeSuites(results),
+        ...(options.ownCost
+          ? { ownCost: { runs: ownCostRuns, suites: summarizeOwnCost(results, ownCostRuns) } }
+          : {})
+      },
+      null,
+      2
     );
+    if (options.jsonFile) {
+      writeFileSync(options.jsonFile, `${report}\n`);
+      console.log(`JSON report written to ${options.jsonFile}`);
+    } else {
+      console.log(report);
+    }
   } else {
     printSummary(results);
     printComparison(results);

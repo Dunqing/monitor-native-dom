@@ -158,6 +158,8 @@ export function summarizeSuites(results: RunResult[]): Record<string, Record<str
     summaries[suite] = {};
     for (const metric of [
       "wallMs",
+      "peakPssMB",
+      "peakProcessPssMB",
       "durationMs",
       "environmentMs",
       "transformMs",
@@ -224,6 +226,8 @@ export function printSummary(results: RunResult[]): void {
       String(summary.wallMs?.count ?? 0),
       formatMs(summary.wallMs?.median),
       formatMs(summary.wallMs?.p95),
+      formatMB(summary.peakPssMB?.max),
+      formatMB(summary.peakProcessPssMB?.max),
       formatMs(summary.environmentMs?.median),
       formatMs(summary.transformMs?.median),
       formatMs(summary.setupMs?.median),
@@ -246,6 +250,8 @@ export function printSummary(results: RunResult[]): void {
       "runs",
       "wall med",
       "wall p95",
+      "peak PSS",
+      "peak proc PSS",
       "env med",
       "transform med",
       "setup med",
@@ -392,6 +398,8 @@ export function formatRun(label: string, result: RunResult): string {
     ...(result.failedTests.length > 0 ? [`failed=${result.failedTests.length}`] : []),
     ...(result.acceptedFailures.length > 0 ? [`accepted=${result.acceptedFailures.length}`] : []),
     `wall=${formatMs(result.wallMs)}`,
+    `peakPss=${formatMB(result.peakPssMB)}`,
+    `peakProcPss=${formatMB(result.peakProcessPssMB)}`,
     `duration=${formatMs(result.durationMs)}`,
     `env=${formatMs(result.environmentMs)}`,
     `transform=${formatMs(result.transformMs)}`,
@@ -416,6 +424,10 @@ export function formatTopCounters(counters: Record<string, number>, limit = 8): 
 
 export function formatCount(value: number | undefined): string {
   return value === undefined ? "-" : String(Math.round(value));
+}
+
+export function formatMB(value: number | undefined): string {
+  return value === undefined ? "-" : `${Math.round(value)}MB`;
 }
 
 export function formatMs(value: number | undefined): string {

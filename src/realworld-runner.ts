@@ -25,6 +25,7 @@ import {
   hasUnhandledErrors,
   parseTestCounts,
   splitFailedTests,
+  stripFailureSuffix,
   type TestCounts
 } from "./realworld-output.js";
 import {
@@ -39,13 +40,16 @@ import {
 import { options } from "./realworld-options.js";
 import { effectiveFeatures, nativeBinding } from "./realworld-install-check.js";
 import { formatRun, mergeCounters, sortedCounters } from "./realworld-report.js";
+import { type PeakMemory, maxPeakMemory, startPeakMemorySampler } from "./realworld-memory.js";
 
-export interface RunResult {
+export interface RunResult extends Partial<PeakMemory> {
   suite: string;
   dom: DomEnvironment;
   index: number;
   exitCode: number | null;
   wallMs: number;
+  /** Extra runner arguments from --runner-arg. */
+  runnerArgs?: string[];
   /** The runner's test counts, when it printed them. */
   tests?: TestCounts;
   durationMs?: number;
@@ -164,6 +168,7 @@ export function runProfiledSuite(
       ? {
           ...part,
           wallMs: combined.wallMs + part.wallMs,
+          ...maxPeakMemory(combined, part),
           exitCode: combined.exitCode || part.exitCode,
           failedTests: [...combined.failedTests, ...part.failedTests],
           acceptedFailures: [...combined.acceptedFailures, ...part.acceptedFailures],
@@ -212,6 +217,7 @@ export function runSuite(
       ? [
           ...configuredArgs,
           ...knownFailureArgs(suite),
+          ...options.runnerArgs,
           ...extraArgs,
           // Jest's excludedFiles globs are path regexps. The flag replaces the
           // config's ignore patterns, so node_modules is ignored again.
@@ -227,9 +233,11 @@ export function runSuite(
             ...configuredArgs,
             ...knownFailureArgs(suite),
             ...applicableExcludedFiles(suite).flatMap((file) => ["--exclude", file.glob]),
+            ...options.runnerArgs,
             `--reporter=${phaseReporter}`
           ]
-        : configuredArgs;
+        : [...configuredArgs, ...options.runnerArgs];
+  const stopSampler = startPeakMemorySampler();
   const start = performance.now();
   const result = spawnSync(command, args, {
     cwd: suite.cwd,
@@ -255,6 +263,7 @@ export function runSuite(
     maxBuffer: 128 * 1024 * 1024
   });
   const wallMs = performance.now() - start;
+  const peakMemory = stopSampler();
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   // Keep a failing run's whole output, with every failure's assertion.
   let outputFile: string | undefined;
@@ -276,6 +285,8 @@ export function runSuite(
     index,
     exitCode: result.status,
     wallMs,
+    ...peakMemory,
+    ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
     tests: parseTestCounts(output),
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),
@@ -396,13 +407,14 @@ export function domLibraryDirs(
   };
 }
 
-// Vitest's summary lists each failure once as " FAIL  [|project| ]file > test".
+// Vitest's summary lists each failure once as " FAIL  [|project| ]file > test",
+// with suffixes that stripFailureSuffix removes.
 export function failedTestLines(output: string): string[] {
   const failed = new Set<string>();
   for (const line of output.split("\n")) {
     const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
     if (match) {
-      failed.add(match[1].trim());
+      failed.add(stripFailureSuffix(match[1].trim()));
     }
   }
   return [...failed];
