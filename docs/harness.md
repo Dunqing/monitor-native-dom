@@ -293,18 +293,19 @@ Their known failures are in `benchmarks/realworld-known-failures/<suite>.json`, 
 
 The suites above are libraries. The `apps` tier holds large open-source applications, whose tests exercise app code, routing, stores and many components together. They run only when named with `--suite` or selected with `--apps`, so `bench:real`, `--extended` and `--ecosystem` select the same suites as before. The harness clones them at test time; nothing is vendored.
 
-| Suite         | Repository and commit             | License                             | Runs                                                            | Runner, setup                                         | Environments      |
-| ------------- | --------------------------------- | ----------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- | ----------------- |
-| `gitbutler`   | gitbutlerapp/gitbutler `996a89a6` | FSL-1.1-MIT                         | `apps/desktop` (Svelte 5), 56 files, 454 tests                  | Vitest 3.2 moved to 5.1.2; jsdom upstream; Node 24.23 | all three         |
-| `directus`    | directus/directus `d1ce52c6`      | MSCL-1.0-GPL                        | `app` (Vue 3), 407 files, about 118,900 tests                   | Vitest 4.1 moved to 5.1.2; happy-dom 21 upstream      | all three         |
-| `mattermost`  | mattermost/mattermost `6ef31b4b`  | Apache-2.0 (`webapp/`)              | `webapp/channels` (React 19), 1376 files, 18,657 tests          | Jest 30.5; jsdom upstream                             | native-dom, jsdom |
-| `n8n`         | n8n-io/n8n `0aa1436b`             | Sustainable Use License             | `packages/frontend/editor-ui` (Vue 3), 1654 files, 27,945 tests | Vitest 5.0.1; jsdom upstream                          | all three         |
-| `element-web` | element-hq/element-web `2673d3f7` | AGPL-3.0 or GPL-3.0 (or commercial) | `apps/web` unit tests (React 19), 813 files, 8475 tests         | Vitest 5.1.2; happy-dom 21 upstream                   | all three         |
+| Suite         | Repository and commit             | License                             | Runs                                                            | Runner, setup                                              | Environments      |
+| ------------- | --------------------------------- | ----------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------- | ----------------- |
+| `gitbutler`   | gitbutlerapp/gitbutler `996a89a6` | FSL-1.1-MIT                         | `apps/desktop` (Svelte 5), 56 files, 454 tests                  | Vitest 3.2 moved to 5.1.2; jsdom upstream; Node 24.23      | all three         |
+| `directus`    | directus/directus `d1ce52c6`      | MSCL-1.0-GPL                        | `app` (Vue 3), 407 files, about 118,900 tests                   | Vitest 4.1 moved to 5.1.2; happy-dom 21 upstream           | all three         |
+| `mattermost`  | mattermost/mattermost `6ef31b4b`  | Apache-2.0 (`webapp/`)              | `webapp/channels` (React 19), 1376 files, 18,657 tests          | Jest 30.5; jsdom upstream                                  | native-dom, jsdom |
+| `n8n`         | n8n-io/n8n `0aa1436b`             | Sustainable Use License             | `packages/frontend/editor-ui` (Vue 3), 1654 files, 27,945 tests | Vitest 5.0.1; jsdom upstream                               | all three         |
+| `element-web` | element-hq/element-web `2673d3f7` | AGPL-3.0 or GPL-3.0 (or commercial) | `apps/web` unit tests (React 19), 813 files, 8475 tests         | Vitest 5.1.2; happy-dom 21 upstream                        | all three         |
+| `chatwoot`    | chatwoot/chatwoot `829c3ab2`      | MIT (outside `enterprise/`)         | `app/javascript` (Vue 3), 603 files, 5660 tests                 | Vitest 3.0 moved to 5.1.2, Vite 6.4 to 7.3; jsdom upstream | all three         |
 
 Set them up with:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:setup gitbutler directus mattermost n8n element-web
+pnpm --filter @native-dom/bench bench:real:setup gitbutler directus mattermost n8n element-web chatwoot
 ```
 
 Their setup scripts in `benchmarks/realworld-setup` install each app with its own lockfile and `--ignore-scripts`, and run the steps its tests need:
@@ -321,6 +322,7 @@ Notes on each suite:
 
 - `n8n` leaves out `Canvas.test.ts`, which pins jsdom in a docblock. Under happy-dom it also leaves out `ExpressionOutput.test.ts` and `ParameterInput.test.ts`: happy-dom 20.9's `MutationObserver` reads private fields on `this` and throws when CodeMirror calls it through a Vue proxy, an unhandled error that fails the run. Its known failures are in `benchmarks/realworld-known-failures/n8n.json`.
 - `element-web` runs the "unit" project of `apps/web` through `benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts`. Upstream, the project's environment is node and 697 files pick happy-dom in a docblock, which would override the harness's environment, so the setup script turns those docblocks into a `// native-dom-realworld: dom` marker; the config runs the marked files in the harness's environment and the other 116 on node, and leaves out the two files that pin jsdom. It runs happy-dom with its own happy-dom 21 (`ownHappyDom`). Under jsdom, `EditWysiwygComposer.test.tsx` loops until React's update-depth limit and then exits the worker, which ends the run, so the config leaves it out under jsdom only. Some files set happy-dom options in a docblock, which only happy-dom reads; three of them fail elsewhere because of it (a document URL, a user agent). Its known failures are in `benchmarks/realworld-known-failures/element-web.json`.
+- `chatwoot` runs with `TZ=UTC`, as its test script does. The setup script moves Vitest to 5.1.2 and Vite, which its `pnpm.overrides` pins, to 7.3.3, the Vite Vitest 5 needs. 41 tests fail on its own jsdom after that move, mostly `vi.fn` mocks called with `new`, which Vitest 4 and later reject; they are known failures in every environment, and `conversation/actions.spec.js` is excluded for the unhandled rejection the same change causes. `clipboard.spec.js` is excluded under happy-dom, where it fails to load. Most native-dom failures redefine `window.location` or assign `document`, which Chromium makes non-configurable or getter-only; the `document` ones run in place, since which test hits it depends on the tests before it. Its known failures are in `benchmarks/realworld-known-failures/chatwoot.json`.
 
 The known-failure files group each app's native-dom failures into native-dom gaps, Chromium behavior the tests' expectations differ from, and tests calibrated to jsdom or happy-dom, each checked against Playwright's Chromium 158.
 

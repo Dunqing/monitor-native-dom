@@ -1150,6 +1150,30 @@ export const suites: Suite[] = [
     // Its tests are written against happy-dom 21, newer than the harness's.
     ownHappyDom: true,
     commands: realworldConfigCommands()
+  },
+  {
+    name: "chatwoot",
+    ecosystem: "vue",
+    tier: "apps",
+    cwd: join(defaultRoot, "chatwoot"),
+    description:
+      "Chatwoot's dashboard, widget and portal tests (Vue 3) at 829c3ab2, moved to Vitest 5, overriding its default jsdom.",
+    // The project's test script sets TZ=UTC.
+    env: Object.fromEntries(domEnvironments.map((dom) => [dom, { TZ: "UTC" }])),
+    excludedFiles: [
+      {
+        glob: "app/javascript/widget/store/modules/specs/conversation/actions.spec.js",
+        reason:
+          "constructs a vi.fn mock with new, which Vitest 4 and later reject; the unhandled rejection fails the run under every DOM"
+      },
+      {
+        glob: "app/javascript/shared/helpers/specs/clipboard.spec.js",
+        reason:
+          "fails to load on happy-dom, whose getter-only navigator.clipboard makes the file's Object.assign onto navigator throw, as in Chromium",
+        doms: ["happy-dom"]
+      }
+    ],
+    commands: vitestCommands([])
   }
 ];
 
