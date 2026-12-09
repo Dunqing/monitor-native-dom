@@ -82,11 +82,11 @@
       ]
     },
     {
-      "reason": "logs React's \"suspended inside an act scope\" warning, which Mattermost's setup turns into a failure of whichever test runs next; native-dom only, not classified yet",
+      "reason": "removing the focused element during React's commit fires blur and focusout synchronously, as in Chromium 158 (jsdom fires neither); user-event's capture listener on the document wraps them in act(), which re-enters act while React flushes, and React reports it as \"suspended inside an act scope\", which Mattermost's setup turns into a failure",
       "runInPlace": true,
       "tests": [
-        "AppsFormComponent > refreshNonce and hidden > re-applying option values > checkbox matrix > should use the server value when a field returns as a matrix after being removed",
-        "AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button"
+        "AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button",
+        "PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter"
       ]
     },
     {
@@ -97,21 +97,28 @@
       ]
     },
     {
-      "reason": "not classified yet: fails on native-dom only, no repro yet (user-event label clicks, tooltips, accessible names, act() warnings, a scrollTo spy, emoji caret position)",
+      "reason": "dom-accessibility-api 0.6.3 joins inline children without a space; native-dom computes the spans as display: inline, as Chromium 158 does, so the link is named \"Gitlab IconGitLab 2\". The test expects jsdom's name, whose empty display makes the library add spaces (Chromium 158's own accessibility tree adds one around the svg)",
       "tests": [
-        "PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter",
-        "SendPostOptions > blocked reason > disables the chevron and shows the reason as its tooltip",
-        "SendPostOptions > blocked reason > leaves the chevron enabled and shows the usual tooltip without a reason",
-        "SendPostOptions > desktop view > schedules the message once and closes the menu when a preset time is selected",
-        "SidebarList > should scroll to top when team changes",
-        "admin_console/filter/FilterCheckbox > should call updateOption once when label is clicked",
-        "components/admin_console/group_settings/GroupsList.tsx > linkSelectedGroups must call link for unlinked selected groups",
-        "components/admin_console/group_settings/GroupsList.tsx > onCheckToggle must toggle the checked data",
-        "components/admin_console/group_settings/GroupsList.tsx > unlinkSelectedGroups must call unlink for linked selected groups",
-        "components/avanced_text_editor/advanced_text_editor > emoji picker > should be able to add an emoji in the middle of the text without adding an extra space",
         "components/login/Login > should handle gitlab text and color props",
         "components/login/Login > should handle openid text and color props"
       ]
+    },
+    {
+      "reason": "@floating-ui/react 0.27.20 opens the tooltip on focus only when the target matches :focus-visible, except on jsdom, which it detects by user agent; fireEvent.focus doesn't focus the element, so :focus-visible is false in Chromium 158 as in native-dom",
+      "tests": [
+        "SendPostOptions > blocked reason > disables the chevron and shows the reason as its tooltip",
+        "SendPostOptions > blocked reason > leaves the chevron enabled and shows the usual tooltip without a reason"
+      ]
+    },
+    {
+      "reason": "MUI's Grow starts a 150 ms opacity transition from 0 when the menu opens, and getComputedStyle reads opacity 0 at its start in Chromium 158 as in native-dom, so toBeVisible() fails before timers run; jsdom has no transitions",
+      "tests": [
+        "SendPostOptions > desktop view > schedules the message once and closes the menu when a preset time is selected"
+      ]
+    },
+    {
+      "reason": "the test's Scrollbars mock installs a jest.fn() scrollTo only when the element has none, as in jsdom; Element.prototype.scrollTo exists in Chromium 158 and native-dom, so the spy assertion sees the real method",
+      "tests": ["SidebarList > should scroll to top when team changes"]
     },
     {
       "reason": "expects jsdom's declared value from getComputedStyle: padding-left: 2.5ch computes to 15px in native-dom as in Chromium 158 (font-size 12px), so toMatchObject({'padding-left': '2.5ch'}) fails; counter-reset matches",
