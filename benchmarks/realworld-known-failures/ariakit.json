@@ -22,10 +22,6 @@
       ]
     },
     {
-      "reason": "needs triage: after the backspaces, the mention listbox doesn't open again (the test reads the caret from the textarea's selection); not computed style, as it fails the same with happy-dom's empty display",
-      "tests": ["typing on the textarea"]
-    },
-    {
       "reason": "needs layout: CollectionRenderer re-measures its items in a ResizeObserver callback and updates them with flushSync; without layout, native-dom derives sizes from the inline styles the renderer writes, which do not settle, so React stops with \"Maximum update depth exceeded\" (ResizeObserver delivery matches Chromium)",
       "tests": [
         "ComboboxRenderer > forwards horizontal orientation to the item layout",
@@ -175,6 +171,10 @@
         "keeps the focus-triggered tooltip mounted during leave",
         "keeps the hover-triggered tooltip mounted during leave"
       ]
+    },
+    {
+      "reason": "Chromium-same: the recipe's uncontrolled textarea gets its default text from React through textContent, which leaves a new textarea's caret at 0 in Chromium 158 and native-dom (happy-dom moves it to the end), and @ariakit/test's click() doesn't move the caret, so type() inserts before the default text. In Vitest browser mode on Chromium 158 the same steps give \" Added the copy button.Fixed the focus order of the settings dialog.\" (its clipboard read is denied there, so the textarea's value was checked)",
+      "tests": ["copies the text at the moment of the click"]
     },
     {
       "reason": "expects no position update after the first frame: native-dom gathers resize observations at the rendering step, as Chromium does, so Floating UI's re-observe from a frame callback reports one frame later, during the click. The test's browser variant (test-browser.ts) waits for the count to settle across frames for this reason; happy-dom's observers never report",
