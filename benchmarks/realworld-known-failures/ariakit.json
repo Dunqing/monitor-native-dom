@@ -164,14 +164,6 @@
       "tests": ["does not reposition when inline padding values are unchanged"]
     },
     {
-      "reason": "needs list box layout (native-dom gap): with layout on, native-dom lays out a select as one replaced box, so an option of a list box (multiple, or size above 1) has no client rects and checkVisibility() is false, and @ariakit/test's click() returns before dispatching anything (no auxclick, mouseup or change). Chromium 158 gives each such option a box (62x17 in this test's select) and both tests pass in Vitest browser mode on Chromium; without layout the options read as visible and both pass",
-      "bindingFeatures": ["layout"],
-      "tests": [
-        "click with the auxiliary button doesn't run activation behavior",
-        "shift-click exposes updated selectedOptions on change"
-      ]
-    },
-    {
       "reason": "Chromium-same with layout: @ariakit/test's rightClick() and click() dispatch at clientX/clientY 0, so the context menu opens at (0, 0) and the click on body at (0, 0) falls inside the menu's rect, which Ariakit treats as a click on the dialog and ignores. With layout native-dom places the menu at (0, 0) with a 118x108 box, and the test fails at the same assertion in Vitest browser mode on Chromium 158; without layout the menu's rect is empty, so the click counts as outside",
       "bindingFeatures": ["layout"],
       "tests": ["show context menu and hide it by clicking outside"]
