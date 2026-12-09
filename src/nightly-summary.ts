@@ -33,7 +33,12 @@ export function readEntries(directory: string): Entry[] {
       shard?: string;
     };
     const key = `${meta.kind}-${meta.name}`;
-    const entry = byName.get(key) ?? { kind: meta.kind, name: meta.name, metas: [], report: undefined };
+    const entry = byName.get(key) ?? {
+      kind: meta.kind,
+      name: meta.name,
+      metas: [],
+      report: undefined
+    };
     entry.metas.push(meta);
     byName.set(key, entry);
     let report: unknown;
@@ -96,7 +101,10 @@ function readPaired(directory: string): PairedSuite[] {
 const percent = (ratio: number) =>
   Number.isFinite(ratio) ? `${ratio >= 1 ? "+" : ""}${((ratio - 1) * 100).toFixed(1)}%` : "-";
 
-export function summarize(directory: string, commit?: string): { markdown: string; alerts: string[] } {
+export function summarize(
+  directory: string,
+  commit?: string
+): { markdown: string; alerts: string[] } {
   const scratch = mkdtempSync(join(tmpdir(), "nightly-"));
   const alerts: string[] = [];
   const lines = [
@@ -107,17 +115,16 @@ export function summarize(directory: string, commit?: string): { markdown: strin
   ];
   for (const entry of readEntries(directory)) {
     const exitCode = Math.max(...entry.metas.map((meta) => meta.exitCode));
-    const row = summarizeJob(
-      { ...entry.metas[0]!, exitCode, wallSeconds: 0 },
-      entry.report
-    );
+    const row = summarizeJob({ ...entry.metas[0]!, exitCode, wallSeconds: 0 }, entry.report);
     const runs =
       (entry.report as { results?: { peakPssMB?: number }[] } | undefined)?.results ?? [];
     const peak = Math.max(...runs.map((run) => run.peakPssMB ?? 0));
     const memory = memoryProblems(entry, scratch);
     if (entry.error) alerts.push(`${entry.name}: ${entry.error}`);
     else if (row.status !== "pass") {
-      alerts.push(`${entry.name}: ${row.status}${row.failedTests ? `, ${row.failedTests} unexpected failing tests` : ""}`);
+      alerts.push(
+        `${entry.name}: ${row.status}${row.failedTests ? `, ${row.failedTests} unexpected failing tests` : ""}`
+      );
     }
     alerts.push(...memory);
     const tests = row.tests;
@@ -139,11 +146,18 @@ export function summarize(directory: string, commit?: string): { markdown: strin
         `| ${suite.suite} | ${suite.rounds} | ${percent(suite.ratio.median)} | ${percent(suite.ratio.min)} to ${percent(suite.ratio.max)} | ${percent(suite.aa.median)} | ${percent(suite.aa.min)} to ${percent(suite.aa.max)} | ${suite.verdict} |`
       );
       if (suite.verdict === "slower" || suite.verdict === "failed") {
-        alerts.push(`${suite.suite}: paired timing ${suite.verdict} (${percent(suite.ratio.median)}, A/A ${percent(suite.aa.median)})`);
+        alerts.push(
+          `${suite.suite}: paired timing ${suite.verdict} (${percent(suite.ratio.median)}, A/A ${percent(suite.aa.median)})`
+        );
       }
     }
   }
-  lines.push("", alerts.length ? `### ${alerts.length} alert(s)\n\n${alerts.map((alert) => `- ${alert}`).join("\n")}` : "No alerts.");
+  lines.push(
+    "",
+    alerts.length
+      ? `### ${alerts.length} alert(s)\n\n${alerts.map((alert) => `- ${alert}`).join("\n")}`
+      : "No alerts."
+  );
   return { markdown: `${lines.join("\n")}\n`, alerts };
 }
 
@@ -151,7 +165,8 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(sep).pop()
   const args = process.argv.slice(2);
   const alertsFile = args.find((arg) => arg.startsWith("--alerts="))?.slice(9);
   const [directory, commit] = args.filter((arg) => !arg.startsWith("--"));
-  if (!directory) throw new Error("Usage: tsx src/nightly-summary.ts <results dir> [commit] [--alerts=<file>]");
+  if (!directory)
+    throw new Error("Usage: tsx src/nightly-summary.ts <results dir> [commit] [--alerts=<file>]");
   const { markdown, alerts } = summarize(directory, commit);
   process.stdout.write(markdown);
   if (alertsFile) writeFileSync(alertsFile, JSON.stringify(alerts, null, 2) + "\n");

@@ -15,7 +15,9 @@ import type { NightlyJob } from "./nightly-plan.js";
 const job = JSON.parse(process.env.JOB ?? "null") as NightlyJob | null;
 const [results, ...rest] = process.argv.slice(2);
 if (!job || !results) {
-  throw new Error("Usage: JOB='<matrix entry>' tsx src/nightly-job.ts <results dir> [--base-tarballs=<dir>]");
+  throw new Error(
+    "Usage: JOB='<matrix entry>' tsx src/nightly-job.ts <results dir> [--base-tarballs=<dir>]"
+  );
 }
 const baseTarballs = rest.find((arg) => arg.startsWith("--base-tarballs="))?.slice(16);
 const resultsDir = resolve(results);
@@ -41,11 +43,15 @@ for (const entry of job.entries) {
 if (job.paired && baseTarballs && existsSync(baseTarballs)) {
   const baseInstall = join(realworldRoot, ".native-dom-install-base");
   console.log(`\n== paired timing: ${job.paired}`);
-  const install = spawnSync("pnpm", ["-s", "bench:real:install", `--tarballs=${resolve(baseTarballs)}`], {
-    cwd: projectRoot,
-    stdio: "inherit",
-    env: { ...process.env, NATIVE_DOM_REALWORLD_INSTALL: baseInstall }
-  });
+  const install = spawnSync(
+    "pnpm",
+    ["-s", "bench:real:install", `--tarballs=${resolve(baseTarballs)}`],
+    {
+      cwd: projectRoot,
+      stdio: "inherit",
+      env: { ...process.env, NATIVE_DOM_REALWORLD_INSTALL: baseInstall }
+    }
+  );
   if (install.status === 0) {
     spawnSync(
       "pnpm",

@@ -22,9 +22,12 @@ interface Group {
   shards?: number;
   /**
    * Paired timing rounds: last night's build, tonight's and tonight's again, after a warmup
-   * round. Only for suites under about 2 min; rounds keep the job under about 15 min.
+   * round. Only for suites of about 8 s to 2 min (shorter ones' A/A reaches 9%); rounds keep
+   * the job under about 15 min.
    */
   pairedRounds?: number;
+  /** The group's suites to time in pairs, when not all of them. */
+  pairedSuites?: string[];
 }
 
 // Sizes from realworld-baselines.json (native-dom medians on a 4-core machine).
@@ -37,7 +40,8 @@ export const groups: Group[] = [
       "tanstack-lit-query",
       "tanstack-query-core"
     ],
-    pairedRounds: 5
+    pairedRounds: 5,
+    pairedSuites: ["tanstack-react-query"]
   },
   { id: "tldraw", suites: ["tldraw-editor", "tldraw-ui"], pairedRounds: 3 },
   { id: "vueuse", suites: ["vueuse"], pairedRounds: 5 },
@@ -91,7 +95,9 @@ export interface NightlyJob {
 
 export function plan(): NightlyJob[] {
   const repos = readRealworldRepos();
-  const projects = browserProjects(readFileSync(join(projectRoot, "src", "browser-mode.ts"), "utf8"));
+  const projects = browserProjects(
+    readFileSync(join(projectRoot, "src", "browser-mode.ts"), "utf8")
+  );
   const checkoutOf = (entry: NightlyEntry): string => {
     if (entry.kind === "browser") {
       const project = projects.find((candidate) => candidate.name === entry.name);
@@ -148,7 +154,7 @@ export function plan(): NightlyJob[] {
         entries: entries.map((entry) =>
           shards > 1 ? { ...entry, shard: `${shard}/${shards}` } : entry
         ),
-        paired: group.pairedRounds ? (group.suites ?? []).join(",") : "",
+        paired: group.pairedRounds ? (group.pairedSuites ?? group.suites ?? []).join(",") : "",
         pairedRounds: group.pairedRounds ?? 0,
         large
       });
