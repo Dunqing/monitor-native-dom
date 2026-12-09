@@ -9,11 +9,17 @@
       ]
     },
     {
-      "reason": "needs layout: axe's aria-hidden-focus rule flags the trigger hidden behind the open modal; axe's modal check looks for a visible dialog, which an unlaid-out page doesn't have",
+      "reason": "Chromium-correct: axe's aria-hidden-focus rule flags the trigger hidden behind the open AlertDialog: axe's modal check doesn't count role=alertdialog and finds no fixed element covering 75% of the 1024x768 viewport (Radix's test overlay is unstyled), as it would in Chromium; jsdom's 0x0 viewport makes the check pass. Fails with --layout too",
       "tests": [
-        "given a default AlertDialog > after clicking the trigger > should have no accessibility violations when open",
-        "given a default Dialog > after clicking the trigger > should have no accessibility violations"
+        "given a default AlertDialog > after clicking the trigger > should have no accessibility violations when open"
       ]
+    },
+    {
+      "reason": "needs layout: axe's aria-hidden-focus rule flags the trigger hidden behind the open Dialog unless axe sees the role=dialog content as visible on screen, which needs a laid-out page; it passes with --layout",
+      "tests": [
+        "given a default Dialog > after clicking the trigger > should have no accessibility violations"
+      ],
+      "withoutBindingFeatures": ["layout"]
     },
     {
       "reason": "test/environment issue: fails on jsdom too once the project is moved to Vitest 5 (the bubble input's change event isn't seen with the controlled value)",
