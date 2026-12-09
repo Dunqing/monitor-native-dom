@@ -76,9 +76,15 @@ for (const suite of options.memoryOnly ? [] : selectedSuites) {
     continue;
   }
 
+  // A failing DOM's timings are not a result (the failing run is reported
+  // above): they count toward no budget or ratio.
+  if (native.failing) {
+    rows.push([suite, "failing", "-", "-", "-", "-", "-", "fail"]);
+    continue;
+  }
   const nativeMedian = native.wallMs?.median;
-  const happyMedian = happy?.wallMs?.median;
-  const jsdomMedian = jsdom?.wallMs?.median;
+  const happyMedian = happy?.failing ? undefined : happy?.wallMs?.median;
+  const jsdomMedian = jsdom?.failing ? undefined : jsdom?.wallMs?.median;
   if (typeof nativeMedian !== "number") {
     failures.push(`${suite}: native-dom summary has no wallMs.median`);
     continue;
@@ -121,9 +127,9 @@ for (const suite of options.memoryOnly ? [] : selectedSuites) {
     suite,
     formatMs(nativeMedian),
     formatMs(limit),
-    typeof happyMedian === "number" ? formatMs(happyMedian) : "-",
+    happy?.failing ? "failing" : typeof happyMedian === "number" ? formatMs(happyMedian) : "-",
     typeof ratio === "number" ? `${ratio.toFixed(2)}x` : "-",
-    typeof jsdomMedian === "number" ? formatMs(jsdomMedian) : "-",
+    jsdom?.failing ? "failing" : typeof jsdomMedian === "number" ? formatMs(jsdomMedian) : "-",
     typeof jsdomRatio === "number" ? `${jsdomRatio.toFixed(2)}x` : "-",
     problems.length === 0 ? "pass" : "fail"
   ]);
@@ -295,13 +301,17 @@ function findJsonObjectEnd(text, start) {
   return -1;
 }
 
+// A DOM with a failing run is `failing`: reports made before summaries carried
+// the flag mark it only on the runs.
 function summaryFor(report, suite, dom) {
-  if (report.summaries?.[`${suite}\u0000${dom}`]) {
-    return report.summaries[`${suite}\u0000${dom}`];
-  }
   const results = Array.isArray(report.results)
     ? report.results.filter((result) => result.suite === suite && result.dom === dom)
     : [];
+  const failing = results.some(runFailed);
+  const summary = report.summaries?.[`${suite}\u0000${dom}`];
+  if (summary) {
+    return failing ? { ...summary, failing: true } : summary;
+  }
   const wallValues = results
     .map((result) => result.wallMs)
     .filter((value) => typeof value === "number");
@@ -309,8 +319,13 @@ function summaryFor(report, suite, dom) {
     return null;
   }
   return {
-    wallMs: summarize(wallValues)
+    wallMs: summarize(wallValues),
+    ...(failing ? { failing: true } : {})
   };
+}
+
+function runFailed(result) {
+  return result.exitCode !== 0 || Boolean(result.environmentError);
 }
 
 function isRealworldReport(value) {
@@ -382,7 +397,12 @@ function printPeakMemory(report, baseline, suites, failures) {
       }
       const tree = summarize(runs.map((result) => result.peakPssMB));
       const largest = Math.max(...runs.map((result) => result.peakProcessPssMB ?? 0));
-      const limit = dom === "native-dom" ? baseline.suites?.[suite]?.maxNativePeakPssMB : undefined;
+      // A failing native-dom run's memory is not held against the budget.
+      const failing = (report.results ?? []).some(
+        (result) => result.suite === suite && result.dom === dom && runFailed(result)
+      );
+      const limit =
+        dom === "native-dom" && !failing ? baseline.suites?.[suite]?.maxNativePeakPssMB : undefined;
       const over = typeof limit === "number" && tree.median > limit;
       if (over) {
         failures.push(
@@ -397,7 +417,7 @@ function printPeakMemory(report, baseline, suites, failures) {
         formatMB(tree.max),
         formatMB(largest),
         typeof limit === "number" ? formatMB(limit) : "-",
-        typeof limit === "number" ? (over ? "fail" : "pass") : "-"
+        failing ? "failing" : typeof limit === "number" ? (over ? "fail" : "pass") : "-"
       ]);
     }
   }
@@ -439,9 +459,17 @@ function printOwnCost(report, baseline, suites) {
   }
   const rows = [];
   for (const suite of suites) {
-    const native = ownCost[suite]?.["native-dom"];
-    const happy = ownCost[suite]?.["happy-dom"];
-    const jsdom = ownCost[suite]?.jsdom;
+    // A failing DOM's own cost counts toward no ratio; older reports mark
+    // only its runs.
+    const usable = (dom) => {
+      const summary = ownCost[suite]?.[dom];
+      return summary && !summary.failing && !summaryFor(report, suite, dom)?.failing
+        ? summary
+        : undefined;
+    };
+    const native = usable("native-dom");
+    const happy = usable("happy-dom");
+    const jsdom = usable("jsdom");
     if (!native || (!happy && !jsdom)) {
       continue;
     }

@@ -63,6 +63,12 @@ const results: RunResult[] = [];
 const ownCostRuns: OwnCostRun[] = [];
 const realworldRepos = readRealworldRepos();
 const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
+// A run of one DOM checks correctness and stops at the first failure. A run of
+// several compares them: a DOM that fails drops out of the rest of its suite,
+// and the other DOMs and the later suites still run, so one DOM's failures
+// don't cost the others' timings. The exit code fails either way, and the
+// report marks the failing DOM's summaries (`failing`).
+const keepGoing = options.domEnvironments.length > 1;
 
 for (const suite of selectedSuites) {
   if (!existsSync(suite.cwd)) {
@@ -124,7 +130,20 @@ for (const suite of selectedSuites) {
     }
   }
 
+  const failedDoms = new Set<DomEnvironment>();
+  const dropOut = (dom: DomEnvironment) => {
+    failedDoms.add(dom);
+    const others = doms.filter((other) => !failedDoms.has(other));
+    if (keepGoing && others.length > 0) {
+      console.error(
+        `${suite.name} [${dom}] failed; it drops out of this suite and ${others.join(", ")} keep running`
+      );
+    }
+  };
   for (const step of schedule) {
+    if (failedDoms.has(step.dom)) {
+      continue;
+    }
     const result = runSuite(suite, step.dom, step.index, suiteModules);
     const passed = checkRun(suite, result, step.warmup ? "warmup" : `run ${result.index}`);
     // A failing measured run is reported too, so the JSON has its test counts
@@ -133,21 +152,27 @@ for (const suite of selectedSuites) {
       results.push(result);
     }
     if (!passed) {
-      break;
+      if (!keepGoing) {
+        break;
+      }
+      dropOut(step.dom);
     }
   }
 
   // The profiled runs come after the timed ones, so the profiler's overhead
   // stays out of the wall times, and alternate between environments the same
-  // way.
+  // way. A DOM that failed its timed runs gets no profiled run.
   for (
     let round = 0;
-    options.ownCost && !process.exitCode && round < options.ownCostRuns;
+    options.ownCost && (keepGoing || !process.exitCode) && round < options.ownCostRuns;
     round++
   ) {
     for (const dom of rotated(doms, round)) {
-      if (process.exitCode) {
+      if (!keepGoing && process.exitCode) {
         break;
+      }
+      if (failedDoms.has(dom)) {
+        continue;
       }
       const directory = join(
         projectRoot,
@@ -162,9 +187,11 @@ for (const suite of selectedSuites) {
       // The timed runs establish which tests pass. Tests that fail only under the
       // profiler (Mattermost's timing-sensitive ones) leave the profiles intact, so the
       // run still counts and the next environment still runs; a run that fails in any
-      // other way stops the pass.
+      // other way fails the pass. Its profiles are still analyzed where readable, and
+      // kept.
       const profiledFailures =
         result.exitCode !== 0 && !result.environmentError ? result.failedTests : [];
+      let failed = false;
       if (profiledFailures.length > 0 && !result.unhandledErrors) {
         console.warn(
           `[${dom}] profiled run ${round + 1}: ${profiledFailures.length} test(s) failed under the profiler; the run still counts:`
@@ -179,56 +206,68 @@ for (const suite of selectedSuites) {
         }
         console.log(`[${dom}] ${formatRun(`profiled run ${round + 1}`, result)}`);
       } else if (!checkRun(suite, result, `profiled run ${round + 1}`)) {
-        break;
+        failed = true;
       }
       const library = domLibraryDirs(suite, dom, suiteModules);
       const profile = analyzeOwnCost(directory, library.dirs, library.environmentDirs);
       if (profile.workerProfiles === 0) {
         console.error(`${suite.name} [${dom}]: the profiled run wrote no worker CPU profile`);
-        process.exitCode = 1;
-        break;
+        failed = true;
       }
       // A lost or unreadable worker profile would leave that worker's DOM
-      // time out of own cost, so the run fails; the profiles are kept and the
-      // runs before it are still reported.
-      if (profile.missingWorkerProfiles > 0 || profile.unreadableWorkerProfiles > 0) {
-        if (profile.missingWorkerProfiles > 0) {
-          console.error(
-            `${suite.name} [${dom}]: ${profile.missingWorkerProfiles} Vitest worker(s) wrote no CPU profile`
-          );
-        }
-        if (profile.unreadableWorkerProfiles > 0) {
-          console.error(
-            `${suite.name} [${dom}]: ${profile.unreadableWorkerProfiles} worker CPU profile(s) could not be read: ${profile.unreadableProfiles.join(", ")}`
-          );
-        }
-        console.error(`  profiles kept in ${directory}`);
-        process.exitCode = 1;
-        break;
+      // time out of own cost, so the run fails; the runs before it are still
+      // reported.
+      if (profile.missingWorkerProfiles > 0) {
+        console.error(
+          `${suite.name} [${dom}]: ${profile.missingWorkerProfiles} Vitest worker(s) wrote no CPU profile`
+        );
+        failed = true;
+      }
+      if (profile.unreadableWorkerProfiles > 0) {
+        console.error(
+          `${suite.name} [${dom}]: ${profile.unreadableWorkerProfiles} worker CPU profile(s) could not be read: ${profile.unreadableProfiles.join(", ")}`
+        );
+        failed = true;
       }
       // Other processes' profiles (Vitest's main process) don't count toward
       // own cost; the run's JSON lists them.
-      if (profile.unreadableProfiles.length > 0) {
+      if (profile.unreadableProfiles.length > profile.unreadableWorkerProfiles) {
         console.warn(
           `${suite.name} [${dom}]: skipped unreadable non-worker CPU profile(s): ${profile.unreadableProfiles.join(", ")}`
         );
       }
-      ownCostRuns.push({
-        suite: suite.name,
-        dom,
-        index: round + 1,
-        wallMs: result.wallMs,
-        ...(profiledFailures.length > 0 ? { failedTests: profiledFailures } : {}),
-        ...(result.acceptedFailures.length > 0
-          ? { acceptedFailures: result.acceptedFailures }
-          : {}),
-        // Jest reports no environment time; the profile measures it.
-        environmentMs: runner.reportsEnvironmentTime
-          ? result.environmentMs
-          : profile.environmentCpuMs,
-        ...profile
-      });
-      console.log(`[${dom}] ${formatOwnCostRun(profile)}`);
+      if (failed) {
+        process.exitCode = 1;
+      }
+      // A failed run's profiles are reported where any worker's was readable,
+      // marked `failed`, so own cost marks the DOM as failing.
+      if (profile.workerProfiles > 0) {
+        ownCostRuns.push({
+          suite: suite.name,
+          dom,
+          index: round + 1,
+          wallMs: result.wallMs,
+          ...(profiledFailures.length > 0 ? { failedTests: profiledFailures } : {}),
+          ...(result.acceptedFailures.length > 0
+            ? { acceptedFailures: result.acceptedFailures }
+            : {}),
+          // Jest reports no environment time; the profile measures it.
+          environmentMs: runner.reportsEnvironmentTime
+            ? result.environmentMs
+            : profile.environmentCpuMs,
+          ...profile,
+          ...(failed ? { failed: true } : {})
+        });
+        console.log(`[${dom}] ${formatOwnCostRun(profile)}`);
+      }
+      if (failed) {
+        console.error(`  profiles kept in ${directory}`);
+        if (!keepGoing) {
+          break;
+        }
+        dropOut(dom);
+        continue;
+      }
       if (options.keepProfiles) {
         console.log(`  profiles kept in ${directory}`);
       } else {
@@ -237,7 +276,7 @@ for (const suite of selectedSuites) {
     }
   }
 
-  if (process.exitCode) {
+  if (process.exitCode && !keepGoing) {
     break;
   }
 }
