@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { projectRoot, realworldRoot } from "./realworld-native-dom.js";
-import { type RealworldRepo, readRealworldRepos } from "./realworld-repos.js";
+import { headOf, type RealworldRepo, readRealworldRepos } from "./realworld-repos.js";
 
 const args = process.argv.slice(2);
 const force = args.includes("--force");
@@ -80,15 +80,4 @@ function clone(directory: string, url: string, commit: string): void {
   git("fetch", "-q", "--depth", "1", "origin", commit);
   // --force resets tracked files, so a setup script's patches apply to a clean tree.
   git("checkout", "-q", "--force", "FETCH_HEAD");
-}
-
-function headOf(directory: string): string | undefined {
-  try {
-    return execFileSync("git", ["-C", directory, "rev-parse", "HEAD"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"]
-    }).trim();
-  } catch {
-    return undefined;
-  }
 }

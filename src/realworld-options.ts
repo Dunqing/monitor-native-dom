@@ -10,6 +10,7 @@ import {
   suites
 } from "./realworld-suites.js";
 import { type Shard, parseShard } from "./realworld-shard.js";
+import { splitOption } from "./cli.js";
 
 export const options = parseArguments(process.argv.slice(2));
 
@@ -202,7 +203,7 @@ export function parseArguments(args: string[]): {
   return parsed;
 }
 
-export function parseDomEnvironments(value: string): DomEnvironment[] {
+function parseDomEnvironments(value: string): DomEnvironment[] {
   const valid = new Set<DomEnvironment>(allDomEnvironments);
   const parsed = value
     .split(",")
@@ -221,7 +222,7 @@ export function parseDomEnvironments(value: string): DomEnvironment[] {
   return [...new Set(parsed)];
 }
 
-export function parseEcosystems(value: string): Ecosystem[] {
+function parseEcosystems(value: string): Ecosystem[] {
   const valid = new Set<Ecosystem>(["react", "vue", "solid", "svelte", "lit", "non-ui"]);
   return value
     .split(",")
@@ -236,12 +237,7 @@ export function parseEcosystems(value: string): Ecosystem[] {
     });
 }
 
-export function splitOption(arg: string): [string, string] {
-  const separator = arg.indexOf("=");
-  return separator === -1 ? [arg, ""] : [arg.slice(0, separator), arg.slice(separator + 1)];
-}
-
-export function positiveInteger(value: string | undefined, name: string): number {
+function positiveInteger(value: string | undefined, name: string): number {
   const numeric = Number(value);
   if (!Number.isInteger(numeric) || numeric < 0) {
     throw new Error(`${name} expects a non-negative integer`);

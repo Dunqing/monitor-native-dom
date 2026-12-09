@@ -144,12 +144,13 @@ export function mergeCounters(
   }
 }
 
+// Highest count first, then by name.
+function byCount(left: [string, number], right: [string, number]): number {
+  return right[1] - left[1] || left[0].localeCompare(right[0]);
+}
+
 export function sortedCounters(counters: Record<string, number>): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(counters).sort(
-      (left, right) => right[1] - left[1] || left[0].localeCompare(right[0])
-    )
-  );
+  return Object.fromEntries(Object.entries(counters).sort(byCount));
 }
 
 export function summarizeSuites(results: RunResult[]): Record<string, Record<string, Summary>> {
@@ -187,7 +188,7 @@ export function summarizeSuites(results: RunResult[]): Record<string, Record<str
   return summaries;
 }
 
-export function groupResults<T extends { suite: string; dom: DomEnvironment }>(
+function groupResults<T extends { suite: string; dom: DomEnvironment }>(
   results: T[]
 ): Map<string, T[]> {
   const bySuite = new Map<string, T[]>();
@@ -273,22 +274,18 @@ export function printRuntimeHotPaths(results: RunResult[]): void {
   const rows: string[][] = [];
   for (const [label, group] of groupResults(results)) {
     const [suite, dom] = splitSuiteLabel(label);
-    const nativeCalls: Record<string, number> = {};
-    const operations: Record<string, number> = {};
-    const wrapperKinds: Record<string, number> = {};
-    for (const result of group) {
-      mergeCounters(nativeCalls, result.runtimeNativeCalls);
-      mergeCounters(operations, result.runtimeOperations);
-      mergeCounters(wrapperKinds, result.runtimeWrapperKinds);
-    }
-    if (Object.keys(nativeCalls).length > 0) {
-      rows.push([suite, dom, "native", formatTopCounters(nativeCalls)]);
-    }
-    if (Object.keys(operations).length > 0) {
-      rows.push([suite, dom, "operation", formatTopCounters(operations)]);
-    }
-    if (Object.keys(wrapperKinds).length > 0) {
-      rows.push([suite, dom, "wrapper", formatTopCounters(wrapperKinds)]);
+    for (const [kind, field] of [
+      ["native", "runtimeNativeCalls"],
+      ["operation", "runtimeOperations"],
+      ["wrapper", "runtimeWrapperKinds"]
+    ] as const) {
+      const counters: Record<string, number> = {};
+      for (const result of group) {
+        mergeCounters(counters, result[field]);
+      }
+      if (Object.keys(counters).length > 0) {
+        rows.push([suite, dom, kind, formatTopCounters(counters)]);
+      }
     }
   }
 
@@ -349,15 +346,15 @@ export function printComparison(results: RunResult[]): void {
   }
 }
 
-export function formatSpread(summary: Summary): string {
+function formatSpread(summary: Summary): string {
   return `${formatMs(summary.median)} (${formatMs(summary.min)}-${formatMs(summary.max)})`;
 }
 
-export function suiteLabel(result: { suite: string; dom: DomEnvironment }): string {
+function suiteLabel(result: { suite: string; dom: DomEnvironment }): string {
   return `${result.suite}\0${result.dom}`;
 }
 
-export function splitSuiteLabel(label: string): [string, DomEnvironment] {
+function splitSuiteLabel(label: string): [string, DomEnvironment] {
   const [suite, dom] = label.split("\0");
   return [suite, dom as DomEnvironment];
 }
@@ -414,15 +411,15 @@ export function formatRun(label: string, result: RunResult): string {
   ].join(" ");
 }
 
-export function formatTopCounters(counters: Record<string, number>, limit = 8): string {
+function formatTopCounters(counters: Record<string, number>, limit = 8): string {
   return Object.entries(counters)
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .sort(byCount)
     .slice(0, limit)
     .map(([name, count]) => `${name}=${count}`)
     .join(", ");
 }
 
-export function formatCount(value: number | undefined): string {
+function formatCount(value: number | undefined): string {
   return value === undefined ? "-" : String(Math.round(value));
 }
 

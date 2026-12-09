@@ -112,10 +112,10 @@ export interface RuntimeProfile {
     byKind?: Record<string, number>;
   };
 }
-export const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
-export const phaseReporter = join(projectRoot, "src", "realworld-phase-reporter.ts");
-export const cpuProfileExit = join(projectRoot, "src", "realworld-cpu-prof-exit.cjs");
-export const jestCpuProfile = join(projectRoot, "src", "realworld-jest-cpu-prof.cjs");
+const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
+const phaseReporter = join(projectRoot, "src", "realworld-phase-reporter.ts");
+const cpuProfileExit = join(projectRoot, "src", "realworld-cpu-prof-exit.cjs");
+const jestCpuProfile = join(projectRoot, "src", "realworld-jest-cpu-prof.cjs");
 
 // Suites whose upstream config cannot select the environment through
 // --environment get a config of their own from benchmarks/realworld-configs,
@@ -219,6 +219,7 @@ export function runSuite(
   const shardArgs = extraArgs.some((arg) => arg.startsWith("--shard"))
     ? []
     : [shardArgument(options.shard)].filter((arg) => arg !== undefined);
+  const excludedFiles = applicableExcludedFiles(suite);
   const args =
     suite.runner === "jest"
       ? [
@@ -229,18 +230,18 @@ export function runSuite(
           ...extraArgs,
           // Jest's excludedFiles globs are path regexps. The flag replaces the
           // config's ignore patterns, so node_modules is ignored again.
-          ...(applicableExcludedFiles(suite).length
-            ? [
-                "/node_modules/",
-                ...applicableExcludedFiles(suite).map((file) => file.glob)
-              ].flatMap((pattern) => ["--testPathIgnorePatterns", pattern])
+          ...(excludedFiles.length
+            ? ["/node_modules/", ...excludedFiles.map((file) => file.glob)].flatMap((pattern) => [
+                "--testPathIgnorePatterns",
+                pattern
+              ])
             : [])
         ]
       : configuredArgs.includes("vitest")
         ? [
             ...configuredArgs,
             ...knownFailureArgs(suite),
-            ...applicableExcludedFiles(suite).flatMap((file) => ["--exclude", file.glob]),
+            ...excludedFiles.flatMap((file) => ["--exclude", file.glob]),
             ...options.runnerArgs,
             ...shardArgs,
             `--reporter=${phaseReporter}`
@@ -282,8 +283,12 @@ export function runSuite(
     outputFile = join(directory, `${suite.name}-${dom}-${index}.log`);
     writeFileSync(outputFile, output);
   }
-  const nativeDomProfile = summarizeNativeDomProfiles(parseNativeDomProfiles(output));
-  const runtimeProfile = summarizeRuntimeProfiles(parseRuntimeProfiles(output));
+  const nativeDomProfile = summarizeNativeDomProfiles(
+    parseTaggedJson<NativeDomVitestProfile>(output, "vitest-profile")
+  );
+  const runtimeProfile = summarizeRuntimeProfiles(
+    parseTaggedJson<RuntimeProfile>(output, "runtime-profile")
+  );
   const failures = splitFailedTests(
     suite.runner === "jest" ? failedJestTests(output) : failedTestLines(output),
     applicableKnownFailures(suite)
@@ -419,7 +424,7 @@ export function domLibraryDirs(
 
 // Vitest's summary lists each failure once as " FAIL  [|project| ]file > test",
 // with suffixes that stripFailureSuffix removes.
-export function failedTestLines(output: string): string[] {
+function failedTestLines(output: string): string[] {
   const failed = new Set<string>();
   for (const line of output.split("\n")) {
     const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
@@ -433,7 +438,7 @@ export function failedTestLines(output: string): string[] {
 // Jest prints "● describe › test" headers for each failure. They are turned
 // into "file > describe > test" names, as failedTestLines gives for Vitest,
 // using the FAIL line of the file they follow.
-export function failedJestTests(output: string): string[] {
+function failedJestTests(output: string): string[] {
   const failed = new Set<string>();
   let file = "";
   for (const line of output.split("\n")) {
@@ -452,7 +457,7 @@ export function failedJestTests(output: string): string[] {
 
 // A suite's config can set an environment that --environment does not
 // override, so check from the setup profiles which DOM the run really used.
-export function environmentCheck(
+function environmentCheck(
   suite: Suite,
   dom: DomEnvironment,
   exitCode: number | null,
@@ -515,19 +520,20 @@ export function applicableKnownFailures(suite: Suite): KnownFailure[] {
 // --skip-tests=<file>: a JSON object of suite name -> full test names to skip
 // in every environment for this run only, so a comparison with a DOM that fails
 // tests the suite's known failures don't list still runs the same tests.
+let skipTestsFile: Record<string, string[]> | undefined;
+
 export function skippedTests(suite: Suite): KnownFailure[] {
   if (!options.skipTests) {
     return [];
   }
-  const names = (JSON.parse(readFileSync(options.skipTests, "utf8")) as Record<string, string[]>)[
-    suite.name
-  ];
+  skipTestsFile ??= JSON.parse(readFileSync(options.skipTests, "utf8")) as Record<string, string[]>;
+  const names = skipTestsFile[suite.name];
   return (names ?? []).map((test) => ({ test, reason: `listed in ${options.skipTests}` }));
 }
 
 // Skips the known failures by name with a negative lookahead on the full test
 // name, so the rest of their files still runs.
-export function knownFailureArgs(suite: Suite): string[] {
+function knownFailureArgs(suite: Suite): string[] {
   const knownFailures = applicableKnownFailures(suite);
   if (knownFailures.length === 0) {
     return [];
@@ -552,13 +558,13 @@ export function knownFailureArgs(suite: Suite): string[] {
 }
 
 // Whether a failed run failed only in known failures that run in place.
-export function onlyAcceptedFailures(
+function onlyAcceptedFailures(
   result: Pick<RunResult, "failedTests" | "acceptedFailures">
 ): boolean {
   return result.failedTests.length === 0 && result.acceptedFailures.length > 0;
 }
 
-export function parseVitestDuration(output: string): Partial<RunResult> {
+function parseVitestDuration(output: string): Partial<RunResult> {
   const durationMatch = /Duration\s+([\d.]+)(ms|s)\s+\(([^)]*)\)/.exec(output);
   if (!durationMatch) {
     return {};
@@ -584,7 +590,7 @@ export function parseVitestDuration(output: string): Partial<RunResult> {
 
 // Absolute phase sums from realworld-phase-reporter.ts. They replace the
 // Duration line's phases, which Vitest 5 prints only as percentages.
-export function parseVitestPhases(output: string): Partial<RunResult> {
+function parseVitestPhases(output: string): Partial<RunResult> {
   const json = /\[native-dom:vitest-phases\]\s+(\{.*\})/.exec(output)?.[1];
   if (!json) {
     return {};
@@ -610,23 +616,25 @@ export function parseVitestPhases(output: string): Partial<RunResult> {
   }
 }
 
-export function parseNativeDomProfiles(output: string): NativeDomVitestProfile[] {
-  const profiles: NativeDomVitestProfile[] = [];
+// The JSON objects printed after `[native-dom:<tag>]`, one per line.
+function parseTaggedJson<T>(output: string, tag: string): T[] {
+  const pattern = new RegExp(`\\[native-dom:${tag}\\]\\s+(\\{.*\\})`);
+  const values: T[] = [];
   for (const line of output.split(/\r?\n/)) {
-    const json = line.match(/\[native-dom:vitest-profile\]\s+(\{.*\})/)?.[1];
+    const json = line.match(pattern)?.[1];
     if (!json) {
       continue;
     }
     try {
-      profiles.push(JSON.parse(json) as NativeDomVitestProfile);
+      values.push(JSON.parse(json) as T);
     } catch {
       // Keep benchmark parsing resilient to partial worker output.
     }
   }
-  return profiles;
+  return values;
 }
 
-export function summarizeNativeDomProfiles(profiles: NativeDomVitestProfile[]): Partial<RunResult> {
+function summarizeNativeDomProfiles(profiles: NativeDomVitestProfile[]): Partial<RunResult> {
   const setupProfiles = profiles.filter((profile) => profile.phase === "setup");
   if (setupProfiles.length === 0) {
     return {};
@@ -643,23 +651,7 @@ export function summarizeNativeDomProfiles(profiles: NativeDomVitestProfile[]): 
   };
 }
 
-export function parseRuntimeProfiles(output: string): RuntimeProfile[] {
-  const profiles: RuntimeProfile[] = [];
-  for (const line of output.split(/\r?\n/)) {
-    const json = line.match(/\[native-dom:runtime-profile\]\s+(\{.*\})/)?.[1];
-    if (!json) {
-      continue;
-    }
-    try {
-      profiles.push(JSON.parse(json) as RuntimeProfile);
-    } catch {
-      // Keep benchmark parsing resilient to partial worker output.
-    }
-  }
-  return profiles;
-}
-
-export function summarizeRuntimeProfiles(profiles: RuntimeProfile[]): Partial<RunResult> {
+function summarizeRuntimeProfiles(profiles: RuntimeProfile[]): Partial<RunResult> {
   if (profiles.length === 0) {
     return {};
   }
@@ -691,7 +683,7 @@ export function summarizeRuntimeProfiles(profiles: RuntimeProfile[]): Partial<Ru
   };
 }
 
-export function sumProfileTiming(
+function sumProfileTiming(
   profiles: NativeDomVitestProfile[],
   field: keyof NativeDomVitestProfile
 ): number {
@@ -701,7 +693,7 @@ export function sumProfileTiming(
   }, 0);
 }
 
-export function isTimingMetric(
+function isTimingMetric(
   metric: keyof RunResult
 ): metric is keyof Pick<
   RunResult,
@@ -728,7 +720,7 @@ export function isTimingMetric(
   );
 }
 
-export function toMilliseconds(value: string, unit: string): number {
+function toMilliseconds(value: string, unit: string): number {
   const numeric = Number(value);
   return unit === "s" ? numeric * 1000 : numeric;
 }

@@ -34,14 +34,18 @@ export function suiteCheckout(
   }
   const dir = path.split(sep)[0];
   const repo = repos.find((candidate) => candidate.dir === dir);
-  let commit: string | undefined;
+  const commit = headOf(join(realworldRoot, dir));
+  return { dir, commit, pinned: repo !== undefined && repo.commit === commit };
+}
+
+/** The commit checked out in a git directory, or undefined when it isn't one. */
+export function headOf(directory: string): string | undefined {
   try {
-    commit = execFileSync("git", ["-C", join(realworldRoot, dir), "rev-parse", "HEAD"], {
+    return execFileSync("git", ["-C", directory, "rev-parse", "HEAD"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"]
     }).trim();
   } catch {
-    commit = undefined;
+    return undefined;
   }
-  return { dir, commit, pinned: repo !== undefined && repo.commit === commit };
 }

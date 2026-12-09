@@ -121,8 +121,7 @@ for (const suite of selectedSuites) {
     }
   }
   for (let round = 0; round < options.runs; round++) {
-    for (let offset = 0; offset < doms.length; offset++) {
-      const dom = doms[(round + offset) % doms.length];
+    for (const dom of rotated(doms, round)) {
       schedule.push({ dom, index: round + 1, warmup: false });
     }
   }
@@ -148,8 +147,10 @@ for (const suite of selectedSuites) {
     options.ownCost && !process.exitCode && round < options.ownCostRuns;
     round++
   ) {
-    for (let offset = 0; offset < doms.length && !process.exitCode; offset++) {
-      const dom = doms[(round + offset) % doms.length];
+    for (const dom of rotated(doms, round)) {
+      if (process.exitCode) {
+        break;
+      }
       const directory = join(
         projectRoot,
         "tmp",
@@ -276,4 +277,10 @@ if (results.length > 0) {
 }
 if (nativeBinding?.profile === "debug") {
   console.error(debugBindingWarning(nativeBinding));
+}
+
+// The environments in this round's order: each round starts one later.
+function rotated<T>(items: T[], round: number): T[] {
+  const start = round % items.length;
+  return [...items.slice(start), ...items.slice(0, start)];
 }
