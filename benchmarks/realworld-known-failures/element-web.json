@@ -180,7 +180,6 @@
         "<AddPrivilegedUsers /> > checks whether form submit works as intended",
         "<ForgotPassword> > when starting a password reset flow > and submitting an known email > and clicking »Next« > and entering a new password > and clicking »Remove other devices« and »Reset password« > should show the removing warning dialog",
         "RoomGeneralContextMenu > renders the default context menu",
-        "VideoBodyFactory > with video previews/thumbnails disabled > should download video if we were the sender",
         "attachUrlPreviews in an encrypted room > uploads the preview image and references it as an encrypted file"
       ]
     },
