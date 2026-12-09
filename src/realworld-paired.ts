@@ -19,6 +19,7 @@ import { projectRoot } from "./realworld-native-dom.js";
 import { splitOption } from "./cli.js";
 import { suites } from "./realworld-suites.js";
 import { suiteRunner } from "./realworld-runners.js";
+import { checkedBindingVariable } from "./realworld-install-check.js";
 
 type Variant = "base" | "head" | "aa";
 const variants: Variant[] = ["base", "head", "aa"];
@@ -109,10 +110,37 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
+// Checks an install once, as every bench:real run would, and returns the binding as
+// JSON for checkedBindingVariable.
+function checkInstall(install: string): string {
+  const child = spawnSync(
+    process.execPath,
+    ["--import", "tsx", join(here, "realworld-install-check.ts")],
+    {
+      cwd: resolve(here, ".."),
+      env: {
+        ...process.env,
+        NATIVE_DOM_REALWORLD_INSTALL: install,
+        [checkedBindingVariable]: undefined
+      },
+      encoding: "utf8"
+    }
+  );
+  const output = child.stdout.trimEnd();
+  if (child.status !== 0) {
+    throw new Error(
+      `paired: the install in ${install} failed its checks:\n${output}\n${child.stderr}`
+    );
+  }
+  console.log(output.slice(0, output.lastIndexOf("\n")).trim());
+  return output.slice(output.lastIndexOf("\n") + 1);
+}
+
 function runOnce(
   suite: string,
   variant: Variant,
   install: string,
+  binding: string,
   round: number,
   warmup: boolean,
   scratch: string
@@ -138,7 +166,12 @@ function runOnce(
     ],
     {
       cwd: resolve(here, ".."),
-      env: { ...process.env, NATIVE_DOM_REALWORLD_INSTALL: install, INIT_CWD: undefined },
+      env: {
+        ...process.env,
+        NATIVE_DOM_REALWORLD_INSTALL: install,
+        [checkedBindingVariable]: binding,
+        INIT_CWD: undefined
+      },
       encoding: "utf8",
       maxBuffer: 256 * 1024 * 1024
     }
@@ -185,6 +218,10 @@ function main(): void {
     head: options.head,
     aa: options.head
   };
+  const bindings = new Map<string, string>();
+  for (const install of new Set(Object.values(installs))) {
+    bindings.set(install, checkInstall(install));
+  }
   const runs: PairedRun[] = [];
   const summaries: PairedSuite[] = [];
   for (const suite of options.suites) {
@@ -193,7 +230,15 @@ function main(): void {
       const offset = (round + options.warmup) % variants.length;
       const order = variants.map((_, i) => variants[(i + offset) % variants.length]!);
       for (const variant of order) {
-        const run = runOnce(suite, variant, installs[variant], round, warmup, scratch);
+        const run = runOnce(
+          suite,
+          variant,
+          installs[variant],
+          bindings.get(installs[variant])!,
+          round,
+          warmup,
+          scratch
+        );
         runs.push(run);
         console.log(
           `${suite} ${warmup ? "warmup" : `round ${round}`} ${variant}: ${run.wallMs === undefined ? "no result" : `${(run.wallMs / 1000).toFixed(2)} s`}${run.exitCode === 0 ? "" : ` (exit ${run.exitCode})`}`

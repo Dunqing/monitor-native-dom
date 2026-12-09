@@ -2,6 +2,7 @@
 // binding (profile and features) the runs load.
 
 import { statSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import {
   bindingDiffersFrom,
   inspectInstalledBinding,
@@ -15,8 +16,28 @@ import {
 // first run; undefined when the run has no native-dom environment.
 export let nativeBinding: NativeBinding | undefined;
 
+// A binding another process already checked, as JSON: bench:real:paired checks each
+// install once and passes the result to its runs, which would otherwise repeat the
+// checks (hashing the install and binding, loading the binding in a child) every run.
+export const checkedBindingVariable = "NATIVE_DOM_REALWORLD_CHECKED_BINDING";
+
 export function loadNativeBinding(allowDebug: boolean, layout: boolean): void {
-  nativeBinding = checkNativeBinding(allowDebug, layout);
+  nativeBinding = checkedBinding() ?? checkNativeBinding(allowDebug, layout);
+}
+
+function checkedBinding(): NativeBinding | undefined {
+  const value = process.env[checkedBindingVariable];
+  if (!value) {
+    return undefined;
+  }
+  const binding = JSON.parse(value) as NativeBinding;
+  if (!binding.path.startsWith(nativeDomInstallRoot + "/")) {
+    throw new Error(
+      `${checkedBindingVariable} names ${binding.path}, which is not in this run's install ${nativeDomInstallRoot}`
+    );
+  }
+  console.log(`native-dom binding: ${binding.path} (checked by the parent process)`);
+  return binding;
 }
 
 export interface NativeBinding {
@@ -110,4 +131,10 @@ export function debugBindingWarning(binding: NativeBinding): string {
 
 function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+// Run directly, it checks the install NATIVE_DOM_REALWORLD_INSTALL names (debug builds
+// refused) and prints the binding as JSON on its last line, for checkedBindingVariable.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  process.stdout.write(`\n${JSON.stringify(checkNativeBinding(false))}\n`);
 }
