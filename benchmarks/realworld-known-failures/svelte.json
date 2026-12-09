@@ -146,18 +146,6 @@
       "tests": ["omit-scoping-attribute-attribute-selector"]
     },
     {
-      "reason": "native-dom bug: nodes expose enumerable own internal properties (_document, _id, _pendingInit, ...), so JSON.stringify over a node walks into the document and hits a cycle; Chromium 158 nodes have none",
-      "tests": [
-        "dom-child-component (custom-renderer)",
-        "dom-child-component-removal (custom-renderer)",
-        "dom-child-delegated-events (custom-renderer)",
-        "keyed-each-dom-in-custom (custom-renderer)",
-        "module-snippet-passthrough (custom-renderer)",
-        "snippet-from-custom-to-dom (custom-renderer)",
-        "snippet-from-dom-to-custom (custom-renderer)"
-      ]
-    },
-    {
       "reason": "native-dom bug: an about:blank iframe's contentDocument.readyState is \"interactive\" after insertion, so the test waits for a load event; Chromium 158 reports \"complete\" at once",
       "tests": ["transition-css-iframe (dom)", "transition-css-iframe (hydrate)"]
     },
