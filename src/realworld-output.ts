@@ -77,3 +77,36 @@ const attemptSuffix = new RegExp(String.raw` \(${attempt}(?:, ${attempt})*\)$`);
 export function stripFailureSuffix(name: string): string {
   return name.replace(/ \[ [^\]]+ \]$/, "").replace(attemptSuffix, "");
 }
+
+// Vitest's summary lists each failure once as " FAIL  [|project| ]file > test",
+// with suffixes that stripFailureSuffix removes.
+export function failedVitestTests(output: string): string[] {
+  const failed = new Set<string>();
+  for (const line of output.split("\n")) {
+    const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
+    if (match) {
+      failed.add(stripFailureSuffix(match[1].trim()));
+    }
+  }
+  return [...failed];
+}
+
+// Jest prints "● describe › test" headers for each failure. They are turned
+// into "file > describe > test" names, as failedVitestTests gives for Vitest,
+// using the FAIL line of the file they follow.
+export function failedJestTests(output: string): string[] {
+  const failed = new Set<string>();
+  let file = "";
+  for (const line of output.split("\n")) {
+    const fileMatch = /^FAIL +(\S+)/.exec(line);
+    if (fileMatch) {
+      file = fileMatch[1];
+      continue;
+    }
+    const match = /^ {2}● (.+ › .+|[^›]+)$/.exec(line);
+    if (match && !match[1].startsWith("Console")) {
+      failed.add(`${file} > ${match[1].trim().split(" › ").join(" > ")}`);
+    }
+  }
+  return [...failed];
+}

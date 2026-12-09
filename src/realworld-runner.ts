@@ -8,24 +8,21 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   writeFileSync
 } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
-import { isJestPackage, packageClosure } from "./realworld-own-cost.js";
 import {
-  findPackage,
   happyDomJestModules,
   happyDomJestSuiteModules,
   projectRoot,
   suiteInstallPath
 } from "./realworld-native-dom.js";
+import { suiteRunner } from "./realworld-runners.js";
 import {
   hasUnhandledErrors,
   parseTestCounts,
   splitFailedTests,
-  stripFailureSuffix,
   type TestCounts
 } from "./realworld-output.js";
 import {
@@ -34,7 +31,6 @@ import {
   type KnownFailure,
   type Suite,
   environmentModule,
-  happyDomVitestEnvironment,
   turboDomPackage
 } from "./realworld-suites.js";
 import { options } from "./realworld-options.js";
@@ -113,7 +109,6 @@ export interface RuntimeProfile {
   };
 }
 const realworldConfigs = join(projectRoot, "benchmarks", "realworld-configs");
-const phaseReporter = join(projectRoot, "src", "realworld-phase-reporter.ts");
 const cpuProfileExit = join(projectRoot, "src", "realworld-cpu-prof-exit.cjs");
 const jestCpuProfile = join(projectRoot, "src", "realworld-jest-cpu-prof.cjs");
 
@@ -144,7 +139,7 @@ export function runProfiledSuite(
 ): RunResult {
   const nodeOptions = (...flags: string[]) =>
     [process.env.NODE_OPTIONS, `--require=${cpuProfileExit}`, ...flags].filter(Boolean).join(" ");
-  if (suite.runner !== "jest") {
+  if (suiteRunner(suite).cpuProfFlag) {
     return runSuite(suite, dom, index, suiteModules, {
       NODE_OPTIONS: nodeOptions("--cpu-prof", `--cpu-prof-dir=${directory}`)
     });
@@ -219,34 +214,14 @@ export function runSuite(
   const shardArgs = extraArgs.some((arg) => arg.startsWith("--shard"))
     ? []
     : [shardArgument(options.shard)].filter((arg) => arg !== undefined);
-  const excludedFiles = applicableExcludedFiles(suite);
-  const args =
-    suite.runner === "jest"
-      ? [
-          ...configuredArgs,
-          ...knownFailureArgs(suite),
-          ...options.runnerArgs,
-          ...shardArgs,
-          ...extraArgs,
-          // Jest's excludedFiles globs are path regexps. The flag replaces the
-          // config's ignore patterns, so node_modules is ignored again.
-          ...(excludedFiles.length
-            ? ["/node_modules/", ...excludedFiles.map((file) => file.glob)].flatMap((pattern) => [
-                "--testPathIgnorePatterns",
-                pattern
-              ])
-            : [])
-        ]
-      : configuredArgs.includes("vitest")
-        ? [
-            ...configuredArgs,
-            ...knownFailureArgs(suite),
-            ...excludedFiles.flatMap((file) => ["--exclude", file.glob]),
-            ...options.runnerArgs,
-            ...shardArgs,
-            `--reporter=${phaseReporter}`
-          ]
-        : [...configuredArgs, ...options.runnerArgs, ...shardArgs];
+  const args = suiteRunner(suite).args(suite, dom, {
+    configured: configuredArgs,
+    knownFailures: knownFailureArgs(suite),
+    excludedFiles: applicableExcludedFiles(suite),
+    runnerArgs: options.runnerArgs,
+    shard: shardArgs,
+    extra: extraArgs
+  });
   const stopSampler = startPeakMemorySampler();
   const start = performance.now();
   const result = spawnSync(command, args, {
@@ -290,7 +265,7 @@ export function runSuite(
     parseTaggedJson<RuntimeProfile>(output, "runtime-profile")
   );
   const failures = splitFailedTests(
-    suite.runner === "jest" ? failedJestTests(output) : failedTestLines(output),
+    suiteRunner(suite).failedTests(output),
     applicableKnownFailures(suite)
   );
   return {
@@ -373,86 +348,28 @@ export function domLibraryDirs(
   dom: DomEnvironment,
   suiteModules: string | undefined
 ): { dirs: string[]; environmentDirs: string[] } {
+  const runner = suiteRunner(suite);
   let root: string | undefined;
   switch (dom) {
     case "native-dom":
       // @native-dom/vitest (or jest-environment), the runtime and native-core,
       // as the suite installs them.
-      root = suiteModules
-        ? join(suiteModules, "@native-dom", suite.runner === "jest" ? "jest-environment" : "vitest")
-        : undefined;
+      root = suiteModules ? join(suiteModules, "@native-dom", runner.nativeDomPackage) : undefined;
       break;
-    case "happy-dom": {
-      if (suite.runner === "jest") {
-        root = join(happyDomJestSuiteModules(suite.name), "@happy-dom", "jest-environment");
-        break;
-      }
-      const vitest = suite.ownHappyDom ? findPackage(suite.cwd, "vitest") : undefined;
-      root = vitest
-        ? (findPackage(vitest, "happy-dom") ?? findPackage(suite.cwd, "happy-dom"))
-        : findPackage(dirname(happyDomVitestEnvironment), "happy-dom");
+    case "happy-dom":
+      root = runner.happyDomRoot(suite);
       break;
-    }
     case "turbo-dom":
       root = turboDomPackage();
       break;
-    case "jsdom": {
-      // Vitest's (or jest-environment-jsdom's) jsdom environment imports the
-      // jsdom its own package resolves.
-      const vitest = findPackage(
-        suite.cwd,
-        suite.runner === "jest" ? "jest-environment-jsdom" : "vitest"
-      );
-      root =
-        suite.runner === "jest"
-          ? vitest
-          : ((vitest && findPackage(vitest, "jsdom")) ?? findPackage(suite.cwd, "jsdom"));
+    case "jsdom":
+      root = runner.jsdomRoot(suite.cwd);
       break;
-    }
   }
   if (!root) {
     throw new Error(`Could not find the ${dom} package for ${suite.name}`);
   }
-  if (suite.runner !== "jest") {
-    return { dirs: packageClosure([root]), environmentDirs: [] };
-  }
-  return {
-    dirs: packageClosure([root], isJestPackage),
-    environmentDirs: [realpathSync(root)]
-  };
-}
-
-// Vitest's summary lists each failure once as " FAIL  [|project| ]file > test",
-// with suffixes that stripFailureSuffix removes.
-function failedTestLines(output: string): string[] {
-  const failed = new Set<string>();
-  for (const line of output.split("\n")) {
-    const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
-    if (match) {
-      failed.add(stripFailureSuffix(match[1].trim()));
-    }
-  }
-  return [...failed];
-}
-
-// Jest prints "● describe › test" headers for each failure. They are turned
-// into "file > describe > test" names, as failedTestLines gives for Vitest,
-// using the FAIL line of the file they follow.
-function failedJestTests(output: string): string[] {
-  const failed = new Set<string>();
-  let file = "";
-  for (const line of output.split("\n")) {
-    const fileMatch = /^FAIL +(\S+)/.exec(line);
-    if (fileMatch) {
-      file = fileMatch[1];
-      continue;
-    }
-    const match = /^ {2}● (.+ › .+|[^›]+)$/.exec(line);
-    if (match && !match[1].startsWith("Console")) {
-      failed.add(`${file} > ${match[1].trim().split(" › ").join(" > ")}`);
-    }
-  }
-  return [...failed];
+  return runner.ownCostDirs(root);
 }
 
 // A suite's config can set an environment that --environment does not
@@ -473,9 +390,7 @@ function environmentCheck(
     nativeDomSetups === 0 &&
     exitCode === 0 &&
     !suite.withoutDom &&
-    // @native-dom/jest-environment prints no setup profiles; the command names
-    // the environment with --testEnvironment, which a Jest config cannot override.
-    suite.runner !== "jest"
+    suiteRunner(suite).printsSetupProfiles
   ) {
     return {
       environmentError:
@@ -538,9 +453,7 @@ function knownFailureArgs(suite: Suite): string[] {
   if (knownFailures.length === 0) {
     return [];
   }
-  // Jest matches the pattern against the describe blocks and test title
-  // joined by spaces, not by " > ".
-  const separator = suite.runner === "jest" ? " " : " > ";
+  const separator = suiteRunner(suite).nameSeparator;
   const names = knownFailures
     .filter((failure) => !failure.runInPlace)
     .map((failure) =>
