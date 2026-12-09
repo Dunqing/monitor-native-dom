@@ -636,6 +636,7 @@
         "<SwipeableDrawer /> > swipe to open > anchor=top > should open at correct position when swiping",
         "<TablePaginationActions /> > focus restoration > does not move focus when all actions become disabled",
         "<Tabs /> > prop: scrollButtons > scroll button visibility states > should set only left scroll button state",
+        "<Tabs /> > scroll button behavior > should scroll visible items",
         "<Tabs /> > scroll into view behavior > should scroll the selected tab into view when an ancestor is scaled",
         "<TextareaAutosize /> > should update height without delay",
         "<Tooltip /> > MUI component API > theme style overrides: > respect theme's styleOverrides slots",
@@ -730,9 +731,8 @@
       ]
     },
     {
-      "reason": "browser-only test that MUI skips on jsdom by userAgent and that needs layout; with layout on, native-dom's geometry still differs from Chromium 158's, where they pass in MUI's browser mode: Tabs' 'should scroll visible items' does not scroll, and densityContract's touch-area boxes (a ::before's used size: layout has no boxes for generated content), notchless floating labels and grouped Autocomplete header are off (layout gaps; t173, t181)",
+      "reason": "browser-only test that MUI skips on jsdom by userAgent and that needs layout; with layout on, native-dom's geometry still differs from Chromium 158's, where they pass in MUI's browser mode: densityContract's touch-area boxes (a ::before's used size: layout has no boxes for generated content), notchless floating labels and grouped Autocomplete header are off (layout gaps; t173, t181)",
       "tests": [
-        "<Tabs /> > scroll button behavior > should scroll visible items",
         "density contract > boxes > touch area > a region that lowers --mui-touchTarget grows the margin and keeps the tap area at 24px",
         "density contract > boxes > touch area > high: small Button, ToggleButton and PaginationItem reach 24px",
         "density contract > boxes > touch area > high: small clickable Chip and small IconButton reach 24px",
@@ -780,7 +780,8 @@
       "tests": ["<Tooltip /> > prop: followCursor > should use the position of the mouse"]
     },
     {
-      "reason": "needs layout: without it, native-dom's IntersectionObserver reports every target as not intersecting, so MUI's Tabs show their scroll buttons; jsdom has no IntersectionObserver, and Chromium reports the tabs intersecting",
+      "reason": "layout off: without layout, native-dom's IntersectionObserver reports every target as not intersecting, so MUI's Tabs show their scroll buttons; jsdom has no IntersectionObserver, and Chromium reports the tabs intersecting; it passes with layout on",
+      "withoutBindingFeatures": ["layout"],
       "tests": [
         "<Tabs /> > dynamic tabs > should not show scroll buttons if a tab added or removed in vertical mode"
       ]
@@ -792,13 +793,6 @@
         "density contract > lists and menus > high: an inset divider starts where the text above it starts",
         "density contract > lists and menus > medium: an inset divider starts where the text above it starts",
         "<Button /> > aligns its text baseline when start-side icons are present"
-      ]
-    },
-    {
-      "reason": "with layout on, a 200px-wide Tabs list does not report both scroll buttons as visible after scrolling to the middle (not triaged)",
-      "bindingFeatures": ["layout"],
-      "tests": [
-        "<Tabs /> > prop: scrollButtons > scroll button visibility states > should set both left and right scroll button state"
       ]
     },
     {
