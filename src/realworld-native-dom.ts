@@ -34,9 +34,9 @@ export const nativeDomPackages = [
   "@native-dom/jest-environment"
 ] as const;
 
-export const installedModules = join(nativeDomInstallRoot, "node_modules");
+const installedModules = join(nativeDomInstallRoot, "node_modules");
 export const installedNativeCore = join(installedModules, "@native-dom", "native-core");
-export const installedRuntime = join(installedModules, "@native-dom", "runtime");
+const installedRuntime = join(installedModules, "@native-dom", "runtime");
 export const nativeDomVitestEnvironment = join(
   installedModules,
   "@native-dom",
@@ -161,13 +161,13 @@ export function staleInstalledFiles(): string[] {
     return stale;
   }
   for (const name of installedJavaScriptPackages) {
-    const installedDist = join(installedModules, "@native-dom", name, "dist");
     const checkoutDist = join(source.path, "packages", name, "dist");
-    const installedFiles = new Set(listJavaScript(installedDist));
     for (const file of listJavaScript(checkoutDist)) {
-      if (!installedFiles.has(file)) {
+      // installed has every file of the installed dist, hashed above.
+      const installedHash = installed[`@native-dom/${name}/dist/${file}`];
+      if (installedHash === undefined) {
         stale.push(`@native-dom/${name}/dist/${file} is not installed`);
-      } else if (!sameContents(join(installedDist, file), join(checkoutDist, file))) {
+      } else if (installedHash !== hashFile(join(checkoutDist, file))) {
         stale.push(`@native-dom/${name}/dist/${file} differs from the build in ${source.path}`);
       }
     }

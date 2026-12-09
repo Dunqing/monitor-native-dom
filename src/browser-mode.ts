@@ -24,7 +24,7 @@ import {
   symlinkSync,
   writeFileSync
 } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
   findPackage,
@@ -38,6 +38,7 @@ import {
   staleInstalledFiles
 } from "./realworld-native-dom.js";
 import { parseTestCounts, type TestCounts } from "./realworld-output.js";
+import { splitOption } from "./cli.js";
 import { type Shard, parseShard, shardArgument } from "./realworld-shard.js";
 import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
 
@@ -51,9 +52,10 @@ interface BrowserProject {
   configs?: string;
   /** Where Vitest runs, relative to the checkout. */
   cwd: string;
-  /** Where the files of benchmarks/browser-mode-configs/<name> go, relative to cwd. */
-  configDir: string;
-  /** The native-dom config, relative to cwd. */
+  /**
+   * The native-dom config, relative to cwd. The files of
+   * benchmarks/browser-mode-configs/<name> go to its directory.
+   */
   config: string;
   /** Arguments that select the project's own Chromium browser project. */
   chromiumArgs: string[];
@@ -61,6 +63,20 @@ interface BrowserProject {
   /** Files left out in every mode, with why. */
   excludedFiles?: { glob: string; reason: string }[];
 }
+
+const baseUiSolid: BrowserProject = {
+  name: "base-ui-solid",
+  checkout: "base-ui-solid",
+  cwd: ".",
+  config: "vitest.package.config.mts",
+  chromiumArgs: [
+    "--project",
+    "base-ui-solid (chromium)",
+    "--project",
+    "@base-ui-solid/utils (chromium)"
+  ],
+  env: { VITEST_ENV: "chromium", TZ: "UTC" }
+};
 
 const projects: BrowserProject[] = [
   {
@@ -70,7 +86,6 @@ const projects: BrowserProject[] = [
     name: "vuetify",
     checkout: "vuetify",
     cwd: "packages/vuetify",
-    configDir: ".",
     config: "vitest.package.config.ts",
     chromiumArgs: ["--project", "browser"]
   },
@@ -78,7 +93,6 @@ const projects: BrowserProject[] = [
     name: "bits-ui",
     checkout: "bits-ui",
     cwd: "tests",
-    configDir: ".",
     config: "vitest.package.config.ts",
     // The project retries 3 times in Chromium; every mode runs with none.
     chromiumArgs: ["--project", "browser", "--browser", "chromium", "--retry=0"]
@@ -87,7 +101,6 @@ const projects: BrowserProject[] = [
     name: "umbraco-ui",
     checkout: "umbraco-ui",
     cwd: ".",
-    configDir: ".",
     config: "vitest.package.config.ts",
     chromiumArgs: []
   },
@@ -95,7 +108,6 @@ const projects: BrowserProject[] = [
     name: "bootstrap",
     checkout: "bootstrap",
     cwd: ".",
-    configDir: "js/tests",
     config: "js/tests/vitest.package.config.mts",
     chromiumArgs: ["--config", "js/tests/vitest.config.mts"],
     excludedFiles: [
@@ -109,7 +121,6 @@ const projects: BrowserProject[] = [
     name: "preact",
     checkout: "preact",
     cwd: ".",
-    configDir: ".",
     config: "vitest.package.config.mjs",
     chromiumArgs: ["--project", "1 (chromium)"]
   },
@@ -117,41 +128,18 @@ const projects: BrowserProject[] = [
     name: "vueuse",
     checkout: "vueuse-browser",
     cwd: ".",
-    configDir: ".",
     config: "vitest.package.config.ts",
     chromiumArgs: ["--project", "browser (chromium)"]
   },
-  {
-    name: "base-ui-solid",
-    checkout: "base-ui-solid",
-    cwd: ".",
-    configDir: ".",
-    config: "vitest.package.config.mts",
-    chromiumArgs: [
-      "--project",
-      "base-ui-solid (chromium)",
-      "--project",
-      "@base-ui-solid/utils (chromium)"
-    ],
-    env: { VITEST_ENV: "chromium", TZ: "UTC" }
-  },
+  baseUiSolid,
   {
     // base-ui-solid with nativeDom({ reuseWorkers: true }) (ND_REUSE in its
     // config), the browser-mode setting packages/vitest/README.md recommends.
     // Its Chromium mode is base-ui-solid's.
+    ...baseUiSolid,
     name: "base-ui-solid-reuse",
-    checkout: "base-ui-solid",
     configs: "base-ui-solid",
-    cwd: ".",
-    configDir: ".",
-    config: "vitest.package.config.mts",
-    chromiumArgs: [
-      "--project",
-      "base-ui-solid (chromium)",
-      "--project",
-      "@base-ui-solid/utils (chromium)"
-    ],
-    env: { VITEST_ENV: "chromium", TZ: "UTC", ND_REUSE: "1" }
+    env: { ...baseUiSolid.env, ND_REUSE: "1" }
   }
 ];
 
@@ -196,7 +184,7 @@ for (const project of options.projects) {
     project.configs ?? project.name
   );
   for (const file of readdirSync(configs)) {
-    copyFileSync(join(configs, file), join(cwd, project.configDir, file));
+    copyFileSync(join(configs, file), join(cwd, dirname(project.config), file));
   }
   for (const file of project.excludedFiles ?? []) {
     console.log(`  excluded in every mode: ${file.glob} (${file.reason})`);
@@ -384,7 +372,7 @@ function parseArguments(args: string[]) {
     if (arg === "--") {
       continue;
     }
-    const [name, value = ""] = arg.split(/=(.*)/s, 2);
+    const [name, value] = splitOption(arg);
     if (name === "--project") {
       const names = value.split(",");
       const unknown = names.filter((entry) => !projects.some((project) => project.name === entry));

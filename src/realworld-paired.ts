@@ -15,6 +15,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { projectRoot } from "./realworld-native-dom.js";
+import { splitOption } from "./cli.js";
 import { suites } from "./realworld-suites.js";
 
 type Variant = "base" | "head" | "aa";
@@ -178,7 +180,7 @@ function format(value: number): string {
 
 function main(): void {
   const options = parseArguments(process.argv.slice(2));
-  const scratch = join(resolve(here, "../../.."), "tmp", "realworld", "paired");
+  const scratch = join(projectRoot, "tmp", "realworld", "paired");
   mkdirSync(scratch, { recursive: true });
   const installs: Record<Variant, string> = {
     base: options.base,
@@ -239,7 +241,7 @@ function parseArguments(args: string[]) {
   };
   for (const arg of args) {
     if (arg === "--") continue;
-    const [key, value = ""] = arg.split(/=(.*)/s, 2) as [string, string?];
+    const [key, value] = splitOption(arg);
     if (key === "--suite") options.suites.push(...value.split(",").filter(Boolean));
     else if (key === "--base") options.base = resolve(cwd, value);
     else if (key === "--head") options.head = resolve(cwd, value);

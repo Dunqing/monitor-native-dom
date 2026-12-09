@@ -21,9 +21,10 @@
 // `teardown`, and their async continuations) are charged whole to
 // `environmentCpuMs`, as Vitest's setup time charges everything setup does.
 // Everywhere else the nearest-frame rule applies, as for Vitest.
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { findPackage } from "./realworld-native-dom.js";
 
 export interface OwnCostProfile {
   /** Worker profiles read: profiles of processes that ran a test file. */
@@ -106,25 +107,13 @@ export function packageClosure(
       if (skip(name)) {
         continue;
       }
-      const found = findPackageFrom(directory, name);
+      const found = findPackage(directory, name);
       if (found) {
         queue.push(found);
       }
     }
   }
   return [...seen].sort();
-}
-
-function findPackageFrom(start: string, name: string): string | undefined {
-  for (let directory = start; ; directory = dirname(directory)) {
-    const candidate = join(directory, "node_modules", name);
-    if (existsSync(join(candidate, "package.json"))) {
-      return realpathSync(candidate);
-    }
-    if (dirname(directory) === directory) {
-      return undefined;
-    }
-  }
 }
 
 /**
