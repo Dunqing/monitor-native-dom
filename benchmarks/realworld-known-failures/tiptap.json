@@ -17,7 +17,7 @@
       ]
     },
     {
-      "reason": "native-dom bug: style=\"border: none\" reads back as style.border \"medium\" and cssText \"border: medium;\"; Chromium 158 gives style.border \"\" and the longhands in cssText (the test, which expects \"none\", fails there too)",
+      "reason": "Chromium-correct: style=\"border: none\" reads back as style.border \"\" with border-width, border-style, border-color and border-image in cssText, as in Chromium 158; the test expects style.border to contain \"none\"",
       "tests": [
         "extended table attributes > renders and updates attributes with resizable: false",
         "extended table attributes > renders and updates attributes with resizable: true"
