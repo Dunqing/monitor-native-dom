@@ -103,12 +103,15 @@
       ]
     },
     {
-      "reason": "expects the window size happy-dom reports and a ResizeObserver that never fires; native-dom's ResizeObserver reports the observed elements' boxes (zero without layout), as Chromium 158 reports real boxes, so the canvas height, narrow class and PiP position differ",
+      "reason": "expects the window size happy-dom reports and a ResizeObserver that never fires; native-dom's ResizeObserver reports the observed elements' boxes (zero without layout), as Chromium 158 reports real boxes, so the canvas height, narrow class and PiP position differ; Element's UIStore takes the window size from the body's box, which is narrower than 1024 px in Chromium 158 too (1008 px with the body's margins), so settings tabs get tooltips (aria-label), and a context menu is clamped to the body's height (Chromium 158 reports 1008x20 then 1008x0 for the test's DOM), not left at 1 px",
       "tests": [
+        "<RoomSettingsDialog /> > Settings tabs > renders default tabs correctly",
+        "<UserSettingsDialog /> > renders tabs correctly",
         "CollapseOnWindowResizeBehaviour > should set shouldIgnoreResize to true when window is being resized",
         "PictureInPictureDragger > when rendering the dragger with PiP content 1 > and rendering PiP content 2 > should update the PiP content",
         "PictureInPictureDragger > when rendering the dragger with PiP content 1 > and rerendering PiP content 1 > should not change the PiP content",
         "PictureInPictureDragger > when rendering the dragger with PiP content 1 and 2 > should render both contents",
+        "RoomGeneralContextMenu > renders the default context menu",
         "RoomView > should hide the composer when hideComposer=true",
         "RoomView > should hide the header when hideHeader=true",
         "RoomView > should hide the pinned message banner when hidePinnedMessageBanner=true",
@@ -158,31 +161,23 @@
       ]
     },
     {
-      "reason": "unclassified: a dialog's focus lock focuses its first button (Cancel) in native-dom and the close button in happy-dom, so the close button's tooltip (aria-describedby, aria-label on tabs) is missing from the snapshot; not checked against Chromium (Element's app code doesn't load in Vitest browser mode here)",
+      "reason": "a dialog's focus lock (focus-lock 1.3.6) moves focus to its first element matching selectors such as button:enabled; Chromium 158 matches the dialog's buttons and focuses its first button (Cancel), as native-dom does (focus-lock's moveFocusInside on the dialog's DOM), while happy-dom 21.0.4 doesn't match button:enabled, skips the buttons and focuses the close button, whose tooltip (aria-describedby) the snapshot has",
       "tests": [
         "<ExportDialog /> > renders export dialog",
         "<MatrixChat /> > with an existing session > onAction() > room actions > leave_room > for a room > should launch a confirmation modal",
         "<MatrixChat /> > with an existing session > onAction() > room actions > leave_room > for a space > should launch a confirmation modal",
         "<NewRecoveryMethodDialog /> > when key backup is disabled",
         "<NewRecoveryMethodDialog /> > when key backup is enabled",
-        "<RoomSettingsDialog /> > Settings tabs > renders default tabs correctly",
         "<SecurityRoomSettingsTab /> > join rule > handles error when updating join rule fails",
         "<SecurityRoomSettingsTab /> > join rule > warns when trying to make an encrypted room public",
-        "<UserSettingsDialog /> > renders tabs correctly",
         "AnalyticsLearnMoreDialog > should match snapshot",
         "CreateSectionDialog > renders the dialog",
         "LogoutDialog > shows a regular dialog when crypto is disabled"
       ]
     },
     {
-      "reason": "unclassified: not yet reduced to a DOM difference; each fails only in native-dom",
-      "tests": [
-        "<AddPrivilegedUsers /> > checks whether form submit works as intended",
-        "<ForgotPassword> > when starting a password reset flow > and submitting an known email > and clicking »Next« > and entering a new password > and clicking »Remove other devices« and »Reset password« > should show the removing warning dialog",
-        "RoomGeneralContextMenu > renders the default context menu",
-        "VideoBodyFactory > with video previews/thumbnails disabled > should download video if we were the sender",
-        "attachUrlPreviews in an encrypted room > uploads the preview image and references it as an encrypted file"
-      ]
+      "reason": "fires submit on the form's submit button (fireEvent.submit); Chromium 158 stops a submit event targeted at a form's descendant at the form without running the form's listeners (HTMLFormElement::HandleLocalEvents), as native-dom does, so React's onSubmit, delegated to the root, never runs; happy-dom bubbles it to the root",
+      "tests": ["<AddPrivilegedUsers /> > checks whether form submit works as intended"]
     },
     {
       "reason": "spreads navigator into a mock ({ ...navigator }); Navigator attributes are prototype accessors in Chromium 158 as in native-dom, so the copy has no userAgent, while happy-dom's are own properties. Whether it fails depends on which earlier test created the platform's cached favicon, so it runs in place",

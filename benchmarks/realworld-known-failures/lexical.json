@@ -762,6 +762,19 @@
       "tests": [
         "TextNode DOM text writes > replaces the whole DOM text in other engines, such as WebKit"
       ]
+    },
+    {
+      "reason": "depends on the date, in every environment (packages/lexical-playground/__tests__/unit/DateTimeComponent.test.tsx): the tests that pick a day with pickOtherDay fail with \"expected a day to pick\" on jsdom, the project default, too. With the clock at the pin date (2026-11-28) all 20 tests in the file pass on jsdom; at 2026-12-08 these 8 fail. Skipped rather than run in place, since which of them fail changes with the date",
+      "tests": [
+        "DateTimeComponent > (a) keeps a picked day all-day after checking the time box",
+        "DateTimeComponent > (n) keeps a typed 00:00 when a day is picked",
+        "DateTimeComponent > (p) keeps a timed chip at local midnight timed when a day is picked",
+        "DateTimeComponent > (q) keeps a typed 00:00 when a day is picked after reopening",
+        "DateTimeComponent > (d) keeps the stored time when the time field is empty",
+        "DateTimeComponent > (e) gives a chip without a date an all-day date",
+        "DateTimeComponent > (k) clears the time box and keeps the next day all-day",
+        "DateTimeComponent with outside changes > (l) treats a redo of its own earlier change as an outside change"
+      ]
     }
   ]
 }

@@ -23,7 +23,10 @@ import { fileURLToPath } from "node:url";
 
 export const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 export const realworldRoot = process.env.NATIVE_DOM_REALWORLD_ROOT ?? "/tmp/native-dom-realworld";
-export const nativeDomInstallRoot = join(realworldRoot, ".native-dom-install");
+// NATIVE_DOM_REALWORLD_INSTALL selects another install, so one set of checkouts can run two
+// builds in turn (realworld-paired.ts).
+export const nativeDomInstallRoot =
+  process.env.NATIVE_DOM_REALWORLD_INSTALL ?? join(realworldRoot, ".native-dom-install");
 export const nativeDomPackages = [
   "@native-dom/native-core",
   "@native-dom/runtime",

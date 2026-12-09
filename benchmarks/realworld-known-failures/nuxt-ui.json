@@ -643,7 +643,7 @@
       ]
     },
     {
-      "reason": "The virtualized expanded row measures as -40 instead of 0.",
+      "reason": "Chromium-correct; the test relies on happy-dom: it mocks offsetHeight (rows 40px), but Table.vue measures a row by its ResizeObserver entry's borderBoxSize when there is one. happy-dom 20.9.0's ResizeObserver never calls back, so the mock is used. Chromium 158 (Vitest browser mode on nuxt-ui's vue project, the test's own body) delivers the rows' entries before the first assertion with their real 20px height and fails with [100, -20, -20, -20, -20]; native-dom delivers them after the first setProps, with 0 without layout (-40) and 20px with layout (-20).",
       "tests": [
         "Table > measures the expanded row along with its virtualized row with default measurement"
       ]

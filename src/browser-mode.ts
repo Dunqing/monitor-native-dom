@@ -6,7 +6,7 @@
 // the research branch.
 //
 //   bench:browser -- [--project=vuetify,preact] [--mode=native-dom,chromium]
-//                    [--runs=N] [--json] [--allow-debug-binding]
+//                    [--runs=N] [--json[=<path>]] [--shard=i/n] [--allow-debug-binding]
 //                    [--playwright-browsers=/opt/pw-browsers]
 //
 // Set the checkouts up with bench:real:setup (their dirs are the project names,
@@ -24,7 +24,7 @@ import {
   symlinkSync,
   writeFileSync
 } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
   findPackage,
@@ -38,6 +38,7 @@ import {
   staleInstalledFiles
 } from "./realworld-native-dom.js";
 import { parseTestCounts, type TestCounts } from "./realworld-output.js";
+import { type Shard, parseShard, shardArgument } from "./realworld-shard.js";
 import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
 
 type Mode = "native-dom" | "chromium";
@@ -160,6 +161,8 @@ interface BrowserRun {
   index: number;
   exitCode: number | null;
   wallMs: number;
+  /** --shard's "i/n": the run covers only that part of the project's files. */
+  shard?: string;
   tests?: TestCounts;
   outputFile?: string;
 }
@@ -227,7 +230,17 @@ for (const project of options.projects) {
 }
 
 if (options.json) {
-  console.log(JSON.stringify({ nativeBinding: binding, checkouts, runs }, null, 2));
+  const report = JSON.stringify(
+    { nativeBinding: binding, checkouts, ...(options.shard ? { shard: options.shard } : {}), runs },
+    null,
+    2
+  );
+  if (options.jsonFile) {
+    writeFileSync(options.jsonFile, `${report}\n`);
+    console.log(`JSON report written to ${options.jsonFile}`);
+  } else {
+    console.log(report);
+  }
 }
 if (runs.some((run) => !run.tests)) {
   console.error("Some runs printed no test summary; see their logs.");
@@ -249,7 +262,8 @@ function runProject(
     join(vitest, "vitest.mjs"),
     "run",
     ...(mode === "chromium" ? project.chromiumArgs : ["--config", project.config]),
-    ...(project.excludedFiles ?? []).flatMap((file) => ["--exclude", file.glob])
+    ...(project.excludedFiles ?? []).flatMap((file) => ["--exclude", file.glob]),
+    ...[shardArgument(options.shard)].filter((arg) => arg !== undefined)
   ];
   const env: Record<string, string | undefined> = { ...process.env, ...project.env };
   if (mode === "native-dom") {
@@ -279,6 +293,7 @@ function runProject(
     index,
     exitCode: result.status,
     wallMs,
+    ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
     outputFile
   };
@@ -360,6 +375,8 @@ function parseArguments(args: string[]) {
   let modes: Mode[] = ["native-dom"];
   let runs = 1;
   let json = false;
+  let jsonFile: string | undefined;
+  let shard: Shard | undefined;
   let allowDebugBinding = false;
   let playwrightBrowsers: string | undefined;
   let timeoutMinutes = 40;
@@ -388,6 +405,10 @@ function parseArguments(args: string[]) {
       timeoutMinutes = Number(value);
     } else if (name === "--json") {
       json = true;
+      // pnpm runs the script in packages/bench; resolve against the caller's directory.
+      jsonFile = value ? resolve(process.env.INIT_CWD ?? process.cwd(), value) : undefined;
+    } else if (name === "--shard") {
+      shard = parseShard(value);
     } else if (name === "--allow-debug-binding") {
       allowDebugBinding = true;
     } else if (name === "--playwright-browsers") {
@@ -407,6 +428,8 @@ function parseArguments(args: string[]) {
     modes,
     runs,
     json,
+    jsonFile,
+    shard,
     allowDebugBinding,
     playwrightBrowsers,
     timeoutMinutes

@@ -9,6 +9,7 @@ import {
   domEnvironments,
   suites
 } from "./realworld-suites.js";
+import { type Shard, parseShard } from "./realworld-shard.js";
 
 export const options = parseArguments(process.argv.slice(2));
 
@@ -52,6 +53,8 @@ export function parseArguments(args: string[]): {
   includeExtended: boolean;
   includeApps: boolean;
   json: boolean;
+  /** --json=<path>: writes the JSON report to this file instead of stdout. */
+  jsonFile: string | undefined;
   list: boolean;
   runtimeProfile: boolean;
   /** Adds CPU-profiled runs that measure each DOM library's own cost. */
@@ -66,6 +69,10 @@ export function parseArguments(args: string[]): {
   /** A JSON file of extra tests to skip per suite in this run; see skippedTests. */
   skipTests: string | undefined;
   env: Record<string, string>;
+  /** --runner-arg: extra arguments for the suite's runner (Vitest or Jest), in every run. */
+  runnerArgs: string[];
+  /** --shard=i/n: runs only the i-th of n parts of each suite's test files. */
+  shard: Shard | undefined;
 } {
   const parsed = {
     runs: 5,
@@ -76,6 +83,7 @@ export function parseArguments(args: string[]): {
     includeExtended: false,
     includeApps: false,
     json: false,
+    jsonFile: undefined as string | undefined,
     list: false,
     runtimeProfile: false,
     ownCost: false,
@@ -85,7 +93,9 @@ export function parseArguments(args: string[]): {
     allowDebugBinding: false,
     layout: false,
     skipTests: undefined as string | undefined,
-    env: {} as Record<string, string>
+    env: {} as Record<string, string>,
+    runnerArgs: [] as string[],
+    shard: undefined as Shard | undefined
   };
 
   for (const arg of args) {
@@ -155,6 +165,23 @@ export function parseArguments(args: string[]): {
         break;
       case "--dom":
         parsed.domEnvironments = parseDomEnvironments(value);
+        break;
+      case "--json":
+        if (!value) {
+          throw new Error("--json= expects a file path");
+        }
+        parsed.json = true;
+        // pnpm runs the script in packages/bench; resolve against the caller's directory.
+        parsed.jsonFile = resolve(process.env.INIT_CWD ?? process.cwd(), value);
+        break;
+      case "--runner-arg":
+        if (!value) {
+          throw new Error("--runner-arg expects an argument, as in --runner-arg=--maxWorkers=2");
+        }
+        parsed.runnerArgs.push(value);
+        break;
+      case "--shard":
+        parsed.shard = parseShard(value);
         break;
       case "--skip-tests":
         parsed.skipTests = resolve(value);

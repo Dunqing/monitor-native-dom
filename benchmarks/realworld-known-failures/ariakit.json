@@ -22,10 +22,6 @@
       ]
     },
     {
-      "reason": "needs triage: after the backspaces, the mention listbox doesn't open again (the test reads the caret from the textarea's selection); not computed style, as it fails the same with happy-dom's empty display",
-      "tests": ["typing on the textarea"]
-    },
-    {
       "reason": "needs layout: CollectionRenderer re-measures its items in a ResizeObserver callback and updates them with flushSync; without layout, native-dom derives sizes from the inline styles the renderer writes, which do not settle, so React stops with \"Maximum update depth exceeded\" (ResizeObserver delivery matches Chromium)",
       "tests": [
         "ComboboxRenderer > forwards horizontal orientation to the item layout",
@@ -72,6 +68,18 @@
       "runInPlace": true
     },
     {
+      "reason": "these tests expect happy-dom's unresolved stroke-width (toHaveStyle({ strokeWidth: \"2\" }), as the test file's comment says): since e0f149a native-dom keeps an inline unitless stroke-width as \"2\" and getComputedStyle resolves it to \"2px\", as Chromium 158 does (checked with Playwright), so jest-dom compares \"2\" with \"2px\". Ariakit's test-browser.ts covers the px form",
+      "tests": [
+        "arrow takes the new theme colors when the popover opens after a theme switch",
+        "arrow stroke matches the thin ring box-shadow",
+        "arrow stroke matches the fractional ring box-shadow",
+        "arrow stroke matches the thick ring box-shadow",
+        "arrow stroke matches the tailwind ring box-shadow",
+        "arrow stroke matches the inset ring box-shadow",
+        "arrow stroke matches the current color ring box-shadow"
+      ]
+    },
+    {
       "reason": "Solid warns \"multiple instances of Solid\": vite-plugin-solid treats only environments named jsdom or happy-dom as DOM test runs, so under native-dom a package Vitest externalizes (@solid-primitives/utils, from ariakit-solid-utils) imports a second, native copy of solid-js; the warning comes from that import and lands on whichever test runs first, so these run in place",
       "runInPlace": true,
       "tests": [
@@ -98,33 +106,16 @@
       ]
     },
     {
-      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/combobox-select-open-active-item/test.ts)",
-      "tests": ["Real-focus multiple status keeps the item that typeahead activated before opening"]
-    },
-    {
-      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/combobox-select-typeahead/test.ts)",
+      "reason": "Chromium-same: @ariakit/test takes an environment without window.happyDOM or a jsdom user agent for a real browser, so it skips its getClientRects and focus shims and waits 150 ms instead of 4 ms after each interaction, and these tests' timings only fit the 4 ms wait (the disclosure's 100 ms animation has ended when click() returns; the hovercard and the search submenu close or stay open on timers the longer waits run past). In Vitest browser mode on Chromium 158 (Playwright, the same test files) all three fail at the same assertions; on native-dom they pass, layout off and on, once the user agent contains \"jsdom\"",
       "tests": [
-        "Select > matches custom item content while closed",
-        "Select > typeahead updates the value for late renderer items",
-        "Select > typeahead updates the value for late unmounted items",
-        "Select > updates custom item text"
+        "reports animating while opening and closing",
+        "stays open when the pointer quickly returns",
+        "open/hide with search submenu"
       ]
-    },
-    {
-      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/disclosure-content-animating/test.ts)",
-      "tests": ["reports animating while opening and closing"]
-    },
-    {
-      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/hovercard-interactions/test.ts)",
-      "tests": ["stays open when the pointer quickly returns"]
     },
     {
       "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; the submenu is still in the document after the pointer leaves (app/src/sandbox/menu-nested-interactions/test.ts)",
       "tests": ["show/hide submenu on mouse hover"]
-    },
-    {
-      "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; symptom not triaged (app/src/sandbox/menu-nested-search-interactions/test.ts)",
-      "tests": ["open/hide with search submenu"]
     },
     {
       "reason": "without window.happyDOM, @ariakit/test's isBrowser check takes native-dom for a real browser: it skips its getClientRects and focus shims (native-dom has no layout by default, so elements read as hidden and unfocusable) and waits 150 ms instead of 4 ms after each interaction; queries find duplicate or missing Select targets (first seen: multiple \"Show\" buttons) (app/src/sandbox/select-legacy/test.ts)",
@@ -165,19 +156,15 @@
       ]
     },
     {
+      "reason": "Chromium-same: the recipe's uncontrolled textarea gets its default text from React through textContent, which leaves a new textarea's caret at 0 in Chromium 158 and native-dom (happy-dom moves it to the end), and @ariakit/test's click() doesn't move the caret, so type() inserts before the default text. In Vitest browser mode on Chromium 158 the same steps give \" Added the copy button.Fixed the focus order of the settings dialog.\" (its clipboard read is denied there, so the textarea's value was checked)",
+      "tests": ["copies the text at the moment of the click"]
+    },
+    {
       "reason": "expects no position update after the first frame: native-dom gathers resize observations at the rendering step, as Chromium does, so Floating UI's re-observe from a frame callback reports one frame later, during the click. The test's browser variant (test-browser.ts) waits for the count to settle across frames for this reason; happy-dom's observers never report",
       "tests": ["does not reposition when inline padding values are unchanged"]
     },
     {
-      "reason": "with layout on, @ariakit/test's click with the auxiliary button dispatches no auxclick, and its shift-click leaves selectedOptions empty in the change handler (not triaged)",
-      "bindingFeatures": ["layout"],
-      "tests": [
-        "click with the auxiliary button doesn't run activation behavior",
-        "shift-click exposes updated selectedOptions on change"
-      ]
-    },
-    {
-      "reason": "with layout on, the context menu stays open after a click outside it (not triaged; app/src/sandbox/menu-context-interactions/test.ts)",
+      "reason": "Chromium-same with layout: @ariakit/test's rightClick() and click() dispatch at clientX/clientY 0, so the context menu opens at (0, 0) and the click on body at (0, 0) falls inside the menu's rect, which Ariakit treats as a click on the dialog and ignores. With layout native-dom places the menu at (0, 0) with a 118x108 box, and the test fails at the same assertion in Vitest browser mode on Chromium 158; without layout the menu's rect is empty, so the click counts as outside",
       "bindingFeatures": ["layout"],
       "tests": ["show context menu and hide it by clicking outside"]
     }

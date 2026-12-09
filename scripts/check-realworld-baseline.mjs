@@ -33,11 +33,31 @@ if (report.nativeBinding?.profile === "debug") {
 // not a timing result.
 for (const result of report.results ?? []) {
   if (result.exitCode !== 0) {
-    failures.push(`${result.suite} [${result.dom}] run ${result.index} failed`);
+    // failedTests names only the unexpected failures; acceptedFailures, in
+    // reports that have it, the known failures that ran in place.
+    const counts = [
+      result.failedTests?.length ? `${result.failedTests.length} unexpected failing tests` : "",
+      result.acceptedFailures?.length ? `${result.acceptedFailures.length} accepted` : ""
+    ].filter(Boolean);
+    failures.push(
+      `${result.suite} [${result.dom}] run ${result.index} failed${counts.length ? ` (${counts.join(", ")})` : ""}`
+    );
+  } else if (result.environmentError) {
+    // The tests passed, but not in the environment the run was meant to time.
+    failures.push(
+      `${result.suite} [${result.dom}] run ${result.index}: ${result.environmentError}`
+    );
   }
 }
 
-for (const suite of selectedSuites) {
+// A sharded run (or shards merged with bench:real:merge) times only part of each suite,
+// or sums parallel jobs' times, so only its failures and peak memory are checked.
+const sharded = Boolean(report.shard || report.shards);
+if (sharded && !options.memoryOnly) {
+  failures.push("report is from a --shard run; check it with --memory-only");
+}
+
+for (const suite of options.memoryOnly ? [] : selectedSuites) {
   const budget = baseline.suites?.[suite];
   if (!budget) {
     failures.push(`${suite}: missing baseline budget`);
@@ -109,21 +129,23 @@ for (const suite of selectedSuites) {
   ]);
 }
 
-printTable(
-  [
-    "suite",
-    "native median",
-    "native budget",
-    "happy median",
-    "happy/native",
-    "jsdom median",
-    "jsdom/native",
-    "status"
-  ],
-  rows
-);
+if (!options.memoryOnly)
+  printTable(
+    [
+      "suite",
+      "native median",
+      "native budget",
+      "happy median",
+      "happy/native",
+      "jsdom median",
+      "jsdom/native",
+      "status"
+    ],
+    rows
+  );
 
-printOwnCost(report, baseline, selectedSuites);
+printPeakMemory(report, baseline, selectedSuites, failures);
+if (!options.memoryOnly) printOwnCost(report, baseline, selectedSuites);
 
 if (failures.length > 0) {
   console.error("\nReal-world performance guard failed:");
@@ -138,6 +160,7 @@ console.log("\nReal-world performance guard passed.");
 function parseArgs(args) {
   const parsed = {
     allowMissing: false,
+    memoryOnly: false,
     baseline: undefined,
     report: undefined,
     suites: undefined
@@ -150,6 +173,10 @@ function parseArgs(args) {
     }
     if (arg === "--allow-missing") {
       parsed.allowMissing = true;
+      continue;
+    }
+    if (arg === "--memory-only") {
+      parsed.memoryOnly = true;
       continue;
     }
     if (arg === "--baseline") {
@@ -334,7 +361,67 @@ function printUsage() {
 Options:
   --baseline <path>       Baseline JSON path. Defaults to benchmarks/realworld-baselines.json.
   --suite <a,b>           Restrict to specific suites.
-  --allow-missing         Skip suites missing from the report.`);
+  --allow-missing         Skip suites missing from the report.
+  --memory-only           Check failures and peak PSS budgets only, not wall times;
+                          required for --shard reports and merged shards.`);
+}
+
+// Peak PSS of each run's process tree and of its largest process, which the
+// harness samples from /proc. It fails only a suite whose budget sets
+// maxNativePeakPssMB, against native-dom's median.
+function printPeakMemory(report, baseline, suites, failures) {
+  const rows = [];
+  for (const suite of suites) {
+    for (const dom of ["native-dom", "happy-dom", "jsdom", "turbo-dom"]) {
+      const runs = (report.results ?? []).filter(
+        (result) =>
+          result.suite === suite && result.dom === dom && typeof result.peakPssMB === "number"
+      );
+      if (runs.length === 0) {
+        continue;
+      }
+      const tree = summarize(runs.map((result) => result.peakPssMB));
+      const largest = Math.max(...runs.map((result) => result.peakProcessPssMB ?? 0));
+      const limit = dom === "native-dom" ? baseline.suites?.[suite]?.maxNativePeakPssMB : undefined;
+      const over = typeof limit === "number" && tree.median > limit;
+      if (over) {
+        failures.push(
+          `${suite}: native peak PSS ${formatMB(tree.median)} > budget ${formatMB(limit)}`
+        );
+      }
+      rows.push([
+        suite,
+        dom,
+        String(runs.length),
+        formatMB(tree.median),
+        formatMB(tree.max),
+        formatMB(largest),
+        typeof limit === "number" ? formatMB(limit) : "-",
+        typeof limit === "number" ? (over ? "fail" : "pass") : "-"
+      ]);
+    }
+  }
+  if (rows.length === 0) {
+    return;
+  }
+  console.log("\nPeak PSS: the run's process tree, sampled from /proc.");
+  printTable(
+    [
+      "suite",
+      "dom",
+      "runs",
+      "tree median",
+      "tree max",
+      "largest process",
+      "native budget",
+      "status"
+    ],
+    rows
+  );
+}
+
+function formatMB(value) {
+  return `${Math.round(value)} MB`;
 }
 
 // Own cost (docs/design/defaults.md, "Performance targets"): environment

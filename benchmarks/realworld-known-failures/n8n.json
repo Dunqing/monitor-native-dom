@@ -163,7 +163,7 @@
       ]
     },
     {
-      "reason": "expects an accessible name with a space before an inline child (a role=img icon or a status badge); jsdom's getComputedStyle reports an empty display for spans, which dom-accessibility-api treats as block, while native-dom reports inline, as Chromium 158 does, so dom-accessibility-api joins them without a space",
+      "reason": "expects an accessible name with a space before an inline child (a role=img icon, a status badge, or a role=img breadcrumb separator labelled \" > \"); jsdom's getComputedStyle reports an empty display for spans, which dom-accessibility-api treats as block, while native-dom reports inline, as Chromium 158 does, so dom-accessibility-api joins them without a space",
       "tests": [
         "AgentToolCallRouteRow > says a simulator gap is not an agent error, collapsed and expanded",
         "AgentToolCallRouteRow > shows only an icon for a blocked call (not_simulatable) when collapsed",
@@ -183,7 +183,8 @@
         "InstanceAiSetupPanel interactions > binds a credential announced without bindings after the build ends",
         "InstanceAiSetupPanel interactions > follows a later saved parameter update after Confirm",
         "InstanceAiSetupPanel interactions > holds confirmed fields briefly, then preserves the completed review when an edit is saved",
-        "InstanceAiSetupPanel interactions > refreshes saved setup state after a conflict write without a canvas"
+        "InstanceAiSetupPanel interactions > refreshes saved setup state after a conflict write without a canvas",
+        "AssistantAtMentionPicker > renders group and resolved node icons in artifact search results"
       ]
     },
     {
@@ -200,37 +201,44 @@
       "tests": ["usePrefetchModals > uses a timeout when requestIdleCallback does not exist"]
     },
     {
-      "reason": "unclassified: the sign-in form's first field already has focus when the test presses Tab (FormInput's focusInitially), so Tab moves past it; jsdom leaves focus on body; not checked against Chromium",
+      "reason": "needs layout: AG Grid 34 skips its theme CSS when document.fonts.forEach is missing (its IS_SSR check), as under jsdom; native-dom has document.fonts since 3cd84a0, as Chromium 158 does, so the theme gives .ag-center-cols-viewport width:100%, and without layout getComputedStyle reports that computed '100%', which AG Grid parses as a 100px viewport and virtualises the stock and add-column columns away (or leaves the edited cell without an element) (Chromium reports the used px width); all pass with NATIVE_DOM_LAYOUT=1",
+      "withoutBindingFeatures": ["layout"],
       "tests": [
-        "ForgotMyPasswordView > should show form and submit",
-        "SigninView > should show and submit email/password form (happy path)",
-        "SigninView > should unsuppress notifications as soon as a login attempt is submitted",
-        "SigninView > when redirect query parameter is set > should decode a percent-encoded local path before redirecting",
-        "SigninView > when redirect query parameter is set > should redirect to given route if redirect url contains the origin domain",
-        "SigninView > when redirect query parameter is set > should redirect to homepage with router if redirect url does not contain a valid URL",
-        "SigninView > when redirect query parameter is set > should redirect to homepage with router if redirect url does not contain the origin domain",
-        "SigninView > when redirect query parameter is set > should redirect to homepage with router if redirect url is empty",
-        "SigninView > when redirect query parameter is set > should redirect with router to given route if redirect url is a local path"
+        "InstanceAiDataTablePreview > closes the open column popover when the agent locks the displayed grid",
+        "InstanceAiDataTablePreview > keeps rows editable and locks columns on a protected instance",
+        "InstanceAiDataTablePreview > updates editing controls in place from readOnly=false",
+        "InstanceAiDataTablePreview > updates editing controls in place from readOnly=true",
+        "InstanceAiDataTablePreview > cancels an active cell edit on lock and permits editing after unlock"
       ]
     },
     {
-      "reason": "unclassified: not yet reduced to a DOM difference; each fails only in native-dom",
+      "reason": "mounts with @vue/test-utils' mount() without attachTo, so the element is detached, then reads its visibility through getComputedStyle (VTU isVisible() on v-show content; n8n's isPaneVisible on visibility: hidden); Chromium 158 returns empty strings for every property of a detached element, as native-dom does, so the hidden element reads as visible; jsdom computes inline styles of detached elements",
       "tests": [
         "AgentBudgetPanel > shows the monthly summary and keeps budget controls collapsed when embedded",
-        "AssistantAtMentionPicker > renders group and resolved node icons in artifact search results",
-        "ChatHubMessage > should allow to copy code block contents",
+        "InstanceAiWorkflowPreview > logs panel > does not open the panel for a failed run of a hidden tab"
+      ]
+    },
+    {
+      "reason": "calls userEvent.clear() on reka-ui's EditableInput before editing starts; with auto-resize it is styled visibility: hidden until then, and Chromium 158, like native-dom, doesn't focus a visibility: hidden input, so user-event throws \"The element to be cleared could not be focused\"; jsdom focuses it",
+      "tests": [
         "ColumnHeader > onNameSubmit > should call onRename when valid new name is provided",
         "ColumnHeader > onNameSubmit > should not call onRename when name is empty",
         "ColumnHeader > onNameSubmit > should not call onRename when name is only whitespace",
         "ColumnHeader > onNameSubmit > should not call onRename when name is unchanged",
         "ColumnHeader > onNameSubmit > should not call onRename when onRename callback is not provided",
-        "ColumnHeader > onNameSubmit > should trim whitespace before calling onRename",
+        "ColumnHeader > onNameSubmit > should trim whitespace before calling onRename"
+      ]
+    },
+    {
+      "reason": "mocks document.execCommand for VueUse's legacy copy, which runs only when the async Clipboard API is missing or refused; native-dom grants clipboard-write and navigator.clipboard.write() resolves, as in Chromium 158 on a focused page with its default profile (checked over CDP), so the mock is never called; jsdom has no navigator.clipboard (Playwright's own browser contexts report clipboard-write as prompt and reject the write, so the test would pass in Vitest browser mode)",
+      "tests": ["ChatHubMessage > should allow to copy code block contents"]
+    },
+    {
+      "reason": "needs layout: CodeMirror places the caret for user-event's click from the editor's geometry; without layout the typed text lands after the initial value instead of before it; both pass with NATIVE_DOM_LAYOUT=1 (checked on 5a81174)",
+      "withoutBindingFeatures": ["layout"],
+      "tests": [
         "HtmlEditor.vue > emits update:model-value events",
-        "InstanceAiDataTablePreview > cancels an active cell edit on lock and permits editing after unlock",
-        "InstanceAiWorkflowPreview > logs panel > does not open the panel for a failed run of a hidden tab",
-        "JsonEditor > emits update:model-value events",
-        "names both select triggers and focuses them when their labels are clicked",
-        "shouldIgnoreCanvasShortcut > should return true if given element is a child of an element with contenteditable attribute"
+        "JsonEditor > emits update:model-value events"
       ]
     },
     {

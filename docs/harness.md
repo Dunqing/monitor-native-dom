@@ -63,7 +63,7 @@ Before timing native-dom, the harness loads `@native-dom/native-core` the way th
 
 ## Known failures
 
-A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock. An entry or group with `"doms": ["happy-dom"]` is a failure of those environments only: it applies only to runs that include one of them, and then in every environment of the run, so a comparison still runs the same tests everywhere while the default native-dom-only run, which checks correctness, runs the tests only happy-dom fails. Suites with many known failures keep them in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason, and the harness adds them to the suite's list. A group with `"runInPlace": true` runs its tests instead of skipping them and accepts their failures, for tests whose failure depends on what ran before them in the file, where skipping one moves the failure to the next. A group can list `patterns` instead of `tests`: regular expressions that must match a whole name, for shared tests that fail under every component of a suite, where listing each name would pass the command-line length limit.
+A suite can list `knownFailures` by full test name with a reason. The harness skips them with `--testNamePattern` in every environment, so all environments run the same tests, and any other failure still stops the run. Remove an entry once the test passes in every environment. Names join describe blocks and the test title with `" > "`, as Vitest 5 matches them. `excludedFiles` leaves whole test files out of every environment, for files that pin their own environment in a docblock. An entry or group with `"doms": ["happy-dom"]` is a failure of those environments only: it applies only to runs that include one of them, and then in every environment of the run, so a comparison still runs the same tests everywhere while the default native-dom-only run, which checks correctness, runs the tests only happy-dom fails. Suites with many known failures keep them in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason, and the harness adds them to the suite's list. A group with `"runInPlace": true` runs its tests instead of skipping them and accepts their failures, for tests whose failure depends on what ran before them in the file, where skipping one moves the failure to the next. A run's `failedTests` names only the unexpected failures, which fail it; the in-place failures that failed as expected are listed in `acceptedFailures` and counted separately in the printed output (`failed=` and `accepted=`). The runner's own `tests.failed` count includes both. A group can list `patterns` instead of `tests`: regular expressions that must match a whole name, for shared tests that fail under every component of a suite, where listing each name would pass the command-line length limit.
 
 An entry can name `bindingFeatures`, such as `["layout"]` or `["stylo"]`, for tests that fail only with that feature: it then applies only when the run uses a binding with all of them. The harness reads the features from the NativeDocument methods those builds add, and prints them on the binding line. Layout counts only when the run lays windows out: the environments keep layout off by default, even on a layout binding, and `--layout` turns it on by passing `NATIVE_DOM_LAYOUT=1` to native-dom runs. `--layout` is refused on a binding without the feature, and the binding line reads "layout on" or "layout off". An entry with `withoutBindingFeatures`, such as `["layout"]`, is a failure of runs without those features: it applies only when the run lacks at least one of them, so tests that fail only with layout off run when layout is on. A failing run prints every failing test and writes its whole output to `tmp/realworld/<suite>-<dom>-<run>.log`.
 
@@ -141,7 +141,7 @@ Own cost is the median `environmentMs` of the timed runs plus the median `domCpu
 `bench:real:guard` prints an own-cost table for reports that have it: each suite's own cost per environment, the happy/native and jsdom/native ratios, and the gap to `ownCostTarget.minHappyNativeRatio` in `realworld-baselines.json` (4x): how much native-dom's own cost must fall to meet it. The target is aspirational and the guard does not fail on it; the wall budgets remain the regression gate.
 
 ```sh
-pnpm bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json > /tmp/realworld.json
+pnpm bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json=/tmp/realworld.json
 pnpm bench:real:guard -- --report /tmp/realworld.json --suite tanstack-solid-query
 ```
 
@@ -157,7 +157,7 @@ pnpm bench:real:setup tldraw
 - `tldraw-ui` runs `packages/tldraw` scoped to `src/test/ui`. One `menuPaste.test.tsx` test expects `navigator.clipboard.read` to be undefined, as in jsdom, and is a known failure. Four test files assign `navigator.clipboard`, which happy-dom defines with a getter only, and fail to load on happy-dom, so runs that include happy-dom leave them out.
 
 ```sh
-pnpm bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json=/tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-editor,tldraw-ui
 ```
 
@@ -196,26 +196,49 @@ pnpm bench:real:setup mui lexical vueuse ariakit mantine
 ```
 
 - happy-dom's failures in `mui-material`, `lexical`, `mantine`, `element-plus`, `reka-ui-core` and `tldraw-ui` are known failures in `benchmarks/realworld-known-failures`, in groups whose reason starts with "fails on happy-dom" and whose `doms` is `["happy-dom"]`, so a comparison runs the same tests in all three environments and a native-dom-only run still runs them. Lexical's happy-dom runs take about five times native-dom's wall time, and `LexicalElementNode.test.tsx` crashes happy-dom's worker with a V8 fatal error (a `WeakRef` check, Node 22) after its tests pass, so it is in lexical's `excludedFiles` for runs that include happy-dom.
-- `lexical` leaves out `packages/lexical-y`, which pins jsdom in docblocks, and `packages/lexical-devtools`, which needs the tsconfig WXT generates in a postinstall step. Vitest's `--exclude` does not reach projects, so the config sets both.
+- `lexical` leaves out `packages/lexical-y`, which pins jsdom in docblocks, and `packages/lexical-devtools`, which needs the tsconfig WXT generates in a postinstall step. Vitest's `--exclude` does not reach projects, so the config sets both. Eight `DateTimeComponent.test.tsx` tests depend on the date and fail on jsdom too ("expected a day to pick"); they are known failures in every environment.
 - `ariakit` leaves out `*.jsdom.test` files the same way. Its happy-dom settings need happy-dom 21, so its happy-dom runs use Vitest's built-in environment with the suite's own happy-dom (`ownHappyDom`); 196 tests rely on happy-dom, so it has no jsdom command.
 - `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. happy-dom runs use `@happy-dom/jest-environment`, which `bench:real:install` installs into `$NATIVE_DOM_REALWORLD_ROOT/.happy-dom-jest-install` at the version of the harness's happy-dom; each Jest suite gets a hard-linked copy with links to its own Jest packages, the environment's peer dependencies. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns of the timed runs are empty; `--own-cost` measures environment time from the profiles instead (see [Own cost](#own-cost)).
 
-## Applications
+### React Hook Form, Radix UI, TipTap and Svelte
+
+These suites are in the extended tier and cover a form library, a headless component library, a rich-text editor and a UI framework's own runtime tests. Each is pinned to a commit and installed with its own lockfile and `--ignore-scripts`.
+
+| Suite             | Repository and commit                      | License | Runs                                                                              | Runner, setup                                               | Environments |
+| ----------------- | ------------------------------------------ | ------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------ |
+| `react-hook-form` | react-hook-form/react-hook-form `6d23cafa` | MIT     | the `Web` Jest project (`TEST_ENV=web`), 134 files, 2012 tests                    | Jest 30.4; jest-fixed-jsdom upstream                        | all three    |
+| `radix-ui`        | radix-ui/primitives `0c576f6a`             | MIT     | the `unit` project, through a config in `realworld-configs`, 51 files, 1204 tests | Vitest 4.1 moved to 5.1.2; jsdom upstream                   | all three    |
+| `tiptap`          | ueberdosis/tiptap `9d52ccb7`               | MIT     | the package tests, 277 files, 2619 tests                                          | Vitest 5.0.5 (vite-plus's `vp test`); happy-dom 21 upstream | all three    |
+| `svelte`          | sveltejs/svelte `a096d546`                 | MIT     | its own tests through a config in `realworld-configs`, 50 files, 8805 tests       | Vitest 4.1 moved to 5.1.2; jsdom upstream (docblocks)       | all three    |
+
+```sh
+pnpm bench:real:setup react-hook-form radix-ui tiptap svelte
+```
+
+- `react-hook-form` hoists Jest's packages (`publicHoistPattern`) in the harness copy, so the native-dom and happy-dom Jest environments find their peers under pnpm's isolated layout. Its jsdom runs use the project's own `jest-fixed-jsdom`, jsdom with Node's `fetch`, `Blob` and `FormData`. Of its native-dom failures, eight come from `FormData.append` storing a string for a `Blob` under `@native-dom/jest-environment`, and five dispatch `submit` at a button, which Chromium and native-dom don't propagate to the form.
+- `radix-ui` leaves out the `rsc` project, which runs in node. native-dom supports `inert`, as Chromium does, which two tests written for jsdom don't expect.
+- `tiptap` runs `vitest` itself at the version vite-plus bundles, which the setup script adds to the root with jsdom 27.4 for the jsdom runs. It runs happy-dom with its own happy-dom 21 (`ownHappyDom`). Most of its native-dom failures expect hex colors that CSSOM serializes as `rgb()`. On jsdom, which isn't the project's DOM, 43 tests fail for missing `ClipboardEvent`, `DragEvent` and `DataTransfer` and `androidDelete.test.ts` is excluded for uncaught errors from ProseMirror's `getClientRects` calls.
+- `svelte` runs its runtime, hydration, SSR, CSS and motion suites, which pick jsdom in docblocks upstream, in the harness's environment: the setup script turns those docblocks into a `// native-dom-realworld: dom` marker that the config reads, and the compiler, parser and other suites stay on node, as upstream. The config leaves out `runtime-xhtml`, which pins its own jsdom-based environment, and the `runtime-browser` tests, which drive Playwright's browsers. Most of its native-dom failures are transitions that see the `inert` attribute Svelte sets on outroing elements, which jsdom lacks.
+
+Their known failures are in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason: Chromium-correct, needs layout, test or environment issue, or native-dom bug, and happy-dom's or jsdom's own failures scoped with `doms`.
+
+### Applications
 
 The suites above are libraries. The `apps` tier holds large open-source applications, whose tests exercise app code, routing, stores and many components together. They run only when named with `--suite` or selected with `--apps`, so `bench:real`, `--extended` and `--ecosystem` select the same suites as before. The harness clones them at test time; nothing is vendored.
 
-| Suite         | Repository and commit             | License                             | Runs                                                            | Runner, setup                                         | Environments      |
-| ------------- | --------------------------------- | ----------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------- | ----------------- |
-| `gitbutler`   | gitbutlerapp/gitbutler `996a89a6` | FSL-1.1-MIT                         | `apps/desktop` (Svelte 5), 56 files, 454 tests                  | Vitest 3.2 moved to 5.1.2; jsdom upstream; Node 24.23 | all three         |
-| `directus`    | directus/directus `d1ce52c6`      | MSCL-1.0-GPL                        | `app` (Vue 3), 407 files, about 118,900 tests                   | Vitest 4.1 moved to 5.1.2; happy-dom 21 upstream      | all three         |
-| `mattermost`  | mattermost/mattermost `6ef31b4b`  | Apache-2.0 (`webapp/`)              | `webapp/channels` (React 19), 1376 files, 18,657 tests          | Jest 30.5; jsdom upstream                             | native-dom, jsdom |
-| `n8n`         | n8n-io/n8n `0aa1436b`             | Sustainable Use License             | `packages/frontend/editor-ui` (Vue 3), 1654 files, 27,945 tests | Vitest 5.0.1; jsdom upstream                          | all three         |
-| `element-web` | element-hq/element-web `2673d3f7` | AGPL-3.0 or GPL-3.0 (or commercial) | `apps/web` unit tests (React 19), 813 files, 8475 tests         | Vitest 5.1.2; happy-dom 21 upstream                   | all three         |
+| Suite         | Repository and commit             | License                             | Runs                                                            | Runner, setup                                              | Environments      |
+| ------------- | --------------------------------- | ----------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------- | ----------------- |
+| `gitbutler`   | gitbutlerapp/gitbutler `996a89a6` | FSL-1.1-MIT                         | `apps/desktop` (Svelte 5), 56 files, 454 tests                  | Vitest 3.2 moved to 5.1.2; jsdom upstream; Node 24.23      | all three         |
+| `directus`    | directus/directus `d1ce52c6`      | MSCL-1.0-GPL                        | `app` (Vue 3), 407 files, about 118,900 tests                   | Vitest 4.1 moved to 5.1.2; happy-dom 21 upstream           | all three         |
+| `mattermost`  | mattermost/mattermost `6ef31b4b`  | Apache-2.0 (`webapp/`)              | `webapp/channels` (React 19), 1376 files, 18,657 tests          | Jest 30.5; jsdom upstream                                  | native-dom, jsdom |
+| `n8n`         | n8n-io/n8n `0aa1436b`             | Sustainable Use License             | `packages/frontend/editor-ui` (Vue 3), 1654 files, 27,945 tests | Vitest 5.0.1; jsdom upstream                               | all three         |
+| `element-web` | element-hq/element-web `2673d3f7` | AGPL-3.0 or GPL-3.0 (or commercial) | `apps/web` unit tests (React 19), 813 files, 8475 tests         | Vitest 5.1.2; happy-dom 21 upstream                        | all three         |
+| `chatwoot`    | chatwoot/chatwoot `829c3ab2`      | MIT (outside `enterprise/`)         | `app/javascript` (Vue 3), 603 files, 5660 tests                 | Vitest 3.0 moved to 5.1.2, Vite 6.4 to 7.3; jsdom upstream | all three         |
 
 Set them up with:
 
 ```sh
-pnpm bench:real:setup gitbutler directus mattermost n8n element-web
+pnpm bench:real:setup gitbutler directus mattermost n8n element-web chatwoot
 ```
 
 Their setup scripts in `benchmarks/realworld-setup` install each app with its own lockfile and `--ignore-scripts`, and run the steps its tests need:
@@ -232,21 +255,52 @@ Notes on each suite:
 
 - `n8n` leaves out `Canvas.test.ts`, which pins jsdom in a docblock. Under happy-dom it also leaves out `ExpressionOutput.test.ts` and `ParameterInput.test.ts`: happy-dom 20.9's `MutationObserver` reads private fields on `this` and throws when CodeMirror calls it through a Vue proxy, an unhandled error that fails the run. Its known failures are in `benchmarks/realworld-known-failures/n8n.json`.
 - `element-web` runs the "unit" project of `apps/web` through `benchmarks/realworld-configs/element-web/vitest.native-dom.config.ts`. Upstream, the project's environment is node and 697 files pick happy-dom in a docblock, which would override the harness's environment, so the setup script turns those docblocks into a `// native-dom-realworld: dom` marker; the config runs the marked files in the harness's environment and the other 116 on node, and leaves out the two files that pin jsdom. It runs happy-dom with its own happy-dom 21 (`ownHappyDom`). Under jsdom, `EditWysiwygComposer.test.tsx` loops until React's update-depth limit and then exits the worker, which ends the run, so the config leaves it out under jsdom only. Some files set happy-dom options in a docblock, which only happy-dom reads; three of them fail elsewhere because of it (a document URL, a user agent). Its known failures are in `benchmarks/realworld-known-failures/element-web.json`.
+- `chatwoot` runs with `TZ=UTC`, as its test script does. The setup script moves Vitest to 5.1.2 and Vite, which its `pnpm.overrides` pins, to 7.3.3, the Vite Vitest 5 needs. 41 tests fail on its own jsdom after that move, mostly `vi.fn` mocks called with `new`, which Vitest 4 and later reject; they are known failures in every environment, and `conversation/actions.spec.js` is excluded for the unhandled rejection the same change causes. `clipboard.spec.js` is excluded under happy-dom, where it fails to load. Most native-dom failures redefine `window.location` or assign `document`, which Chromium makes non-configurable or getter-only; the `document` ones run in place, since which test hits it depends on the tests before it. Its known failures are in `benchmarks/realworld-known-failures/chatwoot.json`.
 
 The known-failure files group each app's native-dom failures into native-dom gaps, Chromium behavior the tests' expectations differ from, and tests calibrated to jsdom or happy-dom, each checked against Playwright's Chromium 158.
 
 One candidate was not wired up: Apache Superset's frontend (React, Jest 30, about 1675 files at `8a993124`) installs, but its Jest workers grow to 4-6 GB under jsdom as well as native-dom, and the kernel killed them in a 16 GB container; it would need sharding or `--workerIdleMemoryLimit`, and a wrapper for its jsdom subclass, which adds `fetch` and a `MessageChannel` polyfill.
 
-## Regression guard
+### JSON reports
+
+`--json=<path>` writes the JSON report to that file, resolved against the directory the command started in, and prints only where it went. Bare `--json` prints the report on stdout, but under `pnpm --filter` the output also carries pnpm's banner and any error lines, so a redirected file isn't valid JSON; use `--json=<path>`. The report holds each run (`results`), per-suite summaries, the binding, the checkouts and, when given, `runnerArgs`.
+
+### Runner arguments
+
+`--runner-arg=<argument>` passes one extra argument to the suite's runner, Vitest or Jest, in every run of the invocation (warmups, timed and `--own-cost` runs). Repeat it for several, as in `--runner-arg=--maxWorkers=2 --runner-arg=--logHeapUsage`. The report records them under `runnerArgs`, at the top and on each run.
+
+### Shards
+
+`--shard=i/n` runs only the i-th of n parts of each selected suite's test files, through the runner's own `--shard` (Vitest and Jest split by file), so a large suite can run in n parallel jobs. `bench:browser` takes it too. With `--jest-shards=k`, a profiled Jest run in shard i runs parts (i - 1) * k + 1 to i * k of n * k, so the parts of all shards still cover every file once. The report records `shard` at the top and on each run.
+
+`bench:real:merge -- shard-1.json ... shard-n.json --json=merged.json` combines the n reports into one: test counts and failing tests summed per suite, DOM and run, peak memory the largest shard's, and `shards` in place of `shard`. It refuses a missing or repeated shard. A merged run's wall time is the shards' sum, which is not the time of a run: the guard checks a sharded or merged report only with `--memory-only`.
+
+### Paired timing
+
+`bench:real:paired` times two native-dom installs against each other on one machine, for suites short enough to run several times in a CI job:
+
+```sh
+NATIVE_DOM_REALWORLD_INSTALL=/tmp/base-install pnpm bench:real:install -- --tarballs=<base tarballs>
+NATIVE_DOM_REALWORLD_INSTALL=/tmp/head-install pnpm bench:real:install -- --tarballs=<head tarballs>
+pnpm bench:real:paired -- --suite=tanstack-react-query,vueuse --base=/tmp/base-install --head=/tmp/head-install --rounds=5 --json=/tmp/paired.json
+```
+
+`NATIVE_DOM_REALWORLD_INSTALL` replaces `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, so two installs share one set of checkouts. Each round runs base, head and head again (the A/A control) in a rotating order, after one warmup round; each install has its own Vitest module cache (or Jest cache directory). A suite is flagged, and the command exits 1, when its median head/base ratio is past `--threshold` percent (default 10), further from 1 than any round's A/A ratio, and on the same side of 1 in every round. [`docs/design/regression-ci.md`](https://github.com/Dunqing/native-dom/blob/main/docs/design/regression-ci.md) has the calibration.
+
+### Peak memory
+
+Each run records `peakPssMB`, the largest sum of PSS over its process tree (the runner and every worker process it starts), and `peakProcessPssMB`, the largest PSS of one process; the run line prints them as `peakPss=` and `peakProcPss=`, and the summary table the largest over the runs. A separate sampler process (`src/realworld-pss-sampler.mjs`) reads `/proc/<pid>/smaps_rollup` of the harness's descendants every 500 ms (`pssIntervalMs` in the report), from outside the measured processes. It walks `/proc`, which lists processes and not threads, so a process's threads are counted once. Peaks shorter than the interval can be missed. Off Linux the fields are absent.
+
+### Regression guard
 
 Use JSON output with the guard before treating a result as a regression signal:
 
 ```sh
-pnpm bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json=/tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
-Budgets are stored in [`../benchmarks/realworld-baselines.json`](../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from.
+Budgets are stored in [`../benchmarks/realworld-baselines.json`](../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from. The guard also prints each environment's peak PSS (median and largest tree, and the largest process); it fails on memory only for a suite whose budget sets `maxNativePeakPssMB`, against native-dom's median. `--memory-only` checks only failing runs and peak memory, as the nightly CI run does: its single runs on shared runners say nothing about wall budgets.
 
 ## Shared baselines
 

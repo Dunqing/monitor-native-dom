@@ -2,7 +2,8 @@
 // timings. See docs/harness.md; the modules are realworld-suites (catalog),
 // realworld-options, realworld-install-check, realworld-runner and realworld-report.
 
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { pssIntervalMs } from "./realworld-memory.js";
 import { join } from "node:path";
 import { analyzeOwnCost } from "./realworld-own-cost.js";
 import {
@@ -25,7 +26,6 @@ import {
   checkRun,
   copySuiteConfigs,
   domLibraryDirs,
-  onlyAcceptedFailures,
   runProfiledSuite,
   runSuite
 } from "./realworld-runner.js";
@@ -165,15 +165,18 @@ for (const suite of selectedSuites) {
       // run still counts and the next environment still runs; a run that fails in any
       // other way stops the pass.
       const profiledFailures =
-        result.exitCode !== 0 && !result.environmentError && result.failedTests.length > 0
-          ? result.failedTests.filter((test) => !onlyAcceptedFailures(suite, [test]))
-          : [];
+        result.exitCode !== 0 && !result.environmentError ? result.failedTests : [];
       if (profiledFailures.length > 0 && !result.unhandledErrors) {
         console.warn(
           `[${dom}] profiled run ${round + 1}: ${profiledFailures.length} test(s) failed under the profiler; the run still counts:`
         );
         for (const test of profiledFailures) {
           console.warn(`  ${test}`);
+        }
+        if (result.acceptedFailures.length > 0) {
+          console.log(
+            `  ${result.acceptedFailures.length} accepted known failures: ${result.acceptedFailures.join(", ")}`
+          );
         }
         console.log(`[${dom}] ${formatRun(`profiled run ${round + 1}`, result)}`);
       } else if (!checkRun(suite, result, `profiled run ${round + 1}`)) {
@@ -217,6 +220,9 @@ for (const suite of selectedSuites) {
         index: round + 1,
         wallMs: result.wallMs,
         ...(profiledFailures.length > 0 ? { failedTests: profiledFailures } : {}),
+        ...(result.acceptedFailures.length > 0
+          ? { acceptedFailures: result.acceptedFailures }
+          : {}),
         // Jest reports no environment time; the profile measures it.
         environmentMs: suite.runner === "jest" ? profile.environmentCpuMs : result.environmentMs,
         ...profile
@@ -237,21 +243,28 @@ for (const suite of selectedSuites) {
 
 if (results.length > 0) {
   if (options.json) {
-    console.log(
-      JSON.stringify(
-        {
-          nativeBinding,
-          checkouts,
-          results,
-          summaries: summarizeSuites(results),
-          ...(options.ownCost
-            ? { ownCost: { runs: ownCostRuns, suites: summarizeOwnCost(results, ownCostRuns) } }
-            : {})
-        },
-        null,
-        2
-      )
+    const report = JSON.stringify(
+      {
+        nativeBinding,
+        checkouts,
+        ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
+        ...(options.shard ? { shard: options.shard } : {}),
+        pssIntervalMs,
+        results,
+        summaries: summarizeSuites(results),
+        ...(options.ownCost
+          ? { ownCost: { runs: ownCostRuns, suites: summarizeOwnCost(results, ownCostRuns) } }
+          : {})
+      },
+      null,
+      2
     );
+    if (options.jsonFile) {
+      writeFileSync(options.jsonFile, `${report}\n`);
+      console.log(`JSON report written to ${options.jsonFile}`);
+    } else {
+      console.log(report);
+    }
   } else {
     printSummary(results);
     printComparison(results);

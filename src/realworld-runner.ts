@@ -21,7 +21,13 @@ import {
   projectRoot,
   suiteInstallPath
 } from "./realworld-native-dom.js";
-import { hasUnhandledErrors, parseTestCounts, type TestCounts } from "./realworld-output.js";
+import {
+  hasUnhandledErrors,
+  parseTestCounts,
+  splitFailedTests,
+  stripFailureSuffix,
+  type TestCounts
+} from "./realworld-output.js";
 import {
   type DomEnvironment,
   type ExcludedFile,
@@ -32,15 +38,21 @@ import {
   turboDomPackage
 } from "./realworld-suites.js";
 import { options } from "./realworld-options.js";
+import { shardArgument } from "./realworld-shard.js";
 import { effectiveFeatures, nativeBinding } from "./realworld-install-check.js";
 import { formatRun, mergeCounters, sortedCounters } from "./realworld-report.js";
+import { type PeakMemory, maxPeakMemory, startPeakMemorySampler } from "./realworld-memory.js";
 
-export interface RunResult {
+export interface RunResult extends Partial<PeakMemory> {
   suite: string;
   dom: DomEnvironment;
   index: number;
   exitCode: number | null;
   wallMs: number;
+  /** Extra runner arguments from --runner-arg. */
+  runnerArgs?: string[];
+  /** --shard's "i/n": the run covers only that part of the suite's files. */
+  shard?: string;
   /** The runner's test counts, when it printed them. */
   tests?: TestCounts;
   durationMs?: number;
@@ -66,10 +78,16 @@ export interface RunResult {
   /** Whether Vitest reported unhandled errors, which fail a run whatever its tests did. */
   unhandledErrors: boolean;
   /**
-   * Every failing test Vitest's summary names, as "file > test" lines. The tail
-   * alone can hide them: long snapshot diffs push earlier failures out of it.
+   * The unexpected failing tests the runner names, as "file > test" lines: the
+   * ones that fail the run. The tail alone can hide them: long snapshot diffs
+   * push earlier failures out of it.
    */
   failedTests: string[];
+  /**
+   * Known failures that run in place and failed, as accepted. The runner's
+   * failed count in `tests` includes them.
+   */
+  acceptedFailures: string[];
   /** The whole output of a failing run, under tmp/realworld. */
   outputFile?: string;
 }
@@ -144,7 +162,7 @@ export function runProfiledSuite(
       index,
       suiteModules,
       env,
-      shards > 1 ? [`--shard=${shard}/${shards}`] : []
+      shards > 1 ? [shardArgument(options.shard, { index: shard, count: shards })!] : []
     );
     if (shards > 1) {
       console.log(`[${dom}] ${formatRun(`profiled run ${index} shard ${shard}/${shards}`, part)}`);
@@ -153,8 +171,10 @@ export function runProfiledSuite(
       ? {
           ...part,
           wallMs: combined.wallMs + part.wallMs,
+          ...maxPeakMemory(combined, part),
           exitCode: combined.exitCode || part.exitCode,
           failedTests: [...combined.failedTests, ...part.failedTests],
+          acceptedFailures: [...combined.acceptedFailures, ...part.acceptedFailures],
           unhandledErrors: combined.unhandledErrors || part.unhandledErrors,
           environmentError: combined.environmentError ?? part.environmentError,
           // The last failing shard's output, as a failing run reports.
@@ -164,7 +184,10 @@ export function runProfiledSuite(
         }
       : part;
     // A shard that crashed (no failing tests to name) ends the run.
-    if (part.environmentError || (part.exitCode !== 0 && part.failedTests.length === 0)) {
+    if (
+      part.environmentError ||
+      (part.exitCode !== 0 && part.failedTests.length + part.acceptedFailures.length === 0)
+    ) {
       break;
     }
   }
@@ -192,11 +215,17 @@ export function runSuite(
     throw new Error(`Suite ${suite.name} does not define a ${dom} command`);
   }
   const [command, ...configuredArgs] = configuredCommand.map(localPath);
+  // runProfiledSuite passes its own --shard, composed with options.shard.
+  const shardArgs = extraArgs.some((arg) => arg.startsWith("--shard"))
+    ? []
+    : [shardArgument(options.shard)].filter((arg) => arg !== undefined);
   const args =
     suite.runner === "jest"
       ? [
           ...configuredArgs,
           ...knownFailureArgs(suite),
+          ...options.runnerArgs,
+          ...shardArgs,
           ...extraArgs,
           // Jest's excludedFiles globs are path regexps. The flag replaces the
           // config's ignore patterns, so node_modules is ignored again.
@@ -212,9 +241,12 @@ export function runSuite(
             ...configuredArgs,
             ...knownFailureArgs(suite),
             ...applicableExcludedFiles(suite).flatMap((file) => ["--exclude", file.glob]),
+            ...options.runnerArgs,
+            ...shardArgs,
             `--reporter=${phaseReporter}`
           ]
-        : configuredArgs;
+        : [...configuredArgs, ...options.runnerArgs, ...shardArgs];
+  const stopSampler = startPeakMemorySampler();
   const start = performance.now();
   const result = spawnSync(command, args, {
     cwd: suite.cwd,
@@ -240,6 +272,7 @@ export function runSuite(
     maxBuffer: 128 * 1024 * 1024
   });
   const wallMs = performance.now() - start;
+  const peakMemory = stopSampler();
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   // Keep a failing run's whole output, with every failure's assertion.
   let outputFile: string | undefined;
@@ -251,12 +284,19 @@ export function runSuite(
   }
   const nativeDomProfile = summarizeNativeDomProfiles(parseNativeDomProfiles(output));
   const runtimeProfile = summarizeRuntimeProfiles(parseRuntimeProfiles(output));
+  const failures = splitFailedTests(
+    suite.runner === "jest" ? failedJestTests(output) : failedTestLines(output),
+    applicableKnownFailures(suite)
+  );
   return {
     suite: suite.name,
     dom,
     index,
     exitCode: result.status,
     wallMs,
+    ...peakMemory,
+    ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
+    ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),
@@ -265,7 +305,8 @@ export function runSuite(
     ...runtimeProfile,
     outputTail: tail(output, 80),
     unhandledErrors: hasUnhandledErrors(output),
-    failedTests: suite.runner === "jest" ? failedJestTests(output) : failedTestLines(output),
+    failedTests: failures.unexpected,
+    acceptedFailures: failures.accepted,
     outputFile
   };
 }
@@ -277,10 +318,14 @@ export function checkRun(suite: Suite, result: RunResult, label: string): boolea
     result.exitCode !== 0 &&
     // Unhandled errors still fail the run.
     !result.unhandledErrors &&
-    onlyAcceptedFailures(suite, result.failedTests)
+    onlyAcceptedFailures(result)
   ) {
-    console.log(`  accepted known failures: ${result.failedTests.join(", ")}`);
     result.exitCode = 0;
+  }
+  if (result.exitCode === 0 && result.acceptedFailures.length > 0) {
+    console.log(
+      `  ${result.acceptedFailures.length} accepted known failures: ${result.acceptedFailures.join(", ")}`
+    );
   }
   console.log(`[${result.dom}] ${formatRun(label, result)}`);
 
@@ -292,8 +337,15 @@ export function checkRun(suite: Suite, result: RunResult, label: string): boolea
   if (result.exitCode !== 0) {
     console.error(result.outputTail);
     if (result.failedTests.length > 0) {
-      console.error(`\n${result.failedTests.length} failing tests:`);
+      console.error(`\n${result.failedTests.length} unexpected failing tests:`);
       for (const test of result.failedTests) {
+        console.error(`  ${test}`);
+      }
+    }
+    // Known failures that ran in place failed too; they don't fail the run.
+    if (result.acceptedFailures.length > 0) {
+      console.error(`\n${result.acceptedFailures.length} accepted known failures, not counted:`);
+      for (const test of result.acceptedFailures) {
         console.error(`  ${test}`);
       }
     }
@@ -365,13 +417,14 @@ export function domLibraryDirs(
   };
 }
 
-// Vitest's summary lists each failure once as " FAIL  [|project| ]file > test".
+// Vitest's summary lists each failure once as " FAIL  [|project| ]file > test",
+// with suffixes that stripFailureSuffix removes.
 export function failedTestLines(output: string): string[] {
   const failed = new Set<string>();
   for (const line of output.split("\n")) {
     const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
     if (match) {
-      failed.add(match[1].trim());
+      failed.add(stripFailureSuffix(match[1].trim()));
     }
   }
   return [...failed];
@@ -499,17 +552,10 @@ export function knownFailureArgs(suite: Suite): string[] {
 }
 
 // Whether a failed run failed only in known failures that run in place.
-// failedTests start with the file, which the known-failure names leave out.
-export function onlyAcceptedFailures(suite: Suite, failedTests: string[]): boolean {
-  const accepted = new Set(
-    applicableKnownFailures(suite)
-      .filter((failure) => failure.runInPlace)
-      .map((failure) => failure.test)
-  );
-  return (
-    failedTests.length > 0 &&
-    failedTests.every((test) => accepted.has(test.slice(test.indexOf(" > ") + 3)))
-  );
+export function onlyAcceptedFailures(
+  result: Pick<RunResult, "failedTests" | "acceptedFailures">
+): boolean {
+  return result.failedTests.length === 0 && result.acceptedFailures.length > 0;
 }
 
 export function parseVitestDuration(output: string): Partial<RunResult> {

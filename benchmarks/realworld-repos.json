@@ -100,6 +100,31 @@
       ]
     },
     {
+      "dir": "react-hook-form",
+      "url": "https://github.com/react-hook-form/react-hook-form",
+      "commit": "6d23cafa55850c5f7f3aef8c3fa780dedb5dac3f"
+    },
+    {
+      "dir": "radix-ui",
+      "url": "https://github.com/radix-ui/primitives",
+      "commit": "0c576f6afb3d712766ef027d0da540105c2d52dc"
+    },
+    {
+      "dir": "tiptap",
+      "url": "https://github.com/ueberdosis/tiptap",
+      "commit": "9d52ccb7888c0c63dcabaef69b03f29c1bf9e0e3"
+    },
+    {
+      "dir": "svelte",
+      "url": "https://github.com/sveltejs/svelte",
+      "commit": "a096d546d72fc0cb7586a8f111724f3da8b4e6c6"
+    },
+    {
+      "dir": "chatwoot",
+      "url": "https://github.com/chatwoot/chatwoot",
+      "commit": "829c3ab282079c11c92f4d2da75c750f42e3d855"
+    },
+    {
       "dir": "vuetify",
       "url": "https://github.com/vuetifyjs/vuetify",
       "commit": "9a5ca3b983d23b771581fe2974d2f1b9da0a27de"
