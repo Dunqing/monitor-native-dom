@@ -1,0 +1,159 @@
+{
+  "source": "chatwoot/chatwoot 829c3ab2, moved from Vitest 3.0.5 to 5.1.2, with the release binding (native-dom 8b8c56e). The first group fails on the project's own jsdom as well; the others are native-dom failures, checked against Playwright's Chromium 158. The happy-dom group lists happy-dom 20.9.0's failures at the same commit, scoped with \"doms\".",
+  "groups": [
+    {
+      "reason": "test/environment issue: fails on the project's own jsdom once moved to Vitest 5, so it is skipped under every DOM: mostly vi.fn mocks with arrow implementations called with new, which Vitest 4 and later reject (\"is not a constructor\"), plus vi.spyOn on an undefined member and assignments to the getter-only window.document",
+      "tests": [
+        "#createConversation > includes contact custom attributes in the payload",
+        "#sendMessage > returns correct payload",
+        "#sendMessage with pending metadata > does not include metadata keys when not provided",
+        "#sendMessage with pending metadata > includes custom_attributes and labels in payload",
+        "#triggerCampaign > should returns correct payload",
+        "AnalyticsHelper > identify > should call identify on amplitude without group",
+        "AnalyticsHelper > identify > should call setUserId and identify on amplitude with correct arguments",
+        "InitializationHelpers.navigateToLocalePage > sets up document event listener regardless of locale-switcher existence",
+        "getContentNode > getCannedResponseNode > should create a canned response node",
+        "getContentNode > getCannedResponseNode > should keep every placeholder when no variables are available",
+        "getContentNode > getCannedResponseNode > should keep the placeholder for variables that have no value",
+        "loadScript > should load a script successfully",
+        "sendWhatsappDigits > appends a digit to buffered tones and inserts it once",
+        "sendWhatsappDigits > rethrows unrelated insertion errors",
+        "sendWhatsappDigits > returns false when insertion loses the WebRTC state race",
+        "sendWhatsappDigits > returns false when the audio sender cannot insert DTMF",
+        "sendWhatsappDigits > returns false when the audio sender has no DTMF support",
+        "sendWhatsappDigits > returns false when there is no audio sender and ignores video senders",
+        "sendWhatsappDigits > tracks the peer connection and clears readiness when it disconnects or is cleaned up",
+        "setWhatsappCallOnHold > drops the music when the call ends while it loads",
+        "setWhatsappCallOnHold > keeps the mic live and drops the music when the track swap fails",
+        "setWhatsappCallOnHold > keeps the mic live when the music fails to load",
+        "setWhatsappCallOnHold > reuses the playing music when the hold is repeated",
+        "setWhatsappCallOnHold > sends looping hold music in place of the muted mic, then restores the mic on resume",
+        "setWhatsappCallOnHold > stops the music when the call ends while held",
+        "useDarkMode > prefersDarkMode > returns false when darkMode is auto and OS prefers light mode",
+        "useDarkMode > prefersDarkMode > returns true when darkMode is auto and OS prefers dark mode",
+        "useExactTimestamp > with showTimeZone > appends the UTC label for a UTC user",
+        "useExactTimestamp > with showTimeZone > crosses the date line for extreme offsets",
+        "useExactTimestamp > with showTimeZone > follows daylight saving for the formatted instant",
+        "useExactTimestamp > with showTimeZone > keeps the fractional offset exact in America/St_Johns",
+        "useExactTimestamp > with showTimeZone > keeps the fractional offset exact in Asia/Kathmandu",
+        "useExactTimestamp > with showTimeZone > keeps the fractional offset exact in Asia/Kolkata",
+        "useExactTimestamp > with showTimeZone > keeps the parenthesized zone label at the end for RTL languages",
+        "useExactTimestamp > with showTimeZone > leaves the default format without a zone label",
+        "useExactTimestamp > with showTimeZone > localizes the zone label with the dashboard language",
+        "useExactTimestamp > with showTimeZone > renders whole-hour offsets as a GMT label",
+        "useExactTimestamp > with showTimeZone > uses the named abbreviation where the locale has one",
+        "useFileUpload > handles direct file upload when direct uploads enabled",
+        "useFileUpload > handles direct upload errors",
+        "useFileUpload > uses per-mime limits from helper"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: redefines or deletes window.location, which is [LegacyUnforgeable] and non-configurable in Chromium 158 as in native-dom (TypeError: Cannot redefine property / Cannot delete property)",
+      "tests": [
+        "#getConversation > returns correct payload",
+        "#getConversation > should returns correct payload",
+        "#validateAuthenticateRoutePermission > when user is not logged in > preserves Shopify App Pricing return parameters through login",
+        "#validateAuthenticateRoutePermission > when user is not logged in > preserves the Shopify integration destination through login",
+        "#validateAuthenticateRoutePermission > when user is not logged in > preserves the target account for a Shopify reinstall through login",
+        "#validateAuthenticateRoutePermission > when user is not logged in > should redirect to login",
+        "Instagram AccountPicker > connects a single shared account automatically",
+        "Instagram AccountPicker > keeps the account available for retry when subscription fails",
+        "Instagram AccountPicker > shows an expired connection error and lets the user start again",
+        "Instagram AccountPicker > waits for an explicit choice when multiple accounts are shared",
+        "Instagram connections during onboarding > automatically connects a single account from the onboarding callback",
+        "Instagram connections during onboarding > lets the administrator choose among multiple accounts without leaving onboarding",
+        "Instagram connections during onboarding > shows expiration errors and removes only the connection token when cancelled",
+        "Instagram reauthorization > includes the original inbox in the authorization request",
+        "ReconnectService > constructor > should initialize with store, router, and setup event listeners",
+        "ReconnectService > disconnect > should remove event listeners",
+        "ReconnectService > fetchConversations > should dispatch updateChatListFilters and fetchAllConversations",
+        "ReconnectService > fetchConversationsOnReconnect > should fetch all conversations if no query exists",
+        "ReconnectService > fetchConversationsOnReconnect > should fetch filtered or saved conversations if active folder query exists and no applied query",
+        "ReconnectService > fetchConversationsOnReconnect > should fetch filtered or saved conversations if query exists",
+        "ReconnectService > fetchFilteredOrSavedConversations > should dispatch fetchFilteredConversations",
+        "ReconnectService > fetchNotificationsOnReconnect > should dispatch notifications/index",
+        "ReconnectService > getSecondsSinceDisconnect > should return 0 if disconnectTime is null",
+        "ReconnectService > getSecondsSinceDisconnect > should return the number of seconds + threshold since disconnect",
+        "ReconnectService > handleOnlineEvent > should not reload the page if disconnected for less than 3 hours",
+        "ReconnectService > handleOnlineEvent > should reload the page if disconnected for more than 3 hours",
+        "ReconnectService > handleRouteSpecificFetch > should fetch conversations and messages if current route is a conversation route",
+        "ReconnectService > handleRouteSpecificFetch > should fetch notifications if current route is an inbox view route",
+        "ReconnectService > onDisconnect > should set disconnectTime and call setConversationLastMessageId",
+        "ReconnectService > onReconnect > should handle route-specific fetch, revalidate caches, and emit WEBSOCKET_RECONNECT_COMPLETED event",
+        "ReconnectService > refreshActiveConversationOnReconnect > should not dispatch syncActiveConversationMessages if conversationId does not exist",
+        "ReconnectService > refreshActiveConversationOnReconnect > should refresh the conversation and its messages if conversationId exists",
+        "ReconnectService > revalidateCaches > should dispatch revalidate actions for labels, inboxes, and teams",
+        "ReconnectService > setConversationLastMessageId > should dispatch setConversationLastMessageId if conversationId exists",
+        "ReconnectService > setConversationLastMessageId > should not dispatch setConversationLastMessageId if conversationId does not exist",
+        "portalThemeHelper > #removeQueryParamsFromUrl > should not remove query params if theme is not in the URL",
+        "portalThemeHelper > #removeQueryParamsFromUrl > should remove theme query param from the URL"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: assigns the global document (document = dom.window.document) in module code; window.document is getter-only in Chromium 158 and native-dom, so the strict-mode assignment throws; which test of the file hits it depends on the tests before it, so they run in place",
+      "tests": [
+        "InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
+        "InitializationHelpers.navigateToLocalePage > navigates to a same-origin help center URL",
+        "loadScript > should not load a script if document is not available",
+        "loadScript > should use an existing script if already present"
+      ],
+      "runInPlace": true
+    },
+    {
+      "reason": "Chromium-correct: Vue Test Utils' isVisible() reads getComputedStyle on unattached wrappers, which is empty for a disconnected element in Chromium 158 and native-dom, so v-show's display: none isn't seen; jsdom resolves the inline style",
+      "tests": [
+        "Dashboard > on a route that bypasses the upgrade page > keeps the routed content while the account is paywalled",
+        "Dashboard > when the account is not paywalled > renders the routed content and keeps the upgrade page hidden",
+        "SidebarSubGroup > minimizes the section and stores it by account and section name",
+        "SidebarSubGroup > uses the stored minimized state when mounted again",
+        "ToolFormSection > is collapsed by default and keeps its content mounted"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: navigator.clipboard exists, as in Chromium 158 in a secure context, so deleting the test's mock reveals the real clipboard: the \"not available\" case resolves and later tests write to it instead of the mock (in Chromium, the file's Object.assign onto navigator throws outright)",
+      "tests": [
+        "copyTextToClipboard > edge cases > handles Date objects",
+        "copyTextToClipboard > edge cases > handles functions by converting to string",
+        "copyTextToClipboard > error handling > handles clipboard API not available"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: at native-dom's 1024x768 viewport, as in Chromium at that size, Tailwind's xl breakpoint (1280px) doesn't match, so the playground renders its mobile layout; jsdom has no matchMedia, so VueUse reports desktop",
+      "tests": [
+        "AssistantPlayground > clears messages and resets session state when assistants change",
+        "AssistantPlayground > constrains the setup panel wrapper on desktop",
+        "AssistantPlayground > discards an old WebSocket response after the test setup is reset",
+        "AssistantPlayground > resets the test setup and remounts the panel to clear its drafts"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (harness happy-dom; not the project's DOM): HTML sanitization and text extraction through DOMParser and DOMPurify, and media and form state; jsdom and native-dom pass",
+      "doms": ["happy-dom"],
+      "tests": [
+        "AutomationInstantTrigger > switches to an event that lacks the current condition without breaking the condition row",
+        "CannedResponse > highlights the search term in the title and preview",
+        "CannedResponseFiles > adds every file of a selection once it is uploaded",
+        "CannedResponseFiles > drops a file when its upload fails",
+        "Copilot > lists a repeated step once, where it last ran",
+        "CopilotAssistantMessage conversation links > opens a sanitized table link in the current dashboard",
+        "CopilotAssistantMessage conversation links > preserves external links and modified clicks",
+        "DashboardAppFrame > notifies the embedded app when the resolved theme changes",
+        "DashboardAppFrame > resends context when custom attribute definitions finish loading",
+        "DashboardAppFrame > responds only to the frame requesting refreshed context",
+        "DashboardAppFrame > sends custom attribute definitions and the resolved theme",
+        "EmailQuoteExtractor > HTML sanitization > removes onerror handlers from img tags in extractQuotes",
+        "EmailQuoteExtractor > HTML sanitization > removes script tags in extractQuotes",
+        "FullEditor > image upload > reloads a video that failed to load once the connection returns",
+        "Instagram login settings > shows the chosen credentials and excludes hidden credentials from saves without clearing them",
+        "Shopify storefront widget setup > explains where to add a Website inbox when none exist",
+        "domPurifyConfig > allows tool links in the named configuration",
+        "domPurifyConfig > continues to block unsafe links",
+        "domPurifyConfig > does not allow tool links in the default configuration",
+        "quotedEmailHelper > extractPlainTextFromHtml > ignores style tag content",
+        "quotedEmailHelper > extractPlainTextFromHtml > keeps the mailto scheme when the label differs from the address",
+        "quotedEmailHelper > extractPlainTextFromHtml > preserves blockquote nesting as quote markers",
+        "quotedEmailHelper > extractPlainTextFromHtml > separates adjacent block elements with line breaks"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "source": "native-dom failures at ueberdosis/tiptap 9d52ccb7 (package tests, Vitest 5.0.5) with the release binding (native-dom 5a81174); happy-dom 21, the project's default, passes every test. The jsdom group lists jsdom 27.4.0's failures at the same commit, scoped with \"doms\".",
+  "groups": [
+    {
+      "reason": "Chromium-correct: CSSOM serializes colors set through the style attribute or CSSStyleDeclaration as rgb(), as Chromium 158 does; the tests expect the hex value happy-dom keeps",
+      "tests": [
+        "multicolor highlight rendering > renders a color from JSON",
+        "BackgroundColor commands > sets the background color of the selected text",
+        "Color commands > sets the color of the selected text",
+        "FontSize commands inside a wrapper node > keeps the other text styles when unsetting inside a blockquote",
+        "FontSize commands inside a wrapper node > keeps the other text styles when unsetting inside a paragraph",
+        "TextStyleKit nested span merge > merges styles of a span with one nested child span into a single span",
+        "TextStyleKit nested span merge > merges styles of multiple nested spans into the innermost descendant",
+        "TextStyleKit nested span merge > merges parent styles into each sibling descendant span",
+        "TextStyleKit nested span merge > keeps descendant spans intact when the parent span has no style",
+        "TextStyleKit nested span merge > merges parent styles into descendants while preserving root text spans"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: style=\"border: none\" reads back as style.border \"\" with border-width, border-style, border-color and border-image in cssText, as in Chromium 158; the test expects style.border to contain \"none\"",
+      "tests": [
+        "extended table attributes > renders and updates attributes with resizable: false",
+        "extended table attributes > renders and updates attributes with resizable: true"
+      ]
+    },
+    {
+      "reason": "fails on jsdom 27.4 (not the project's DOM; installed by the harness copy): no ClipboardEvent, DragEvent or DataTransfer constructors, and no getClientRects on text ranges",
+      "doms": ["jsdom"],
+      "tests": [
+        "PasteRule drop handling > does not apply paste rules when a block is moved via an external drag handle",
+        "PasteRule drop handling > does not apply paste rules when a block is copied via an external drag handle",
+        "PasteRule drop handling > still applies paste rules to content dropped from outside the editor",
+        "extension-audio > creates audio node when pasting a valid audio URL",
+        "DragHandle > data-dragging attribute > should set data-dragging to true on dragstart",
+        "DragHandle > data-dragging attribute > should set data-dragging to false on dragend",
+        "DragHandle > data-dragging attribute > should maintain data-dragging state through multiple drag cycles",
+        "FloatingMenuView cross-contamination > should only process updatePosition for its own pluginKey",
+        "FloatingMenuView cross-contamination > should use pluginKey in updateFloatingMenuPosition command",
+        "FloatingMenuView cross-contamination > should only process show for its own pluginKey",
+        "handleMobileEnter > handles insertParagraph once at the pending DOM caret",
+        "handleMobileEnter > handles insertLineBreak once at the pending DOM caret",
+        "handleMobileEnter > commits pending DOM text and selection before splitting",
+        "handleMobileEnter > preserves pending composition text when Enter arrives before compositionend",
+        "insertContent command — applying rules > applies markdown using a PasteRule",
+        "markPasteRule > keeps typing inside an inclusive mark when pasted text ends in that mark",
+        "markPasteRule > keeps typing outside a non-inclusive mark when pasted text ends in that mark",
+        "dragHandler > clears the drag state when a handle drag ends outside the editor",
+        "FindAndReplace > replaces many results with one transaction step",
+        "extension-link > defaultProtocol > uses the default protocol for a pasted link without one",
+        "markdown links > paste rule > converts pasted Markdown links",
+        "markdown links > paste rule > converts multiple pasted Markdown links",
+        "markdown links > paste rule > converts adjacent Markdown links",
+        "markdown links > paste rule > converts pasted Markdown links with titles",
+        "markdown links > paste rule > keeps a pasted link with a mismatched title quote as plain text",
+        "markdown links > paste rule > keeps the Markdown href when the link text looks like a URL",
+        "markdown links > paste rule > still links bare URLs pasted outside of Markdown syntax",
+        "markdown links > paste rule > does not convert disallowed protocols",
+        "markdown links > paste rule > keeps a Markdown link inside a pasted code span as plain text",
+        "markdown links > paste rule > converts a Markdown link pasted after a closed code span",
+        "markdown links > paste rule > keeps a Markdown link inside an unclosed double-backtick span as plain text",
+        "markdown links > paste rule > converts a Markdown link pasted after an escaped backtick",
+        "markdown links > paste rule > converts a Markdown link pasted after a closed double-backtick span",
+        "markdown links > paste rule > updates the href when a bare URL is pasted inside an existing link",
+        "markdown links > paste rule > keeps the Markdown image syntax as plain text",
+        "markdown links > paste rule > does not convert unless the markdownLinks option is enabled",
+        "keeps typing in the original paragraph after pasting two paragraphs at its start",
+        "keeps typing in the original paragraph after pasting two paragraphs before text with… at its start",
+        "keeps typing in the original paragraph after pasting a heading and a paragraph at its start",
+        "keeps typing in the original paragraph after pasting a blockquote before the origina… at its start",
+        "preserves a legacy Yjs paragraph after concurrent typing",
+        "preserves a legacy Yjs paragraph after concurrent typing and changing alignment",
+        "keeps concurrent typing in a legacy link after a paste"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "source": "native-dom failures at react-hook-form 6d23cafa (web project, Jest 30) with the release binding (native-dom 5a81174); jest-fixed-jsdom, the project's default, passes every test. The happy-dom group lists happy-dom 20.9.0's failures at the same commit, scoped with \"doms\".",
+  "groups": [
+    {
+      "reason": "Chromium-correct: fireEvent.submit(button) dispatches a bubbling submit event at the button, which Chromium 158 (HTMLFormElement::HandleLocalEvents) and native-dom stop at the target, so React's onSubmit on the form never runs; jsdom propagates it",
+      "tests": [
+        "Controller > call trigger method when re-validate mode is onBlur with blur event",
+        "useWatch > update > partial re-render",
+        "useWatch > update > partial re-render with array name and exact option",
+        "useWatch > update > not re-render useWatch when submit does not change watched values",
+        "Watch > partial re-render with array name and exact option"
+      ]
+    },
+    {
+      "reason": "test/environment issue: timing-dependent waitFor on the last of several effect-driven updates; passed 1 of 3 runs of the file on native-dom, 2 of 2 on jsdom",
+      "tests": ["not corrupt parent state when remove is called with values prop"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (harness happy-dom; the project uses jest-fixed-jsdom): multiple and disabled <select>/<optgroup> option state, checkbox duplication, input type=color value case, and deepEqual of empty non-plain objects, which jsdom and native-dom handle as Chromium does",
+      "doms": ["happy-dom"],
+      "tests": [
+        "FormProvider > report errors correctly with useFieldArray Controller",
+        "createFormControl > multiple select values > select no option when the value is set to null",
+        "createFormControl > multiple select values > select no option when the value is set to undefined",
+        "deepEqual > compare empty non-plain objects by reference",
+        "formState > mark an array-valued registered field dirty as a boolean rather than diffing its elements (#13584)",
+        "getValues > return defaultValues deep merge with form values",
+        "register > be able to register input/textarea/select when embedded deeply",
+        "register > omit disabled multiple-select options on change and submit",
+        "register > preserve explicit disabled multiple-select default values and setValue assignments",
+        "register > register disabled > not throw errors with disabled input",
+        "register > register disabled > work correctly with toggle disabled attribute and validation",
+        "register > when a server-rendered input is edited before hydration > respect a select with an explicitly selected option and pre-hydration value d",
+        "register > when a server-rendered input is edited before hydration > respect a select with an explicitly selected option and pre-hydration value undefined",
+        "register > when a server-rendered input is edited before hydration > still set the default value into an untouched color with an upper case value",
+        "register > when a server-rendered input is edited before hydration > still set the default value into an untouched select with optgroup disabled=false",
+        "register > when a server-rendered input is edited before hydration > still set the default value into an untouched select with optgroup disabled=true",
+        "register > when a server-rendered input is edited before hydration > still set the default values into selects nobody changed",
+        "setValues > update a multiple select registered under an array value",
+        "useFieldArray with checkbox > correctly duplicate checkbox items with their values",
+        "useFieldArray with checkbox > maintain correct checkbox states after multiple duplications"
+      ]
+    }
+  ]
+}

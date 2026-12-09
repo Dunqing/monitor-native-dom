@@ -1,0 +1,63 @@
+{
+  "source": "native-dom failures at radix-ui/primitives 0c576f6a (unit project, moved to Vitest 5) with the release binding (native-dom 5a81174). The happy-dom group lists happy-dom 20.9.0's failures at the same commit, scoped with \"doms\".",
+  "groups": [
+    {
+      "reason": "Chromium-correct: native-dom supports the inert attribute, as Chromium 158 does, so aria-hidden's supportsInert() is true and suppressOthers sets inert instead of aria-hidden; the tests assume jsdom, which has no inert",
+      "tests": [
+        "inert > supports in jsdom",
+        "suppressOthers > shadow dom > Understand the host location"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: axe's aria-hidden-focus rule flags the trigger hidden behind the open AlertDialog: axe's modal check doesn't count role=alertdialog and finds no fixed element covering 75% of the 1024x768 viewport (Radix's test overlay is unstyled), as it would in Chromium; jsdom's 0x0 viewport makes the check pass. Fails with --layout too",
+      "tests": [
+        "given a default AlertDialog > after clicking the trigger > should have no accessibility violations when open"
+      ]
+    },
+    {
+      "reason": "needs layout: axe's aria-hidden-focus rule flags the trigger hidden behind the open Dialog unless axe sees the role=dialog content as visible on screen, which needs a laid-out page; it passes with --layout",
+      "tests": [
+        "given a default Dialog > after clicking the trigger > should have no accessibility violations"
+      ],
+      "withoutBindingFeatures": ["layout"]
+    },
+    {
+      "reason": "test/environment issue: fails on jsdom too once the project is moved to Vitest 5 (the bubble input's change event isn't seen with the controlled value)",
+      "tests": [
+        "Checkbox > given a controlled Checkbox in form with bubble input > should receive change event with controlled state when set externally"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (harness happy-dom): focus moves on Tab/Shift+Tab and focusout, accessible names in PasswordToggleField, constraint-validation messages in Form, and per-element click listeners; jsdom and native-dom pass",
+      "doms": ["happy-dom"],
+      "tests": [
+        "given a modal Dialog > should not prevent ctrl + wheel (page zoom) while open",
+        "given a modal Dialog with an Overlay > gives the overlay a click listener of its own so iOS Safari dispatches click for taps on it (asChild: false)",
+        "given a modal Dialog with an Overlay > gives the overlay a click listener of its own so iOS Safari dispatches click for taps on it (asChild: true)",
+        "DismissableLayer > treats a shadow tree inside the layer as inside",
+        "DismissableLayer > gives a registered dismiss surface a click listener of its own until it unmounts so iOS Safari dispatches click for taps on it",
+        "FocusScope > given a default FocusScope > should move focus back into the scope when it moves to an outside element",
+        "FocusScope > given a default FocusScope > should focus the next element in the scope on tab",
+        "FocusScope > given a default FocusScope > should focus the last element in the scope on shift+tab from the first element in scope",
+        "FocusScope > given a default FocusScope > should wrap focus on a plain shift+tab keydown from the first element in scope",
+        "FocusScope > given a FocusScope where the first focusable has a negative tabindex > should skip the element with a negative tabindex on shift+tab",
+        "FocusScope > given a trapped FocusScope with branches > reclaims focus moved into an unregistered outside node",
+        "FocusScope > given a trapped FocusScope whose content gets removed > does not move focus to the container when another element is removed while focus is on the body",
+        "Form > given components used outside `Form.Field` (explicit wiring) > should render a `Form.Message` outside `Form.Field` and toggle it based on validity",
+        "Form > given components used outside `Form.Field` (explicit wiring) > should describe the control via `aria-describedby` when a message matches",
+        "Form > given components used outside `Form.Field` (explicit wiring) > should normalize existing aria-describedby ids and append a matching message id",
+        "Form > given components used outside `Form.Field` (explicit wiring) > should expose validity through `Form.ValidityState` via `name`",
+        "given a default PasswordToggleField > should initially be hidden",
+        "given a default PasswordToggleField > toggles the children when clicked",
+        "given a default PasswordToggleField > should initially render input as `type=password`",
+        "given a default PasswordToggleField > should initially render input as `type=text` when toggled",
+        "given a default PasswordToggleField > should re-focus the input after toggling",
+        "given a default PasswordToggleField > should restore the input's selection after toggling",
+        "given a PasswordToggleField with an Icon > should initially render input as `type=password`",
+        "given a PasswordToggleField with an Icon > should initially render input as `type=text` when toggled",
+        "given a PasswordToggleField with an Icon > should retain its value when toggled",
+        "given a PasswordToggleField in a form > should reset visibility to hidden after submission"
+      ]
+    }
+  ]
+}

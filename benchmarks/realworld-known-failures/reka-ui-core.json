@@ -1,0 +1,261 @@
+{
+  "source": "Layout-only failures classified on triage/layout-classified (23be24c): tests calibrated to jsdom's zero geometry, which Chromium does not reproduce either. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), scoped to happy-dom with \"doms\", so native-dom-only runs still run them; each names the file and the first error happy-dom reported.",
+  "groups": [
+    {
+      "reason": "Assumes jsdom's zero geometry; with layout on, native-dom matches Chromium: fails in Chromium too (ran the jsdom file in Chromium 153 with reka-ui's browser setup).",
+      "bindingFeatures": ["layout"],
+      "tests": [
+        "given a Carousel rendered on the server > renders snapCount and the controls from itemCount",
+        "given a Carousel that loses every slide > counts no snaps, whatever itemCount says",
+        "given a Carousel that loses slides > moves the current index onto the last remaining snap (fade: false)",
+        "given a Carousel that reports where it rests > emits settle once per change, with the new snap",
+        "given a Carousel that reports where it rests > sets the progress and the autoplay interval as CSS variables on the root",
+        "given a Carousel with autoplay > does not rotate when the user prefers reduced motion",
+        "given a Carousel with autoplay > leaves autoplay running when the page gets the wheel at an end",
+        "given a Carousel with autoplay > toggles rotation with the rotation control",
+        "given a Carousel with grouped indicators > gives two groups their own tab ids, and labels the panels by the first one",
+        "given a Carousel with grouped indicators > moves between the indicators with the arrows, Home and End, and shows their slide",
+        "given a Carousel with grouped indicators > points a tab at every slide of its snap",
+        "given a Carousel with grouped indicators > renders a tablist with the current indicator as its only tab stop",
+        "given a Carousel with grouped indicators > turns the slides into the tab panels its tabs control",
+        "given a Carousel with options > maps the arrow keys to the reading direction in RTL",
+        "given a Carousel with options > moves by groups with slidesToScroll",
+        "given a Carousel with options > uses the vertical arrow keys when vertical",
+        "given a Carousel with options > wraps around with loop",
+        "given a controlled Carousel > follows modelValue",
+        "given a controlled Carousel > starts on defaultValue",
+        "given a default Carousel > disables next on the last slide",
+        "given a default Carousel > goes back",
+        "given a default Carousel > goes to the next slide",
+        "given a default Carousel > ignores keys coming from inside a slide",
+        "given a default Carousel > jumps to an indicator",
+        "given a default Carousel > makes the viewport focusable and navigates with the keyboard",
+        "given a default Carousel > renders one indicator per snap, the current one marked",
+        "given a default Carousel > starts on the first slide with previous disabled",
+        "given nested Drawers > exposes its own height while no nested drawer is open, also after reopening",
+        "given nested Drawers > exposes the nested drawer height as `--drawer-frontmost-height` on the parent",
+        "given nested Drawers > falls back to its own height, never `0px`, once the nested drawer closes",
+        "resize handle hover state next to an iframe (issue #2893) > should keep the hover state on mouseout to a regular element",
+        "resize handle hover state next to an iframe (issue #2893) > should not interrupt a drag when the pointer passes over an iframe",
+        "scroll area thumb frame loop > extends the idle deadline on position changes without starting duplicate loops",
+        "scroll area thumb frame loop > keeps tracking scrollLeft changes without further scroll events",
+        "scroll area thumb frame loop > keeps tracking scrollTop changes without further scroll events",
+        "scroll area thumb frame loop > processes a position change before checking the idle deadline on a delayed frame",
+        "scroll area thumb frame loop > rebinds to a replacement viewport and cancels the old loop",
+        "scroll area thumb frame loop > restarts and tracks scrollLeft after an idle period",
+        "scroll area thumb frame loop > restarts and tracks scrollTop after an idle period"
+      ]
+    },
+    {
+      "reason": "Vue sets nonce as a property, since elements have one, which leaves the attribute unset; the test reads the attribute, which only jsdom (no nonce property) sets. Fails in Chromium too: there style.nonce = 'abc123' leaves getAttribute('nonce') null.",
+      "tests": [
+        "given default Viewport > puts nonce attribute on the style tag when nonce prop is provided"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/agent/contract.test.ts): AssertionError: expected undefined to match object { disabled: true, actions: [] }",
+      "doms": ["happy-dom"],
+      "tests": [
+        "agent contract > accordion · nested portal · disabled by inert",
+        "agent contract > accordion · nested portal · disabled by prop",
+        "agent contract > checkbox · nested portal · disabled by inert",
+        "agent contract > checkbox · nested portal · disabled by prop",
+        "agent contract > collapsible · nested portal · disabled by inert",
+        "agent contract > collapsible · nested portal · disabled by prop",
+        "agent contract > combobox · nested portal · disabled by inert",
+        "agent contract > combobox · nested portal · disabled by prop",
+        "agent contract > dialog · nested portal · disabled by inert",
+        "agent contract > listbox · nested portal · disabled by inert",
+        "agent contract > menu · nested portal · disabled by inert",
+        "agent contract > native checkbox · nested portal · disabled by inert",
+        "agent contract > native checkbox · nested portal · disabled by prop",
+        "agent contract > native date · nested portal · disabled by inert",
+        "agent contract > native date · nested portal · disabled by prop",
+        "agent contract > native input · nested portal · disabled by inert",
+        "agent contract > native input · nested portal · disabled by prop",
+        "agent contract > native number · nested portal · disabled by inert",
+        "agent contract > native number · nested portal · disabled by prop",
+        "agent contract > native radio · nested portal · disabled by inert",
+        "agent contract > native radio · nested portal · disabled by prop",
+        "agent contract > native range · nested portal · disabled by inert",
+        "agent contract > native range · nested portal · disabled by prop",
+        "agent contract > native select · nested portal · disabled by inert",
+        "agent contract > native select · nested portal · disabled by prop",
+        "agent contract > number-field · nested portal · disabled by inert",
+        "agent contract > number-field · nested portal · disabled by prop",
+        "agent contract > pin-input · nested portal · disabled by inert",
+        "agent contract > pin-input · nested portal · disabled by prop",
+        "agent contract > popover · nested portal · disabled by inert",
+        "agent contract > radio-group · nested portal · disabled by inert",
+        "agent contract > radio-group · nested portal · disabled by prop",
+        "agent contract > select · nested portal · disabled by inert",
+        "agent contract > select · nested portal · disabled by prop",
+        "agent contract > slider · nested portal · disabled by inert",
+        "agent contract > slider · nested portal · disabled by prop",
+        "agent contract > switch · nested portal · disabled by inert",
+        "agent contract > switch · nested portal · disabled by prop",
+        "agent contract > tabs · nested portal · disabled by inert",
+        "agent contract > tags-input · nested portal · disabled by inert",
+        "agent contract > tags-input · nested portal · disabled by prop",
+        "agent contract > toggle-group · nested portal · disabled by inert",
+        "agent contract > toggle-group · nested portal · disabled by prop"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (2 files): AssertionError: expected '0px' to be '300px' // Object.is equality",
+      "doms": ["happy-dom"],
+      "tests": [
+        "drawer with DrawerVirtualKeyboardProvider > publishes the keyboard inset on the viewport",
+        "useDrawerVirtualKeyboard > drops the inset back to zero when the keyboard closes",
+        "useDrawerVirtualKeyboard > publishes the keyboard inset on the popup while a field is focused",
+        "useDrawerVirtualKeyboard > still publishes the inset when the drawer has nothing to scroll",
+        "useDrawerVirtualKeyboard > stops listening and clears the variable once the drawer closes",
+        "useDrawerVirtualKeyboard keyboard detection > accounts for a panned visual viewport"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/shared/useForwardExpose.test.ts): AssertionError: expected '<span> inner element </span>' to be '[object HTMLSpanElement]' // Object.is equality",
+      "doms": ["happy-dom"],
+      "tests": [
+        "useForwardRef > should forward plain DOM element ref",
+        "useForwardRef > should forward plain DOM element ref - 2",
+        "useForwardRef > should forward plain DOM element ref - fragment",
+        "useForwardRef > should forward plain DOM element ref - fragment - 2",
+        "useForwardRef > should forward plain DOM element ref - fragment - 3"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (4 files): Error: expect(element).not.toHaveFocus()",
+      "doms": ["happy-dom"],
+      "tests": [
+        "calendar > doesnt allow focus or interaction when `disabled` is `true`",
+        "month picker > doesnt allow focus or interaction when `disabled` is `true`",
+        "rangeCalendar > doesnt allow focus or interaction when `disabled` is `true`",
+        "year picker > doesnt allow focus or interaction when `disabled` is `true`"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/shared/useComposing.test.ts): AssertionError: expected true to be false // Object.is equality",
+      "doms": ["happy-dom"],
+      "tests": [
+        "useComposing > should keep the previous classification on empty compositionupdate data",
+        "useComposing > should not carry the IME verdict into the next composition session",
+        "useComposing > should process plain-text composition live on Android (soft-keyboard autocorrect)",
+        "useComposing > should stay deferred once IME script appears mid-session (Android romaji → kana)"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Drawer/composables/useDrawerVirtualKeyboard.test.ts): AssertionError: expected \"vi.fn()\" to be called with arguments: [ { top: 370, behavior: 'smooth' } ]",
+      "doms": ["happy-dom"],
+      "tests": [
+        "useDrawerVirtualKeyboard > clamps the scroll to the scrollable range",
+        "useDrawerVirtualKeyboard > realigns after focus moves between fields with the keyboard already up",
+        "useDrawerVirtualKeyboard > scrolls the focused field into the band above the keyboard",
+        "useDrawerVirtualKeyboard > waits for the scroll destination to settle before committing"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (3 files): AssertionError: expected false to be true // Object.is equality",
+      "doms": ["happy-dom"],
+      "tests": [
+        "focusScope > given a trapped FocusScope rendered inside a shadow root (#1667) > recalls focus into the scope when it escapes to a light-DOM element",
+        "given radio in a form > should have hidden input field",
+        "handle IME composition > on Android soft keyboard > should update filter live during plain-text (autocorrect) composition"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/DateField/DateField.test.ts): Error: expect(element).toHaveTextContent()",
+      "doms": ["happy-dom"],
+      "tests": [
+        "handle IME composition > should process committed digit after compositionend",
+        "handle IME composition > should route multi-digit commit to following segments after focus advances"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Autocomplete/Autocomplete.test.ts): AssertionError: expected undefined to be defined",
+      "doms": ["happy-dom"],
+      "tests": [
+        "given default Autocomplete > opening the popup > handle IME composition > on Android soft keyboard > should filter and update modelValue live during plain-text (autocorrect) composition"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/DropdownMenu/DropdownMenuFilter.test.ts): AssertionError: expected '' to be 'New' // Object.is equality",
+      "doms": ["happy-dom"],
+      "tests": [
+        "given DropdownMenu with Filter > handle IME composition > on Android soft keyboard > should update search live during plain-text (autocorrect) composition"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/FocusScope/FocusScope.test.ts): Error: expect(element).toHaveFocus()",
+      "doms": ["happy-dom"],
+      "tests": [
+        "focusScope > given a default FocusScope > should focus container when focused element is removed from the DOM"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Form/Form.test.ts): AssertionError: expected <input id=\"reka-field-v-0\" …(6)></input> to be <input id=\"reka-field-v-2\" …(5)></input> // Object.is equality",
+      "doms": ["happy-dom"],
+      "tests": [
+        "given a Form submission > focuses the first invalid control in document order, not registration order"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Listbox/Listbox.test.ts): AssertionError: expected [] to deeply equal [ 'Br' ]",
+      "doms": ["happy-dom"],
+      "tests": [
+        "given Listbox with ListboxFilter handling IME composition > should update modelValue live during plain-text (autocorrect) composition on Android"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Pagination/Pagination.test.ts): SyntaxError: Failed to execute 'querySelectorAll' on 'Element': '[data-type=\"page\"' is not a valid selector.",
+      "doms": ["happy-dom"],
+      "tests": ["given small total value > should have only 2 page button"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/agent/contract.test.ts): AssertionError: expected [Function] to not throw an error but 'SyntaxError: Failed to execute \\'quer…' was thrown",
+      "doms": ["happy-dom"],
+      "tests": [
+        "fifth review findings > note: ids with selector characters, newlines included, are compared, not put in a selector"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/agent/review.test.ts): AssertionError: expected [ 'pro', 'free' ] to deeply equal [ 'free', 'pro' ]",
+      "doms": ["happy-dom"],
+      "tests": ["refs and natives > radios group by their form, not its id"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/agent/review.test.ts): AssertionError: expected { ref: 'c42', …(7) } to match object { ref: 'c41', value: 'free' }",
+      "doms": ["happy-dom"],
+      "tests": ["second review > a radio moved to another form reports under that form's group"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/shared/useForwardExpose.test.ts): AssertionError: expected '<span>inner component</span>' to be '[object HTMLSpanElement]' // Object.is equality",
+      "doms": ["happy-dom"],
+      "tests": ["useForwardRef > should forward component instance for component"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Drawer/composables/useDrawerVirtualKeyboard.test.ts): AssertionError: expected '' to be '316px' // Object.is equality",
+      "doms": ["happy-dom"],
+      "tests": [
+        "useDrawerVirtualKeyboard > adds scroll slack under a scroller the keyboard overlaps, and restores it"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Drawer/composables/useDrawerVirtualKeyboard.test.ts): AssertionError: expected \"vi.fn()\" to be called 1 times, but got 0 times",
+      "doms": ["happy-dom"],
+      "tests": [
+        "useDrawerVirtualKeyboard > does not re-issue a scroll that already landed on target"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (src/Select/Select.test.ts): AssertionError: expected [ 'apple' ] to deeply equal [ 'apple', 'cherry' ] (new FormData(form) keeps only the first selected option of a select multiple; native-dom's known failures hid these tests until 7164b26)",
+      "doms": ["happy-dom"],
+      "tests": [
+        "given a multiple Select in a form > bubbles a `change` that reads the new selection",
+        "given a multiple Select in a form > keeps the selection and reads it in `change` when `multiple` is turned on",
+        "given a multiple Select in a form > submits every selected value",
+        "given a multiple Select in a form > submits the new selection after the value is replaced or changed in place"
+      ]
+    }
+  ]
+}

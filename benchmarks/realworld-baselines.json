@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "unit": "milliseconds",
+  "generatedAt": "2026-05-14",
+  "notes": [
+    "These are manual regression budgets for local real-world harness reports.",
+    "They are intentionally wider than single-run medians because external repos and machines vary.",
+    "Use the guard on JSON output from packages/bench/src/realworld.ts with --json.",
+    "tldraw suites were measured on 2026-11-27 at tldraw 9a831f6d with the release binding, installed by bench:real:install, on a 4-core machine: 1 warmup and 3 interleaved runs per environment.",
+    "element-plus (d97102f4) and reka-ui-core (reka-ui 0f0dfe60) were measured on 2026-11-27 the same way.",
+    "nuxt-ui (657697d, vue project) and the TanStack Query suites (635aad6) were remeasured on 2026-11-27 the same way, with the configs in benchmarks/realworld-configs; they replace baselines from an unrecorded commit and config.",
+    "mui-material (mui a26374c0), lexical (b753a6ad), vueuse (6680e578), ariakit (5ad09adb) and mantine (49e2bcbf, Jest) were measured on 2026-11-28 at e2746ed with the t08 harness, the release binding (stylo, layout off), on a 4-core machine: 1 warmup and 3 interleaved runs per environment (2 for lexical and ariakit). mui-material runs about 900 browser-only tests on native-dom that MUI skips on jsdom by userAgent, so its jsdom/native ratio understates native-dom.",
+    "Own-cost baselines (baseline*OwnCostMs) for those suites come from one --own-cost round at 35b076c with the t08 harness, after 3c973a5 changed own cost to a library's own frames; the guard prints own cost but does not budget it. mantine has none: the own-cost analysis recognizes Vitest workers only.",
+    "ariakit was remeasured on 2026-11-29 after window.happyDOM was removed (t29), on 5fd71af with that change, before f9ddd22 and 150ae36, release binding, 4-core machine: 1 warmup and 2 interleaved runs per environment, plus one --own-cost round. Without window.happyDOM, @ariakit/test takes native-dom for a real browser and waits 150 ms instead of 4 ms per interaction (docs/design/defaults.md, \"happy-dom's window API\"), so its native-dom wall time roughly doubled (290 s to 640 s); the budgets keep the earlier margins over the new medians. Compare Ariakit timings only with runs from after this change.",
+    "Own-cost baselines for tanstack-react-query, tanstack-solid-query, tldraw-editor, vueuse, tldraw-ui, nuxt-ui, element-plus and mui-material were measured on 2026-11-30 at main 1e9f30d (t81) with the release binding (stylo, layout off) on a 4-core machine: --compare rounds interleaved with an A/A native-dom round on a separate install copy, median environment time plus median profiled DOM CPU, 12 profiled runs per side for the first four suites and 4 for the rest. They replace earlier own-cost numbers, which undercounted Vitest workers' CPU (workers could exit before writing their profiles; the profiling preload now keeps them alive and the harness fails a run that loses one). happy-dom's known failures are now skipped in every environment, so these workloads differ slightly from the wall-time baselines above. Data and per-suite ratios: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t81-own-cost.",
+    "Own-cost baselines for reka-ui-core, mantine, lexical and ariakit were measured on 2026-11-30 at main 70eefa3 (t121) the same way: 2 rounds, 4 profiled runs per side for reka-ui-core and mantine and 2 for lexical and ariakit (1 timed run per round). Mantine's environment time comes from the profiles (Jest). They replace the earlier undercounted values; mantine had none. Data: research/browser-mode-on-native-dom, research/browser-mode/data/2026-11-30-t121-own-cost.",
+    "gitbutler (996a89a6), directus (d1ce52c6) and mattermost (6ef31b4b, Jest) were measured on 2026-12-02 at main 8debba2 with the t224 harness, the release binding (stylo+layout, layout off), on a 4-core machine: --own-cost rounds of 1 timed and 1 profiled run per environment, 3 rounds for gitbutler, 2 for directus and 1 for mattermost, interleaved with an A/A native-dom round on a separate install copy (A/A wall medians: gitbutler 12.5 s against 12.9 s, directus 220.3 s against 214.8 s, mattermost 758.8 s against 705.8 s). mattermost has no happy-dom command and no own cost (Jest workers). Data: research/browser-mode-on-native-dom, research/browser-mode/data/2026-12-02-t224.",
+    "element-web (2673d3f7) was measured on 2026-12-03 at main a76c60c the same way as the t224 apps, 3 rounds, with the release binding (stylo+layout, layout off) and an A/A native-dom round on a separate install copy (A/A wall median 540.7 s against 539.8 s, own cost 82.7 s against 75.8 s; the A/A own-cost spread was 74.0-100.3 s). n8n has no baseline: one run per environment takes about 30 minutes, so it was left untimed. Data: research/browser-mode-on-native-dom, research/browser-mode/data/2026-12-03-t238."
+  ],
+  "ownCostTarget": {
+    "minHappyNativeRatio": 4,
+    "notes": "Aspirational target from docs/design/defaults.md: bench:real:guard prints each suite's gap for reports made with --own-cost and does not fail on it."
+  },
+  "suites": {
+    "nuxt-ui": {
+      "baselineNativeWallMedianMs": 90920,
+      "baselineHappyWallMedianMs": 95750,
+      "maxNativeWallMedianMs": 122700,
+      "minHappyNativeRatio": 0.95,
+      "baselineNativeOwnCostMs": 22100,
+      "baselineHappyOwnCostMs": 55690
+    },
+    "tanstack-react-query": {
+      "baselineNativeWallMedianMs": 10140,
+      "baselineHappyWallMedianMs": 11070,
+      "baselineJsdomWallMedianMs": 14120,
+      "maxNativeWallMedianMs": 13700,
+      "minHappyNativeRatio": 0.95,
+      "minJsdomNativeRatio": 1.2,
+      "baselineNativeOwnCostMs": 1520,
+      "baselineHappyOwnCostMs": 5890,
+      "baselineJsdomOwnCostMs": 14040
+    },
+    "tldraw-editor": {
+      "baselineNativeWallMedianMs": 13170,
+      "baselineHappyWallMedianMs": 17160,
+      "baselineJsdomWallMedianMs": 28730,
+      "maxNativeWallMedianMs": 17800,
+      "minHappyNativeRatio": 1.1,
+      "minJsdomNativeRatio": 1.7,
+      "baselineNativeOwnCostMs": 3190,
+      "baselineHappyOwnCostMs": 15190,
+      "baselineJsdomOwnCostMs": 43340
+    },
+    "tldraw-ui": {
+      "baselineNativeWallMedianMs": 44440,
+      "baselineJsdomWallMedianMs": 54570,
+      "maxNativeWallMedianMs": 60000,
+      "minJsdomNativeRatio": 1.05,
+      "baselineNativeOwnCostMs": 12800,
+      "baselineHappyOwnCostMs": 17810,
+      "baselineJsdomOwnCostMs": 33900
+    },
+    "element-plus": {
+      "baselineNativeWallMedianMs": 70890,
+      "baselineJsdomWallMedianMs": 102170,
+      "maxNativeWallMedianMs": 95700,
+      "minJsdomNativeRatio": 1.2,
+      "baselineNativeOwnCostMs": 21920,
+      "baselineHappyOwnCostMs": 96630,
+      "baselineJsdomOwnCostMs": 118720
+    },
+    "reka-ui-core": {
+      "baselineNativeWallMedianMs": 152340,
+      "baselineJsdomWallMedianMs": 209510,
+      "maxNativeWallMedianMs": 205700,
+      "minJsdomNativeRatio": 1.15,
+      "baselineNativeOwnCostMs": 56410,
+      "baselineHappyOwnCostMs": 88600,
+      "baselineJsdomOwnCostMs": 170160
+    },
+    "tanstack-solid-query": {
+      "baselineNativeWallMedianMs": 3740,
+      "baselineHappyWallMedianMs": 4830,
+      "baselineJsdomWallMedianMs": 7030,
+      "maxNativeWallMedianMs": 5500,
+      "minHappyNativeRatio": 1.05,
+      "minJsdomNativeRatio": 1.5,
+      "baselineNativeOwnCostMs": 880,
+      "baselineHappyOwnCostMs": 3250,
+      "baselineJsdomOwnCostMs": 7890
+    },
+    "vueuse": {
+      "baselineNativeWallMedianMs": 24530,
+      "baselineHappyWallMedianMs": 33140,
+      "baselineJsdomWallMedianMs": 49540,
+      "maxNativeWallMedianMs": 33100,
+      "minHappyNativeRatio": 1.15,
+      "minJsdomNativeRatio": 1.7,
+      "baselineNativeOwnCostMs": 4990,
+      "baselineHappyOwnCostMs": 28910,
+      "baselineJsdomOwnCostMs": 77710
+    },
+    "mui-material": {
+      "baselineNativeWallMedianMs": 77000,
+      "baselineJsdomWallMedianMs": 113370,
+      "maxNativeWallMedianMs": 103900,
+      "minJsdomNativeRatio": 1.25,
+      "baselineNativeOwnCostMs": 24200,
+      "baselineJsdomOwnCostMs": 138590,
+      "baselineHappyOwnCostMs": 66880
+    },
+    "lexical": {
+      "baselineNativeWallMedianMs": 149270,
+      "baselineJsdomWallMedianMs": 231370,
+      "maxNativeWallMedianMs": 201500,
+      "minJsdomNativeRatio": 1.3,
+      "baselineNativeOwnCostMs": 41050,
+      "baselineHappyOwnCostMs": 110590,
+      "baselineJsdomOwnCostMs": 284720
+    },
+    "ariakit": {
+      "baselineNativeWallMedianMs": 640130,
+      "baselineHappyWallMedianMs": 386630,
+      "maxNativeWallMedianMs": 866800,
+      "minHappyNativeRatio": 0.5,
+      "baselineNativeOwnCostMs": 93450,
+      "baselineHappyOwnCostMs": 211670
+    },
+    "mantine": {
+      "baselineNativeWallMedianMs": 106600,
+      "baselineJsdomWallMedianMs": 113230,
+      "maxNativeWallMedianMs": 143900,
+      "minJsdomNativeRatio": 0.9,
+      "baselineNativeOwnCostMs": 45460,
+      "baselineHappyOwnCostMs": 84800,
+      "baselineJsdomOwnCostMs": 89500
+    },
+    "gitbutler": {
+      "baselineNativeWallMedianMs": 12850,
+      "baselineHappyWallMedianMs": 16480,
+      "baselineJsdomWallMedianMs": 18010,
+      "maxNativeWallMedianMs": 17400,
+      "minHappyNativeRatio": 1.1,
+      "minJsdomNativeRatio": 1.2,
+      "baselineNativeOwnCostMs": 4130,
+      "baselineHappyOwnCostMs": 16790,
+      "baselineJsdomOwnCostMs": 23230
+    },
+    "directus": {
+      "baselineNativeWallMedianMs": 214800,
+      "baselineHappyWallMedianMs": 235170,
+      "baselineJsdomWallMedianMs": 297680,
+      "maxNativeWallMedianMs": 290000,
+      "minHappyNativeRatio": 0.95,
+      "minJsdomNativeRatio": 1.2,
+      "baselineNativeOwnCostMs": 39900,
+      "baselineHappyOwnCostMs": 114350,
+      "baselineJsdomOwnCostMs": 337630
+    },
+    "mattermost": {
+      "baselineNativeWallMedianMs": 705840,
+      "baselineJsdomWallMedianMs": 612310,
+      "maxNativeWallMedianMs": 952900,
+      "minJsdomNativeRatio": 0.75
+    },
+    "element-web": {
+      "baselineNativeWallMedianMs": 539790,
+      "baselineHappyWallMedianMs": 601980,
+      "baselineJsdomWallMedianMs": 605980,
+      "maxNativeWallMedianMs": 729000,
+      "minHappyNativeRatio": 0.95,
+      "minJsdomNativeRatio": 0.95,
+      "baselineNativeOwnCostMs": 75800,
+      "baselineHappyOwnCostMs": 230870,
+      "baselineJsdomOwnCostMs": 447260
+    }
+  },
+  "browserMode": {
+    "notes": [
+      "Browser mode by default and with nativeDom({ reuseWorkers: true, youngGeneration: false }), measured on 2026-12-03 at main fe25d54 (v22) with the release --features layout binding (17,583,920 B, md5 a584a5c2759dbb8fcce44c6c5a766c2a), Node 22, a 4-core machine, --maxWorkers=4: a warmup and 4 rounds rotating Chromium (the project's own browser project), native-dom by default, an A/A copy of the same build and reuse, each on its own install copy and fsModuleCachePath, over v17's lists of files that pass on both sides. Medians of the 4 rounds; peak PSS of the process tree.",
+      "Not budgets: bench:real:guard doesn't read this block, and these wall times are 35-45% above earlier rounds on other containers of the same kind (base-ui-solid's Chromium took 82.6 s in v20), so compare only runs from one machine. bench:browser runs base-ui-solid both ways (base-ui-solid, base-ui-solid-reuse) and reports pass counts.",
+      "Pass counts on these file lists: bits-ui and Vuetify passed the same tests in every run on every side (Vuetify's 15 failures are pre-existing, Chromium included). base-ui-solid passed every test in all 16 default runs, and under reuse 1-5 of 5 focus tests (PreviewCard positioner and trigger, Tooltip trigger) failed in 17 of 25 runs, with no '_$HY is not defined' error.",
+      "wholeProject: pass counts of the whole browser project, default and reuse, from the same machine (warmup and 3 rounds for bits-ui and Vuetify at fe25d54; 2 bench:browser runs for base-ui-solid at 3a06bf7 with this change). Only bits-ui matched; see docs/design/defaults.md, 'Reused workers in browser mode'.",
+      "Data and scripts: research/browser-mode-on-native-dom, research/vitest/data/2026-12-03-v22 and research/vitest/scripts/v22."
+    ],
+    "suites": {
+      "base-ui-solid": {
+        "files": 324,
+        "tests": 4823,
+        "nativeWallMedianMs": 114201,
+        "aaWallMedianMs": 113647,
+        "reuseWallMedianMs": 56634,
+        "chromiumWallMedianMs": 111608,
+        "reuseNativeRatio": 0.496,
+        "chromiumReuseRatio": 1.971,
+        "chromiumNativeRatio": 0.977,
+        "nativePeakPssMB": 1256,
+        "reusePeakPssMB": 3402.5,
+        "chromiumPeakPssMB": 3045,
+        "nativePassed": "4823 in 16/16 runs",
+        "reusePassed": "4818-4823; 17 of 25 runs below 4823",
+        "wholeProject": {
+          "tests": 10644,
+          "nativePassed": "10107 (62 failed) in 2/2 runs",
+          "reusePassed": "9955 and 9970 (214 and 199 failed, a different extra set each run)",
+          "nativeWallMs": [213100, 210200],
+          "reuseWallMs": [169700, 159000]
+        }
+      },
+      "bits-ui": {
+        "files": 33,
+        "tests": 792,
+        "nativeWallMedianMs": 28800,
+        "aaWallMedianMs": 28897,
+        "reuseWallMedianMs": 23737,
+        "chromiumWallMedianMs": 46734,
+        "reuseNativeRatio": 0.824,
+        "chromiumReuseRatio": 1.969,
+        "chromiumNativeRatio": 1.623,
+        "nativePeakPssMB": 1551.5,
+        "reusePeakPssMB": 2163.5,
+        "chromiumPeakPssMB": 2008.5,
+        "nativePassed": "792 in every run",
+        "reusePassed": "792 in every run",
+        "wholeProject": {
+          "tests": 1620,
+          "nativePassed": "1605-1606",
+          "reusePassed": "1605-1606 (pin-input flakes on both sides)",
+          "nativeWallMedianMs": 47767,
+          "reuseWallMedianMs": 39854,
+          "nativePeakPssMB": 1619,
+          "reusePeakPssMB": 2309
+        }
+      },
+      "vuetify": {
+        "files": 51,
+        "tests": 423,
+        "nativeWallMedianMs": 27738,
+        "aaWallMedianMs": 27740,
+        "reuseWallMedianMs": 17819,
+        "chromiumWallMedianMs": 32212,
+        "reuseNativeRatio": 0.642,
+        "chromiumReuseRatio": 1.808,
+        "chromiumNativeRatio": 1.161,
+        "nativePeakPssMB": 1191,
+        "reusePeakPssMB": 1808.5,
+        "chromiumPeakPssMB": 2228,
+        "nativePassed": "408 in every run",
+        "reusePassed": "408 in every run",
+        "wholeProject": {
+          "tests": 1491,
+          "nativePassed": "1400-1402",
+          "reusePassed": "1400-1401; VDivider 'accepts custom margin' fails in every reuse run, isolatedFiles included",
+          "nativeWallMedianMs": 110785,
+          "reuseWallMedianMs": 99717,
+          "nativePeakPssMB": 3085,
+          "reusePeakPssMB": 5919
+        }
+      }
+    }
+  }
+}

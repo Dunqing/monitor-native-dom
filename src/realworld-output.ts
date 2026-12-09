@@ -1,0 +1,79 @@
+// Reading test runners' output.
+
+export interface TestCounts {
+  passed: number;
+  failed: number;
+  skipped: number;
+  todo: number;
+  total: number;
+}
+
+/**
+ * The test counts from the runner's summary: Vitest's "Tests  2 failed | 257
+ * passed | 3 skipped (262)" or Jest's "Tests: 2 failed, 3 skipped, 257 passed,
+ * 262 total". Known failures skipped by name count as skipped.
+ */
+export function parseTestCounts(output: string): TestCounts | undefined {
+  // oxlint-disable-next-line no-control-regex
+  const plain = output.replace(/\u001b\[[0-9;]*m/g, "");
+  const line =
+    /^\s*Tests\s{2,}(.+\(\d+\))\s*$/m.exec(plain)?.[1] ??
+    /^Tests:\s+(.+total)\s*$/m.exec(plain)?.[1];
+  if (!line) {
+    return undefined;
+  }
+  const counts: TestCounts = { passed: 0, failed: 0, skipped: 0, todo: 0, total: 0 };
+  for (const [, count, label] of line.matchAll(/(\d+) (passed|failed|skipped|todo|total)/g)) {
+    counts[label as keyof TestCounts] = Number(count);
+  }
+  const vitestTotal = /\((\d+)\)$/.exec(line);
+  if (vitestTotal) {
+    counts.total = Number(vitestTotal[1]);
+  }
+  return counts;
+}
+
+/**
+ * Whether Vitest's summary reports unhandled errors ("Errors  6 errors"). The
+ * summary goes to stdout and the errors to stderr, so check the whole output:
+ * with a long stderr, the summary falls out of any tail of it.
+ */
+export function hasUnhandledErrors(output: string): boolean {
+  // oxlint-disable-next-line no-control-regex
+  return /^\s+Errors\s+\d/m.test(output.replace(/\u001b\[[0-9;]*m/g, ""));
+}
+
+/**
+ * Splits a run's failing tests, "file > test" names, into the unexpected
+ * failures, which fail the run, and the failures of known failures that run in
+ * place, which are accepted. Known-failure names leave the file out.
+ */
+export function splitFailedTests(
+  failedTests: string[],
+  knownFailures: { test: string; runInPlace?: boolean }[]
+): { unexpected: string[]; accepted: string[] } {
+  const inPlace = new Set(
+    knownFailures.filter((failure) => failure.runInPlace).map((failure) => failure.test)
+  );
+  const unexpected: string[] = [];
+  const accepted: string[] = [];
+  for (const test of failedTests) {
+    (inPlace.has(test.slice(test.indexOf(" > ") + 3)) ? accepted : unexpected).push(test);
+  }
+  return { unexpected, accepted };
+}
+
+// An attempt label: "5 times", "initial run", "2nd retry", "1st repeat",
+// "2nd retry of 1st repeat" or "3 times in 2nd retry".
+const attempt = String.raw`(?:\d+ times(?: in [^,()]+)?|initial run|\d+(?:st|nd|rd|th) (?:retry|repeat)(?: of \d+(?:st|nd|rd|th) repeat)?)`;
+const attemptSuffix = new RegExp(String.raw` \(${attempt}(?:, ${attempt})*\)$`);
+
+/**
+ * A test name from Vitest's " FAIL " summary line without what Vitest appends
+ * to it: the attempts that failed with the error printed below, as in
+ * "(5 times)" when several attempts or tests share an error, and the file as
+ * " [ path ]". Known failures name the test without them.
+ */
+export function stripFailureSuffix(name: string): string {
+  return name.replace(/ \[ [^\]]+ \]$/, "").replace(attemptSuffix, "");
+}

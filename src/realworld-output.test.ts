@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import {
+  hasUnhandledErrors,
+  parseTestCounts,
+  splitFailedTests,
+  stripFailureSuffix
+} from "./realworld-output.js";
+
+describe("parseTestCounts", () => {
+  it("reads Vitest's summary, not the test files line", () => {
+    expect(parseTestCounts(" Test Files  13 passed (13)\n      Tests  259 passed (259)\n")).toEqual(
+      {
+        passed: 259,
+        failed: 0,
+        skipped: 0,
+        todo: 0,
+        total: 259
+      }
+    );
+  });
+
+  it("reads Vitest's summary with colors and several kinds", () => {
+    expect(
+      parseTestCounts(
+        "      Tests  \u001b[1m\u001b[31m2 failed\u001b[39m\u001b[22m | 257 passed | 3 skipped (262)\n"
+      )
+    ).toEqual({ passed: 257, failed: 2, skipped: 3, todo: 0, total: 262 });
+  });
+
+  it("reads Jest's summary", () => {
+    expect(parseTestCounts("Tests:       1 failed, 2 skipped, 3 passed, 6 total\n")).toEqual({
+      passed: 3,
+      failed: 1,
+      skipped: 2,
+      todo: 0,
+      total: 6
+    });
+  });
+
+  it("returns undefined without a summary", () => {
+    expect(parseTestCounts("Error: worker crashed\n")).toBeUndefined();
+  });
+});
+
+describe("hasUnhandledErrors", () => {
+  it("finds Vitest's Errors summary before a long stderr", () => {
+    const stdout = " Test Files  1 failed (1)\n      Tests  3 passed (3)\n     Errors  6 errors\n";
+    const stderr = "RangeError: Invalid child in posBefore\n    at posAtCoords\n".repeat(100);
+    expect(hasUnhandledErrors(`${stdout}\n${stderr}`)).toBe(true);
+  });
+
+  it("reads the summary with colors", () => {
+    expect(
+      hasUnhandledErrors("     Errors  \u001b[1m\u001b[31m1 error\u001b[39m\u001b[22m\n")
+    ).toBe(true);
+  });
+
+  it("is false without the summary line", () => {
+    expect(hasUnhandledErrors("      Tests  1 failed | 2 passed (3)\nError: boom\n")).toBe(false);
+  });
+});
+
+describe("splitFailedTests", () => {
+  it("separates known failures that run in place from unexpected failures", () => {
+    const knownFailures = [
+      { test: "form > refreshes the nonce", runInPlace: true },
+      // Skipped by name, so a failure under this name is unexpected.
+      { test: "form > skipped" }
+    ];
+    expect(
+      splitFailedTests(
+        [
+          "src/form.test.ts > form > refreshes the nonce",
+          "src/form.test.ts > form > skipped",
+          "src/menu.test.ts > menu > opens"
+        ],
+        knownFailures
+      )
+    ).toEqual({
+      unexpected: ["src/form.test.ts > form > skipped", "src/menu.test.ts > menu > opens"],
+      accepted: ["src/form.test.ts > form > refreshes the nonce"]
+    });
+  });
+});
+
+describe("stripFailureSuffix", () => {
+  it("removes Vitest's attempt labels and file", () => {
+    for (const suffix of [
+      " (5 times)",
+      " (initial run)",
+      " (2nd retry)",
+      " (2nd retry of 1st repeat)",
+      " (3 times in 2nd retry, 1st repeat)",
+      " (10 times) [ src/a.test.ts ]"
+    ]) {
+      expect(stripFailureSuffix(`src/a.test.ts > menu > opens${suffix}`)).toBe(
+        "src/a.test.ts > menu > opens"
+      );
+    }
+  });
+
+  it("keeps parentheses that belong to the name", () => {
+    expect(stripFailureSuffix("a.test.ts > renders (controlled)")).toBe(
+      "a.test.ts > renders (controlled)"
+    );
+    expect(stripFailureSuffix("a.test.ts > runs it (2 times)x")).toBe(
+      "a.test.ts > runs it (2 times)x"
+    );
+  });
+
+  it("lets a stripped name match a known failure that runs in place", () => {
+    expect(
+      splitFailedTests(
+        [stripFailureSuffix("src/form.test.ts > form > refreshes (5 times)")],
+        [{ test: "form > refreshes", runInPlace: true }]
+      )
+    ).toEqual({ unexpected: [], accepted: ["src/form.test.ts > form > refreshes"] });
+  });
+});

@@ -1,0 +1,93 @@
+{
+  "source": "native-dom failures at mantine 49e2bcbf with the release binding (e2746ed; rechecked after @native-dom/jest-environment made the Jest global the window); jsdom, the project's default, passes every test. Files that log act() warnings are excluded in the suite definition. Groups that start with \"fails on happy-dom 20.9.0\" are happy-dom's failures at the same commit (t81, native-dom 1e9f30d), scoped to happy-dom with \"doms\", so native-dom-only runs still run them; each names the file and the first error happy-dom reported.",
+  "groups": [
+    {
+      "reason": "jsdom-calibrated computed style in Mantine's shared style-prop tests: they expect getComputedStyle to return the specified rem, calc() and var() values, which native-dom resolves, as Chromium does",
+      "patterns": [
+        ".* > supports system properties > (?:supports style: array of objects|supports m, mx, my, mt, mb, mr and ml props|supports ff, fz, lts, ta, lh, fs, tt and td props|supports w, miw, maw, h, mih and mah props|supports bd, bgsz, bgp, bgr and bga props|supports pos, top, left, bottom, right, inset and display props|supports styles api: styles \\(inline function\\)|supports styles api: styles \\(MantineProvider function\\))"
+      ]
+    },
+    {
+      "reason": "jsdom-calibrated computed style: toHaveStyle compares getComputedStyle with the specified value, which jsdom returns unresolved; native-dom resolves rem, calc() and var() and normalizes colors, as Chromium does",
+      "tests": [
+        "@mantine/code-highlight/Diff > supports line styles api: styles (MantineProvider function)",
+        "@mantine/code-highlight/Diff > supports line styles api: styles (inline function)",
+        "@mantine/core/BackgroundImage > supports system properties > supports style: array of theme functions",
+        "@mantine/core/Collapse > applies style when transitionDuration is 0",
+        "@mantine/core/Flex > supports columnGap style prop",
+        "@mantine/core/Flex > supports gap style prop",
+        "@mantine/core/Flex > supports rowGap style prop",
+        "@mantine/core/Marquee > supports gap prop",
+        "@mantine/core/Splitter > renders fixed rem pane with rem flex-basis",
+        "@mantine/schedule/ResourcesMonthView > scrollAreaProps forwarded"
+      ]
+    },
+    {
+      "reason": "inline styles serialize as Chromium does: numbers keep 6 significant digits (33.3333%, 276.46) and calc((100% - 18px) / 2 - 2px) simplifies to calc(50% - 11px); the tests expect the specified text, which jsdom keeps",
+      "tests": [
+        "@mantine/core/SemiCircleProgress > clamps value between 0 and 100",
+        "@mantine/schedule/DayView > eventOverlapMode > splits the available width between overlapping events by default",
+        "@mantine/schedule/ResourcesMonthView > keeps a multi-day event visible across all its days regardless of declaration order",
+        "@mantine/schedule/WeekView > eventOverlapMode > splits the available width between overlapping events by default"
+      ]
+    },
+    {
+      "reason": "the test's getBoundingClientRect mock spreads a DOMRect, whose members are prototype getters, so left is undefined and the indicator's translateX(NaNpx) transform is dropped, as in Chromium; jsdom keeps the invalid value",
+      "tests": [
+        "@mantine/core/SegmentedControl > moves the indicator with the selected item when data order changes"
+      ]
+    },
+    {
+      "reason": "the test clicks a hidden outside day (<button style=\"display: none\" data-hidden>, 25 April in the May grid) and expects user-event's focus() to focus it, which jsdom does; native-dom, like Chromium 158, leaves a display: none element unfocused (c200def), so ArrowDown starts from the previous day and focus lands on 11 April",
+      "tests": [
+        "@mantine/dates/DatePicker > handles month arrow keyboard events correctly (numberOfColumns=2)"
+      ]
+    },
+    {
+      "reason": "assumes jsdom's zero geometry: native-dom reports an element's inline size and position, as Chromium does, so the floating window measures its drag offset from its right-edge start position and the splitter container measures 1000px",
+      "tests": [
+        "@mantine/core/FloatingWindow > keeps dragging when onPositionChange triggers a state update",
+        "useSplitter > does not change sizes when the container has zero measured size"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (234 files): expect(element).toHaveStyle() - Expected - paddingInline: 20%;",
+      "doms": ["happy-dom"],
+      "patterns": [".* > supports system properties > supports p, px, py, pt, pb, pr and pl props"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/@mantine/hooks/src/use-focus-within/use-focus-within.test.tsx): expect(element).toHaveTextContent() Expected element to have text content: true Received: false",
+      "doms": ["happy-dom"],
+      "tests": [
+        "preserves slotted focus, outer=false nested=false wrapped=false",
+        "preserves slotted focus, outer=false nested=false wrapped=true",
+        "preserves slotted focus, outer=false nested=true wrapped=false",
+        "preserves slotted focus, outer=false nested=true wrapped=true",
+        "preserves slotted focus, outer=true nested=false wrapped=false",
+        "preserves slotted focus, outer=true nested=false wrapped=true",
+        "preserves slotted focus, outer=true nested=true wrapped=false",
+        "preserves slotted focus, outer=true nested=true wrapped=true"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/@mantine/hooks/src/use-focus-within/use-focus-within.test.tsx): expect(received).toBe(expected) // Object.is equality Expected: false Received: true",
+      "doms": ["happy-dom"],
+      "tests": [
+        "does not seed focus from the fallback body for body",
+        "does not seed focus from the fallback body for documentElement"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/@mantine/core/src/components/Slider/Slider/Slider.test.tsx): expect(element).toHaveStyle() - Expected - color: rgb(255, 0, 0); + color: red;",
+      "doms": ["happy-dom"],
+      "tests": ["@mantine/core/Slider > passes thumbProps to the thumb element"]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 (packages/@mantine/core/src/components/Splitter/Splitter.test.tsx): expect(element).toHaveStyle() - Expected - backgroundColor: rgb(0, 0, 255); - color: rgb(255, 0, 0); + color: red;",
+      "doms": ["happy-dom"],
+      "tests": [
+        "@mantine/core/Splitter > merges per-handle styles and props and overrides thumb visibility independently"
+      ]
+    }
+  ]
+}

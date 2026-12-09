@@ -1,0 +1,130 @@
+{
+  "source": "mattermost/mattermost 6ef31b4b, webapp/channels Jest tests; jsdom passes every test listed here",
+  "groups": [
+    {
+      "reason": "style.aspectRatio = \"1\" reads back as \"1 / 1\", as in Chromium 158; the test expects jsdom's \"1\"",
+      "tests": [
+        "components/SizeAwareImage > should apply the style prop to both the placeholder and the real image so their size caps match"
+      ]
+    },
+    {
+      "reason": "needs nested iframes that post messages to their parents; iframes and navigation are out of native-dom's scope",
+      "tests": [
+        "isolated frame firewall > delivers a message from a frame nested inside the registered frame only to the registered handler",
+        "isolated frame firewall > delivers a message from a frame nested two levels inside the registered frame only to the registered handler"
+      ]
+    },
+    {
+      "reason": "FormData.append with a non-Blob object and a filename throws TypeError in Chromium 158 as in native-dom; the test passes a plain object, which jsdom accepts",
+      "tests": [
+        "actions/file_actions > uploadFile > passes the original error message for non-plugin upload failures",
+        "actions/file_actions > uploadFile > suppresses the inline error on plugin rejection by passing an empty message"
+      ]
+    },
+    {
+      "reason": "document.hasFocus() is true, as in a focused Chromium 158 page, so the popout sends a message to window.opener, which is null; jsdom returns false",
+      "tests": [
+        "ChannelPopout > should apply rhs-open class when RHS is open",
+        "ChannelPopout > should dispatch getChannelStats when channel is available",
+        "ChannelPopout > should dispatch team bootstrapping actions when team is resolved",
+        "ChannelPopout > should render ChannelIdentifierRouter and SidebarRight when team is resolved",
+        "ChannelPopout > should show loading screen when team is not found",
+        "ThreadPopout > should fetch the team by name when it is not loaded yet",
+        "ThreadPopout > should not refetch the team when it is already loaded",
+        "ThreadPopout > should pass correct props to ThreadPane",
+        "ThreadPopout > should pass correct props to ThreadViewer",
+        "ThreadPopout > window focus and blur events > should set window.isActive to false on blur",
+        "ThreadPopout > window focus and blur events > should set window.isActive to true and call markThreadAsRead on focus"
+      ]
+    },
+    {
+      "reason": "navigator.platform is \"Linux x86_64\", as in Chromium 158 on Linux, so the platform check reads Linux; the tests expect jsdom's empty navigator.platform",
+      "tests": [
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Chrome on Mac",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Chrome on Windows",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Desktop app on Mac",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Edge on Mac",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Edge on Windows",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Firefox ESR on Mac",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Firefox ESR on Windows",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Firefox on Mac",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Firefox on Windows",
+        "getUserAgentLabel and getPlatformLabel > should detect user agent and platform for Safari on Mac"
+      ]
+    },
+    {
+      "reason": "getComputedStyle returns transforms as matrix(...), as Chromium 158 does; jsdom returns the specified transform",
+      "tests": [
+        "SuggestionBox > suggestion list alignment > should align the list with the caret for a trigger character",
+        "components/view_image/ImagePreview > should apply both transform and SVG sizing together",
+        "components/view_image/ImagePreview > should apply transform when scale is provided and not 1"
+      ]
+    },
+    {
+      "reason": "getComputedStyle resolves overflow to visible, its initial value, as Chromium 158 does without the component's stylesheet (CSS modules are mocked); jsdom returns an empty string",
+      "tests": [
+        "components/widgets/admin_console/AdminPanel > should support expandable collapse via Compass AdminPanel props",
+        "components/widgets/admin_console/AdminPanelTogglable > when collapsed, expanded modifier is absent so collapse clipping remains",
+        "components/widgets/admin_console/AdminPanelTogglable > when expanded, collapse uses expanded modifier and keeps collapse-inner for clipping"
+      ]
+    },
+    {
+      "reason": "getComputedStyle resolves var() of an undefined custom property to the initial value, as Chromium 158 does; jsdom returns the var() text",
+      "tests": [
+        "OptionPropertyRenderer > a field that defines no options > renders the stored value when the option list is empty",
+        "OptionPropertyRenderer > a multiselect field > falls to the neutral chip for an option with no colour",
+        "OptionPropertyRenderer > a single-valued field > falls to neutral when the option colour is not recognised",
+        "OptionPropertyRenderer > a single-valued field > prefers an option id match over a name match on another option",
+        "OptionPropertyRenderer > a single-valued field > renders the dark_blue option with its colour",
+        "OptionPropertyRenderer > a single-valued field > renders the dark_red option with its colour",
+        "OptionPropertyRenderer > a single-valued field > renders the light_blue option with its colour",
+        "OptionPropertyRenderer > a single-valued field > renders the light_gray option with its colour"
+      ]
+    },
+    {
+      "reason": "removing the focused element during React's commit fires blur and focusout synchronously, as in Chromium 158 (jsdom fires neither); user-event's capture listener on the document wraps them in act(), which re-enters act while React flushes, and React reports it as \"suspended inside an act scope\", which Mattermost's setup turns into a failure",
+      "runInPlace": true,
+      "tests": [
+        "AppsFormComponent > refreshNonce and hidden > should not re-apply a user value to a field that became an action button",
+        "PostAttributesFieldPicker > search > dropping below five fields while a search is active removes the search and its filter"
+      ]
+    },
+    {
+      "reason": "flaky on native-dom: each failed once (a scroll call a timer makes; a waitFor under 8.8 GB of memory pressure) and passed in the other runs at this commit; not classified yet",
+      "tests": [
+        "ChannelInfoAttributes missing required attributes > a pending edit opens the select editor with focus inside it, scrolls to it and is cleared",
+        "ClassificationAttribute > leaves the channel field out of the read-only list, since its own editable row already represents it"
+      ]
+    },
+    {
+      "reason": "dom-accessibility-api 0.6.3 joins inline children without a space; native-dom computes the spans as display: inline, as Chromium 158 does, so the link is named \"Gitlab IconGitLab 2\". The test expects jsdom's name, whose empty display makes the library add spaces (Chromium 158's own accessibility tree adds one around the svg)",
+      "tests": [
+        "components/login/Login > should handle gitlab text and color props",
+        "components/login/Login > should handle openid text and color props"
+      ]
+    },
+    {
+      "reason": "@floating-ui/react 0.27.20 opens the tooltip on focus only when the target matches :focus-visible, except on jsdom, which it detects by user agent; fireEvent.focus doesn't focus the element, so :focus-visible is false in Chromium 158 as in native-dom",
+      "tests": [
+        "SendPostOptions > blocked reason > disables the chevron and shows the reason as its tooltip",
+        "SendPostOptions > blocked reason > leaves the chevron enabled and shows the usual tooltip without a reason"
+      ]
+    },
+    {
+      "reason": "MUI's Grow starts a 150 ms opacity transition from 0 when the menu opens, and getComputedStyle reads opacity 0 at its start in Chromium 158 as in native-dom, so toBeVisible() fails before timers run; jsdom has no transitions",
+      "tests": [
+        "SendPostOptions > desktop view > schedules the message once and closes the menu when a preset time is selected"
+      ]
+    },
+    {
+      "reason": "the test's Scrollbars mock installs a jest.fn() scrollTo only when the element has none, as in jsdom; Element.prototype.scrollTo exists in Chromium 158 and native-dom, so the spy assertion sees the real method",
+      "tests": ["SidebarList > should scroll to top when team changes"]
+    },
+    {
+      "reason": "expects jsdom's declared value from getComputedStyle: padding-left: 2.5ch computes to 15px in native-dom as in Chromium 158 (font-size 12px), so toMatchObject({'padding-left': '2.5ch'}) fails; counter-reset matches",
+      "tests": [
+        "components/Markdown > ordered lists > should start lists at the correct number and set padding based on the final number"
+      ]
+    }
+  ]
+}
