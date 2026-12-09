@@ -66,4 +66,10 @@ describe("runner args", () => {
       runners.jest.args(suite("jest"), "jsdom", { ...parts, configured: [], excludedFiles: [] })
     ).not.toContain("--testPathIgnorePatterns");
   });
+
+  it("refuses a Vitest suite whose command doesn't run vitest", () => {
+    expect(() =>
+      runners.vitest.args(suite(), "jsdom", { ...parts, configured: ["node", "test.js"] })
+    ).toThrow(/s's jsdom command doesn't run vitest/);
+  });
 });

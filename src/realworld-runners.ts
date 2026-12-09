@@ -96,8 +96,12 @@ const vitest: Runner = {
   },
   ownCostDirs: (root) => ({ dirs: packageClosure([root]), environmentDirs: [] }),
   args(suite, dom, parts) {
+    // Known failures, excluded files and the phase reporter are Vitest flags; a command
+    // that runs something else would drop them silently.
     if (!parts.configured.includes("vitest")) {
-      return [...parts.configured, ...parts.runnerArgs, ...parts.shard, ...parts.extra];
+      throw new Error(
+        `Suite ${suite.name}'s ${dom} command doesn't run vitest, so its known failures, excluded files and the phase reporter can't apply; name vitest in the command or set runner`
+      );
     }
     return [
       ...parts.configured,
