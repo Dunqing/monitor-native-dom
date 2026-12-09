@@ -2,19 +2,6 @@
   "source": "native-dom failures at react-hook-form 6d23cafa (web project, Jest 30) with the release binding (native-dom 5a81174); jest-fixed-jsdom, the project's default, passes every test. The happy-dom group lists happy-dom 20.9.0's failures at the same commit, scoped with \"doms\".",
   "groups": [
     {
-      "reason": "native-dom bug: under @native-dom/jest-environment, FormData.append(name, blob) stores String(blob) (\"[object Blob]\") instead of a File named \"blob\", even for a File; the Vitest environment and Chromium 158 store a File",
-      "tests": [
-        "Form > send a url-encoded body when encType sets application/x-www-form-urlencoded",
-        "Form > send a url-encoded body when headers sets application/x-www-form-urlencoded",
-        "Form > send a url-encoded body when headers sets application/x-www-form-urlencoded; charset=UTF-8",
-        "Form > send a text/plain body when encType sets text/plain",
-        "Form > send a text/plain body when headers sets text/plain",
-        "Form > send a text/plain body when headers sets Text/Plain",
-        "Form > send a text/plain body when headers sets text/plain; charset=UTF-8",
-        "Form > include file values in the submitted FormData"
-      ]
-    },
-    {
       "reason": "Chromium-correct: fireEvent.submit(button) dispatches a bubbling submit event at the button, which Chromium 158 (HTMLFormElement::HandleLocalEvents) and native-dom stop at the target, so React's onSubmit on the form never runs; jsdom propagates it",
       "tests": [
         "Controller > call trigger method when re-validate mode is onBlur with blur event",

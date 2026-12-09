@@ -180,12 +180,6 @@
       "tests": ["<AddPrivilegedUsers /> > checks whether form submit works as intended"]
     },
     {
-      "reason": "native-dom bug: Response.prototype.blob() returns Node's Blob, which is not an instance of the window's Blob (expect.any(Blob)); in Chromium 158 there is one Blob. Follow-up: Response, Request and fetch() results from the window should return the window's Blob",
-      "tests": [
-        "attachUrlPreviews in an encrypted room > uploads the preview image and references it as an encrypted file"
-      ]
-    },
-    {
       "reason": "spreads navigator into a mock ({ ...navigator }); Navigator attributes are prototype accessors in Chromium 158 as in native-dom, so the copy has no userAgent, while happy-dom's are own properties. Whether it fails depends on which earlier test created the platform's cached favicon, so it runs in place",
       "runInPlace": true,
       "tests": ["WebPlatform > should re-render favicon when setting error status"]
