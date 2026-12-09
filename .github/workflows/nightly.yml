@@ -1,0 +1,307 @@
+name: Nightly
+
+# Tier 2 of native-dom's docs/design/regression-ci.md: every suite and browser-mode project
+# on native-dom's main, grouped by checkout (src/nightly-plan.ts), with the big apps split
+# by --shard. Signals: pass counts and unexpected failures, peak memory against budgets,
+# and paired timing of the fast suites against last night's build. Alerts fail the run
+# and update one tracking issue.
+#
+# Not enabled: it needs native-dom to be public (see the design doc, "Enabling"), and a
+# schedule runs only from the default branch.
+
+on:
+  schedule:
+    # 03:17 UTC, off the hour.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: native-dom branch, tag or commit
+        required: true
+        default: main
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NATIVE_DOM_REPOSITORY: Dunqing/native-dom
+  NATIVE_DOM_REALWORLD_ROOT: /home/runner/realworld
+  NODE_VERSION: 24
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  npm_config_enable_global_virtual_store: "false"
+  pnpm_config_enable_global_virtual_store: "false"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Resolve the native-dom commit
+        id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref || 'main' }}
+        run: |
+          sha=$(gh api "repos/$NATIVE_DOM_REPOSITORY/commits/$REF" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Matrix
+        id: matrix
+        run: echo "matrix=$(pnpm -s nightly:plan)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build native-dom
+    needs: plan
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ needs.plan.outputs.sha }}
+    steps:
+      # Last night's build: the newest nightly-packed-* entry, saved by the previous run.
+      - name: Restore last night's build
+        id: base
+        uses: actions/cache/restore@v5
+        with:
+          path: base-packed
+          key: nightly-packed-none
+          restore-keys: nightly-packed-
+
+      - name: Restore tonight's build
+        id: packed
+        uses: actions/cache/restore@v5
+        with:
+          path: packed
+          key: native-dom-packed-${{ needs.plan.outputs.sha }}
+
+      - uses: actions/checkout@v6
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - uses: actions/checkout@v6
+        if: steps.packed.outputs.cache-hit != 'true'
+        with:
+          repository: ${{ env.NATIVE_DOM_REPOSITORY }}
+          ref: ${{ needs.plan.outputs.sha }}
+          path: native-dom
+
+      - uses: pnpm/action-setup@v4
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - uses: actions/setup-node@v5
+        if: steps.packed.outputs.cache-hit != 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            native-dom/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - name: Cache cargo
+        if: steps.packed.outputs.cache-hit != 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            native-dom/target/
+          key: cargo-${{ hashFiles('native-dom/Cargo.lock') }}
+          restore-keys: cargo-
+
+      - name: Install
+        if: steps.packed.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and pack
+        if: steps.packed.outputs.cache-hit != 'true'
+        run: |
+          bash scripts/build-native-dom.sh native-dom packed
+          echo "$SHA" > packed/native-dom-sha
+
+      - name: Save tonight's build
+        if: steps.packed.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: packed
+          key: native-dom-packed-${{ needs.plan.outputs.sha }}
+
+      # The next night's base. A cache entry can't be overwritten, so each run saves its own.
+      - name: Save as the next night's base
+        uses: actions/cache/save@v5
+        with:
+          path: packed
+          key: nightly-packed-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: native-dom-packed
+          path: packed
+          retention-days: 7
+
+      # No paired timing on the first night, or when native-dom didn't change.
+      - name: Keep last night's build if it differs
+        id: base-differs
+        run: |
+          if [ -f base-packed/native-dom-sha ] && [ "$(cat base-packed/native-dom-sha)" != "$SHA" ]; then
+            echo "differs=true" >> "$GITHUB_OUTPUT"
+            echo "Paired timing against native-dom \`$(cat base-packed/native-dom-sha)\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v5
+        if: steps.base-differs.outputs.differs == 'true'
+        with:
+          name: native-dom-base-packed
+          path: base-packed
+          retention-days: 7
+
+  run:
+    name: ${{ matrix.job.id }}
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    # Each job is planned at under about 15 min; the limit leaves room for a cold setup.
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      CHECKOUTS: ${{ matrix.job.checkouts }}
+      JOB: ${{ toJSON(matrix.job) }}
+    steps:
+      - name: Free disk space
+        if: matrix.job.large
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Restore the checkouts
+        id: checkout-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ matrix.job.cachePaths }}
+          key: nightly-checkout-${{ matrix.job.cacheKey }}-node${{ env.NODE_VERSION }}
+
+      - name: Set up the checkouts
+        run: pnpm bench:real:setup $CHECKOUTS
+
+      - name: Save the checkouts
+        if: steps.checkout-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ matrix.job.cachePaths }}
+          key: nightly-checkout-${{ matrix.job.cacheKey }}-node${{ env.NODE_VERSION }}
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: native-dom-packed
+          path: packed
+
+      - uses: actions/download-artifact@v5
+        if: matrix.job.paired != ''
+        continue-on-error: true
+        with:
+          name: native-dom-base-packed
+          path: base-packed
+
+      - name: Install native-dom
+        run: pnpm bench:real:install --tarballs=packed
+
+      - name: Run
+        run: pnpm -s nightly:job results --base-tarballs=base-packed
+
+      - name: Upload the results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: results-${{ matrix.job.id }}
+          path: |
+            results
+            tmp/realworld/*.log
+            tmp/browser-mode
+          if-no-files-found: ignore
+          retention-days: 30
+
+  summary:
+    name: Summary
+    needs: [plan, run]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: results-*
+          path: all
+          merge-multiple: true
+
+      - name: Summarize
+        id: summary
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          mkdir -p all/results
+          set +e
+          pnpm -s nightly:summary all/results "$SHA" --alerts=alerts.json > summary.md
+          code=$?
+          set -e
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      # One open issue labelled nightly-alert collects the alerts, a comment per night.
+      - name: Report alerts
+        if: steps.summary.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$(cat summary.md)
+
+          Run: $RUN_URL"
+          number=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=nightly-alert&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues" -f title="Nightly alerts" -f body="$body" -f 'labels[]=nightly-alert' > /dev/null
+          fi
+          exit 1

@@ -86,6 +86,26 @@ not in CI.
 A `repository_dispatch` of type `native-dom-push` with the payload `{"sha": "<commit>"}` runs every
 suite; native-dom will send it on pushes to `main` once it has a credential for it.
 
+## Nightly
+
+[Nightly](.github/workflows/nightly.yml) is tier 2 of native-dom's
+[regression CI](https://github.com/Dunqing/native-dom/blob/main/docs/design/regression-ci.md):
+every night it runs every suite and browser-mode project on native-dom's `main`, in about 28
+jobs grouped by checkout (`src/nightly-plan.ts`; n8n, Mattermost, Element Web and Ariakit split
+with `--shard`). Each job runs its entries once (`src/nightly-job.ts`); the jobs of fast suites
+also time tonight's build against last night's with an A/A control (`bench:real:paired`). The
+summary (`src/nightly-summary.ts`) merges shards, checks unexpected failures and peak memory
+(`bench:real:guard --memory-only`) and the paired verdicts, and on an alert fails the run and
+comments on the open `nightly-alert` issue. It is not enabled until native-dom is public.
+
+One job runs locally as the workflow does:
+
+```sh
+pnpm bench:real:setup tanstack-query
+JOB="$(pnpm -s nightly:plan | jq -c '.[] | select(.id == "tanstack-query")')" pnpm -s nightly:job results --base-tarballs=<last night's packed dir>
+pnpm -s nightly:summary results
+```
+
 ## Checks
 
 ```sh

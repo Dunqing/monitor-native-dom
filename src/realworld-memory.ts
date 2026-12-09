@@ -5,9 +5,10 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { projectRoot } from "./realworld-native-dom.js";
+import { fileURLToPath } from "node:url";
 
-const sampler = join(projectRoot, "packages", "bench", "src", "realworld-pss-sampler.mjs");
+// Next to this module, so the path holds wherever the harness lives (here or monitor-native-dom).
+const sampler = fileURLToPath(new URL("realworld-pss-sampler.mjs", import.meta.url));
 export const pssIntervalMs = 500;
 
 export interface PeakMemory {
