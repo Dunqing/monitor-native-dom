@@ -21,6 +21,11 @@ export interface OwnCostRun extends OwnCostProfile {
   failedTests?: string[];
   /** Known failures that ran in place and failed, as accepted. */
   acceptedFailures?: string[];
+  /**
+   * The run failed (a crash, unexpected failures with unhandled errors, or a
+   * lost worker profile); its readable profiles are still reported.
+   */
+  failed?: true;
 }
 
 /** A suite's own cost under one DOM, from the timed and the profiled runs. */
@@ -36,6 +41,42 @@ export interface OwnCostSummary {
   profiledRuns: number;
   /** environmentMs + domCpuMs. */
   ownCostMs: number;
+  /**
+   * A timed or profiled run of this DOM failed: its numbers are reported but
+   * are not a result, and ratios and budgets leave them out.
+   */
+  failing?: true;
+}
+
+const summaryMetrics = [
+  "wallMs",
+  "peakPssMB",
+  "peakProcessPssMB",
+  "durationMs",
+  "environmentMs",
+  "transformMs",
+  "setupMs",
+  "importMs",
+  "testsMs",
+  "nativeDomSetupCount",
+  "nativeDomSetupMs",
+  "nativeDomPopulateGlobalMs",
+  "nativeDomCreateWindowMs",
+  "nativeDomHostCompatMs",
+  "runtimeProfileCount",
+  "runtimeWrappersCreated",
+  "runtimeWrapperCacheHits",
+  "runtimeWrapperDocumentHits"
+] as const;
+
+/** A suite's summaries under one DOM; `failing` as in OwnCostSummary. */
+export type SuiteSummary = Partial<Record<(typeof summaryMetrics)[number], Summary>> & {
+  failing?: true;
+};
+
+/** Whether a timed run failed: unexpected test failures, or the wrong environment. */
+export function runFailed(result: Pick<RunResult, "exitCode" | "environmentError">): boolean {
+  return result.exitCode !== 0 || Boolean(result.environmentError);
 }
 
 export interface Summary {
@@ -70,7 +111,11 @@ export function summarizeOwnCost(
       domSelfCpuMs: median(profiled.map((run) => run.domSelfCpuMs)),
       workerCpuMs: median(profiled.map((run) => run.workerCpuMs)),
       profiledRuns: profiled.length,
-      ownCostMs: environmentMs + domCpuMs
+      ownCostMs: environmentMs + domCpuMs,
+      ...(profiled.some((run) => run.failed) ||
+      results.some((result) => result.suite === suite && result.dom === dom && runFailed(result))
+        ? { failing: true as const }
+        : {})
     };
   }
   return summaries;
@@ -94,9 +139,11 @@ export function printOwnCost(
         formatMs(summary.domCpuMs),
         formatMs(summary.domSelfCpuMs),
         formatMs(summary.workerCpuMs),
-        formatMs(summary.ownCostMs),
+        `${formatMs(summary.ownCostMs)}${summary.failing ? " failing" : ""}`,
         native && dom !== "native-dom" && native.ownCostMs > 0
-          ? `${(summary.ownCostMs / native.ownCostMs).toFixed(2)}x`
+          ? summary.failing || native.failing
+            ? "failing"
+            : `${(summary.ownCostMs / native.ownCostMs).toFixed(2)}x`
           : ""
       ]);
     }
@@ -153,30 +200,11 @@ export function sortedCounters(counters: Record<string, number>): Record<string,
   return Object.fromEntries(Object.entries(counters).sort(byCount));
 }
 
-export function summarizeSuites(results: RunResult[]): Record<string, Record<string, Summary>> {
-  const summaries: Record<string, Record<string, Summary>> = {};
+export function summarizeSuites(results: RunResult[]): Record<string, SuiteSummary> {
+  const summaries: Record<string, SuiteSummary> = {};
   for (const [suite, suiteResults] of groupResults(results)) {
-    summaries[suite] = {};
-    for (const metric of [
-      "wallMs",
-      "peakPssMB",
-      "peakProcessPssMB",
-      "durationMs",
-      "environmentMs",
-      "transformMs",
-      "setupMs",
-      "importMs",
-      "testsMs",
-      "nativeDomSetupCount",
-      "nativeDomSetupMs",
-      "nativeDomPopulateGlobalMs",
-      "nativeDomCreateWindowMs",
-      "nativeDomHostCompatMs",
-      "runtimeProfileCount",
-      "runtimeWrappersCreated",
-      "runtimeWrapperCacheHits",
-      "runtimeWrapperDocumentHits"
-    ] as const) {
+    summaries[suite] = suiteResults.some(runFailed) ? { failing: true } : {};
+    for (const metric of summaryMetrics) {
       const values = suiteResults
         .map((result) => result[metric])
         .filter((value): value is number => typeof value === "number");
@@ -295,15 +323,16 @@ export function printRuntimeHotPaths(results: RunResult[]): void {
 }
 
 export function printComparison(results: RunResult[]): void {
-  const bySuiteAndDom = new Map<string, Map<DomEnvironment, Summary>>();
+  const bySuiteAndDom = new Map<string, Map<DomEnvironment, { wall: Summary; failing: boolean }>>();
   for (const [label, summary] of Object.entries(summarizeSuites(results))) {
     const [suite, dom] = splitSuiteLabel(label);
     const wall = summary.wallMs;
     if (!wall) {
       continue;
     }
-    const byDom = bySuiteAndDom.get(suite) ?? new Map<DomEnvironment, Summary>();
-    byDom.set(dom as DomEnvironment, wall);
+    const byDom =
+      bySuiteAndDom.get(suite) ?? new Map<DomEnvironment, { wall: Summary; failing: boolean }>();
+    byDom.set(dom as DomEnvironment, { wall, failing: Boolean(summary.failing) });
     bySuiteAndDom.set(suite, byDom);
   }
 
@@ -314,14 +343,22 @@ export function printComparison(results: RunResult[]): void {
     if (!native || byDom.size < 2) {
       continue;
     }
+    // A failing DOM's wall time is printed, but it is not a result: no ratio.
     const cells = (dom: DomEnvironment) => {
-      const wall = byDom.get(dom);
-      return wall
-        ? [
-            formatSpread(wall),
-            dom === "native-dom" ? "" : `${(wall.median / native.median).toFixed(2)}x`
-          ]
-        : ["-", "-"];
+      const entry = byDom.get(dom);
+      if (!entry) {
+        return ["-", "-"];
+      }
+      const wall = `${formatSpread(entry.wall)}${entry.failing ? " failing" : ""}`;
+      if (dom === "native-dom") {
+        return [wall, ""];
+      }
+      return [
+        wall,
+        entry.failing || native.failing
+          ? "failing"
+          : `${(entry.wall.median / native.wall.median).toFixed(2)}x`
+      ];
     };
     const [nativeWall] = cells("native-dom");
     const [happyWall, happyRatio] = cells("happy-dom");
