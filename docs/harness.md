@@ -342,6 +342,18 @@ One candidate was not wired up: Apache Superset's frontend (React, Jest 30, abou
 
 `bench:real:merge -- shard-1.json ... shard-n.json --json=merged.json` combines the n reports into one: test counts and failing tests summed per suite, DOM and run, peak memory the largest shard's, and `shards` in place of `shard`. It refuses a missing or repeated shard. A merged run's wall time is the shards' sum, which is not the time of a run: the guard checks a sharded or merged report only with `--memory-only`.
 
+### Paired timing
+
+`bench:real:paired` times two native-dom installs against each other on one machine, for suites short enough to run several times in a CI job:
+
+```sh
+NATIVE_DOM_REALWORLD_INSTALL=/tmp/base-install pnpm --filter @native-dom/bench bench:real:install -- --tarballs=<base tarballs>
+NATIVE_DOM_REALWORLD_INSTALL=/tmp/head-install pnpm --filter @native-dom/bench bench:real:install -- --tarballs=<head tarballs>
+pnpm --filter @native-dom/bench bench:real:paired -- --suite=tanstack-react-query,vueuse --base=/tmp/base-install --head=/tmp/head-install --rounds=5 --json=/tmp/paired.json
+```
+
+`NATIVE_DOM_REALWORLD_INSTALL` replaces `$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install`, so two installs share one set of checkouts. Each round runs base, head and head again (the A/A control) in a rotating order, after one warmup round; each install has its own Vitest module cache (or Jest cache directory). A suite is flagged, and the command exits 1, when its median head/base ratio is past `--threshold` percent (default 10), further from 1 than any round's A/A ratio, and on the same side of 1 in every round. [`docs/design/regression-ci.md`](../../docs/design/regression-ci.md) has the calibration.
+
 ### Peak memory
 
 Each run records `peakPssMB`, the largest sum of PSS over its process tree (the runner and every worker process it starts), and `peakProcessPssMB`, the largest PSS of one process; the run line prints them as `peakPss=` and `peakProcPss=`, and the summary table the largest over the runs. A separate sampler process (`src/realworld-pss-sampler.mjs`) reads `/proc/<pid>/smaps_rollup` of the harness's descendants every 500 ms (`pssIntervalMs` in the report), from outside the measured processes. It walks `/proc`, which lists processes and not threads, so a process's threads are counted once. Peaks shorter than the interval can be missed. Off Linux the fields are absent.
