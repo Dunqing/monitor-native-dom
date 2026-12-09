@@ -13,7 +13,8 @@ import shared from './vitest.shared.mts';
 const pkg = process.env.ND_BROWSER_PACKAGE!;
 const { nativeDomBrowser } = await import(pkg);
 // v22: ND_REUSE=1 (the base-ui-solid-reuse project) adds nativeDom({ reuseWorkers: true }) from the
-// same install, with youngGeneration off as nativeDomBrowser() leaves it out.
+// same install. youngGeneration: false is the default since t542; it stays explicit so an
+// older install on the other side of an A/B runs the same config.
 const reuse = process.env.ND_REUSE
   ? [
       (await import(pkg.replace(/browser\/index\.js$/, 'config.js'))).nativeDom({
