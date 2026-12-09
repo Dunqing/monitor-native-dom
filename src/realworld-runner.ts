@@ -33,9 +33,9 @@ import {
   environmentModule,
   turboDomPackage
 } from "./realworld-suites.js";
-import { options } from "./realworld-options.js";
+import { effectiveFeatures, options } from "./realworld-options.js";
 import { shardArgument } from "./realworld-shard.js";
-import { effectiveFeatures, nativeBinding } from "./realworld-install-check.js";
+import { nativeBinding } from "./realworld-install-check.js";
 import { formatRun, mergeCounters, sortedCounters } from "./realworld-report.js";
 import { type PeakMemory, maxPeakMemory, startPeakMemorySampler } from "./realworld-memory.js";
 

@@ -28,16 +28,13 @@ import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
   findPackage,
-  inspectInstalledBinding,
-  isDebugBinding,
   linkNativeDomForSuite,
   nativeDomInstallRoot,
   projectRoot,
-  readInstallSource,
-  realworldRoot,
-  staleInstalledFiles
+  realworldRoot
 } from "./realworld-native-dom.js";
 import { parseTestCounts, type TestCounts } from "./realworld-output.js";
+import { type NativeBinding, checkNativeBinding } from "./realworld-install-check.js";
 import { splitOption } from "./cli.js";
 import { type Shard, parseShard, shardArgument } from "./realworld-shard.js";
 import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
@@ -320,42 +317,17 @@ function linkPlaywrightBrowsers(cwd: string, source: string): string {
   return target;
 }
 
-function checkBinding() {
-  const stale = staleInstalledFiles();
-  if (stale.length > 0) {
-    console.error(`The native-dom install in ${nativeDomInstallRoot} is stale:`);
-    for (const problem of stale.slice(0, 5)) {
-      console.error(`- ${problem}`);
-    }
-    console.error("Reinstall it with `pnpm bench:real:install`.");
-    process.exit(1);
-  }
-  const installed = inspectInstalledBinding();
-  if (!installed) {
-    throw new Error("Could not locate the native-dom binding loaded by @native-dom/runtime");
-  }
-  if (!installed.features.includes("layout")) {
+// The real-world harness's install and binding checks (stale install, stale binding,
+// debug build), and a layout feature, which browser mode needs.
+function checkBinding(): NativeBinding {
+  const binding = checkNativeBinding(options.allowDebugBinding);
+  if (!binding.features.includes("layout")) {
     console.error(
-      `${installed.path} has no layout feature; browser mode needs one: in the native-dom checkout, (cd packages/native-core && pnpm exec napi build --platform --release --features layout), then reinstall`
+      `${binding.path} has no layout feature; browser mode needs one: (cd packages/native-core && pnpm exec napi build --platform --release --features layout), then reinstall`
     );
     process.exit(1);
   }
-  const debug = isDebugBinding(installed.path);
-  if (debug && !options.allowDebugBinding) {
-    console.error(`${installed.path} is a debug build; pass --allow-debug-binding to run anyway`);
-    process.exit(1);
-  }
-  const source = readInstallSource();
-  console.log(
-    `native-dom binding: ${installed.path} (${debug ? "debug" : "release"}, ${installed.features.join("+")}${source?.commit ? `, ${source.commit.slice(0, 10)}${source.dirty ? " dirty" : ""}` : ""})`
-  );
-  return {
-    path: installed.path,
-    profile: debug ? "debug" : "release",
-    features: installed.features,
-    commit: source?.commit,
-    dirty: source?.dirty
-  };
+  return binding;
 }
 
 function parseArguments(args: string[]) {

@@ -11,6 +11,7 @@ import {
 } from "./realworld-suites.js";
 import { type Shard, parseShard } from "./realworld-shard.js";
 import { splitOption } from "./cli.js";
+import { type NativeBinding } from "./realworld-install-check.js";
 
 export const options = parseArguments(process.argv.slice(2));
 
@@ -243,4 +244,15 @@ function positiveInteger(value: string | undefined, name: string): number {
     throw new Error(`${name} expects a non-negative integer`);
   }
   return numeric;
+}
+
+// The binding's features as the run uses them: windows are laid out only when
+// the binding has layout and the run turns it on, as the environments keep
+// layout off by default (see docs/design/defaults.md).
+export function effectiveFeatures(binding: NativeBinding | undefined): string[] {
+  return (binding?.features ?? []).filter((feature) => feature !== "layout" || layoutEnabled());
+}
+
+export function layoutEnabled(): boolean {
+  return (options.env.NATIVE_DOM_LAYOUT ?? process.env.NATIVE_DOM_LAYOUT) === "1" || options.layout;
 }
