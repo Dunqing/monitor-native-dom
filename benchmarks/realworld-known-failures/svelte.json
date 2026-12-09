@@ -134,10 +134,6 @@
       "tests": ["nested-script-tag (dom)"]
     },
     {
-      "reason": "native-dom bug: under @native-dom/vitest, a strict-mode assignment to an undeclared name (x = 1 in a module) creates a global instead of throwing ReferenceError, as Chromium 158 does",
-      "tests": ["global-variable-assignment (dom)", "global-variable-assignment (hydrate)"]
-    },
-    {
       "reason": "native-dom bug: setting HTMLMediaElement.muted adds the muted attribute; in Chromium 158 the property doesn't reflect (the attribute is defaultMuted)",
       "tests": ["omit-scoping-attribute-attribute-selector"]
     },
