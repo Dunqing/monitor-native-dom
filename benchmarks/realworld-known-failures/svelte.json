@@ -134,10 +134,6 @@
       "tests": ["nested-script-tag (dom)"]
     },
     {
-      "reason": "native-dom bug: setting HTMLMediaElement.muted adds the muted attribute; in Chromium 158 the property doesn't reflect (the attribute is defaultMuted)",
-      "tests": ["omit-scoping-attribute-attribute-selector"]
-    },
-    {
       "reason": "native-dom bug: an about:blank iframe's contentDocument.readyState is \"interactive\" after insertion, so the test waits for a load event; Chromium 158 reports \"complete\" at once",
       "tests": ["transition-css-iframe (dom)", "transition-css-iframe (hydrate)"]
     },
