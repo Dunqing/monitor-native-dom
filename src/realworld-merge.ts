@@ -1,0 +1,124 @@
+// Combines the JSON reports of one suite's --shard runs into the report of a whole run:
+// test counts and wall times summed, failing tests listed together, peak memory the
+// largest shard's. Reads bench:real and bench:browser reports alike.
+//
+//   bench:real:merge -- shard-1.json shard-2.json ... --json=merged.json
+//
+// Wall times of a merged run are the shards' sum, not a run's time: the shards ran in
+// parallel jobs, each with its own runner startup. Use them as data, not against budgets.
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { TestCounts } from "./realworld-output.js";
+
+type Run = Record<string, unknown> & {
+  exitCode?: number | null;
+  wallMs?: number;
+  shard?: string;
+  tests?: TestCounts;
+};
+
+interface Report {
+  shard?: { index: number; count: number };
+  results?: Run[];
+  runs?: Run[];
+  checkouts?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+const summedCounts = ["passed", "failed", "skipped", "todo", "total"] as const;
+const listed = ["failedTests", "acceptedFailures"] as const;
+const largest = ["peakPssMB", "peakProcessPssMB", "peakTreePssKB", "peakProcessPssKB"] as const;
+
+/** The run's identity apart from its shard: suite, DOM and index, or project, mode and index. */
+function runKey(run: Run): string {
+  return JSON.stringify([run.suite ?? run.project, run.dom ?? run.mode, run.index]);
+}
+
+export function mergeReports(reports: Report[]): Report {
+  if (reports.length === 0) {
+    throw new Error("merge: no reports");
+  }
+  const counts = new Set(reports.map((report) => report.shard?.count));
+  if (counts.size !== 1 || counts.has(undefined)) {
+    throw new Error("merge: every report needs --shard with the same shard count");
+  }
+  const count = reports[0]!.shard!.count;
+  const indexes = reports.map((report) => report.shard!.index).sort((a, b) => a - b);
+  const missing = Array.from({ length: count }, (_, i) => i + 1).filter(
+    (index) => !indexes.includes(index)
+  );
+  if (missing.length > 0 || indexes.length !== count) {
+    throw new Error(
+      `merge: expected shards 1..${count} once each, got ${indexes.join(", ")}${missing.length ? `; missing ${missing.join(", ")}` : ""}`
+    );
+  }
+  const field = reports[0]!.results ? "results" : "runs";
+  const merged = new Map<string, Run>();
+  for (const report of reports) {
+    for (const run of report[field] ?? []) {
+      const key = runKey(run);
+      const previous = merged.get(key);
+      merged.set(key, previous ? mergeRun(previous, run) : { ...run });
+    }
+  }
+  const { shard: _shard, summaries: _summaries, ...rest } = reports[0]!;
+  return {
+    ...rest,
+    // Each shard records the checkouts it ran; they are the same pins.
+    checkouts: Object.assign({}, ...reports.map((report) => report.checkouts ?? {})),
+    shards: { count, merged: indexes },
+    [field]: [...merged.values()].map(({ shard: _runShard, ...run }) => run)
+  };
+}
+
+function mergeRun(a: Run, b: Run): Run {
+  const run: Run = { ...a };
+  run.exitCode = a.exitCode === 0 ? b.exitCode : a.exitCode;
+  run.wallMs = (a.wallMs ?? 0) + (b.wallMs ?? 0);
+  if (a.tests || b.tests) {
+    const tests = { passed: 0, failed: 0, skipped: 0, todo: 0, total: 0 };
+    for (const key of summedCounts) {
+      tests[key] = (a.tests?.[key] ?? 0) + (b.tests?.[key] ?? 0);
+    }
+    // A shard that printed no summary leaves the sum incomplete: drop it rather than
+    // report a pass count that looks whole.
+    run.tests = a.tests && b.tests ? tests : undefined;
+  }
+  for (const key of listed) {
+    const values = [a[key], b[key]].filter(Array.isArray).flat();
+    if (values.length > 0 || key in a || key in b) run[key] = values;
+  }
+  for (const key of largest) {
+    const values = [a[key], b[key]].filter((value): value is number => typeof value === "number");
+    if (values.length > 0) run[key] = Math.max(...values);
+  }
+  for (const key of ["unhandledErrors"] as const) {
+    if (key in a || key in b) run[key] = Boolean(a[key]) || Boolean(b[key]);
+  }
+  run.environmentError = a.environmentError ?? b.environmentError;
+  if (run.environmentError === undefined) delete run.environmentError;
+  return run;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const files: string[] = [];
+  let json: string | undefined;
+  for (const arg of process.argv.slice(2)) {
+    if (arg === "--") continue;
+    if (arg.startsWith("--json=")) json = arg.slice("--json=".length);
+    else if (arg.startsWith("--")) throw new Error(`merge: unknown option ${arg}`);
+    else files.push(arg);
+  }
+  const cwd = process.env.INIT_CWD ?? process.cwd();
+  const report = mergeReports(
+    files.map((file) => JSON.parse(readFileSync(resolve(cwd, file), "utf8")) as Report)
+  );
+  const text = `${JSON.stringify(report, null, 2)}\n`;
+  if (json) {
+    writeFileSync(resolve(cwd, json), text);
+    console.log(`merged ${files.length} shards into ${resolve(cwd, json)}`);
+  } else {
+    process.stdout.write(text);
+  }
+}

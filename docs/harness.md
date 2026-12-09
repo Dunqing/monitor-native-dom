@@ -336,6 +336,12 @@ One candidate was not wired up: Apache Superset's frontend (React, Jest 30, abou
 
 `--runner-arg=<argument>` passes one extra argument to the suite's runner, Vitest or Jest, in every run of the invocation (warmups, timed and `--own-cost` runs). Repeat it for several, as in `--runner-arg=--maxWorkers=2 --runner-arg=--logHeapUsage`. The report records them under `runnerArgs`, at the top and on each run.
 
+### Shards
+
+`--shard=i/n` runs only the i-th of n parts of each selected suite's test files, through the runner's own `--shard` (Vitest and Jest split by file), so a large suite can run in n parallel jobs. `bench:browser` takes it too. With `--jest-shards=k`, a profiled Jest run in shard i runs parts (i - 1) * k + 1 to i * k of n * k, so the parts of all shards still cover every file once. The report records `shard` at the top and on each run.
+
+`bench:real:merge -- shard-1.json ... shard-n.json --json=merged.json` combines the n reports into one: test counts and failing tests summed per suite, DOM and run, peak memory the largest shard's, and `shards` in place of `shard`. It refuses a missing or repeated shard. A merged run's wall time is the shards' sum, which is not the time of a run: the guard checks a sharded or merged report only with `--memory-only`.
+
 ### Peak memory
 
 Each run records `peakPssMB`, the largest sum of PSS over its process tree (the runner and every worker process it starts), and `peakProcessPssMB`, the largest PSS of one process; the run line prints them as `peakPss=` and `peakProcPss=`, and the summary table the largest over the runs. A separate sampler process (`src/realworld-pss-sampler.mjs`) reads `/proc/<pid>/smaps_rollup` of the harness's descendants every 500 ms (`pssIntervalMs` in the report), from outside the measured processes. It walks `/proc`, which lists processes and not threads, so a process's threads are counted once. Peaks shorter than the interval can be missed. Off Linux the fields are absent.
@@ -349,7 +355,7 @@ pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
-Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from. The guard also prints each environment's peak PSS (median and largest tree, and the largest process); it fails on memory only for a suite whose budget sets `maxNativePeakPssMB`, against native-dom's median.
+Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from. The guard also prints each environment's peak PSS (median and largest tree, and the largest process); it fails on memory only for a suite whose budget sets `maxNativePeakPssMB`, against native-dom's median. `--memory-only` checks only failing runs and peak memory, as the nightly CI run does: its single runs on shared runners say nothing about wall budgets.
 
 ### Shared baselines
 

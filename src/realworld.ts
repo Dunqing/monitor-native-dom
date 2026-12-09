@@ -248,6 +248,7 @@ if (results.length > 0) {
         nativeBinding,
         checkouts,
         ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
+        ...(options.shard ? { shard: options.shard } : {}),
         pssIntervalMs,
         results,
         summaries: summarizeSuites(results),

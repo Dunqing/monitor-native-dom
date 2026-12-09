@@ -38,6 +38,7 @@ import {
   turboDomPackage
 } from "./realworld-suites.js";
 import { options } from "./realworld-options.js";
+import { shardArgument } from "./realworld-shard.js";
 import { effectiveFeatures, nativeBinding } from "./realworld-install-check.js";
 import { formatRun, mergeCounters, sortedCounters } from "./realworld-report.js";
 import { type PeakMemory, maxPeakMemory, startPeakMemorySampler } from "./realworld-memory.js";
@@ -50,6 +51,8 @@ export interface RunResult extends Partial<PeakMemory> {
   wallMs: number;
   /** Extra runner arguments from --runner-arg. */
   runnerArgs?: string[];
+  /** --shard's "i/n": the run covers only that part of the suite's files. */
+  shard?: string;
   /** The runner's test counts, when it printed them. */
   tests?: TestCounts;
   durationMs?: number;
@@ -159,7 +162,7 @@ export function runProfiledSuite(
       index,
       suiteModules,
       env,
-      shards > 1 ? [`--shard=${shard}/${shards}`] : []
+      shards > 1 ? [shardArgument(options.shard, { index: shard, count: shards })!] : []
     );
     if (shards > 1) {
       console.log(`[${dom}] ${formatRun(`profiled run ${index} shard ${shard}/${shards}`, part)}`);
@@ -212,12 +215,17 @@ export function runSuite(
     throw new Error(`Suite ${suite.name} does not define a ${dom} command`);
   }
   const [command, ...configuredArgs] = configuredCommand.map(localPath);
+  // runProfiledSuite passes its own --shard, composed with options.shard.
+  const shardArgs = extraArgs.some((arg) => arg.startsWith("--shard"))
+    ? []
+    : [shardArgument(options.shard)].filter((arg) => arg !== undefined);
   const args =
     suite.runner === "jest"
       ? [
           ...configuredArgs,
           ...knownFailureArgs(suite),
           ...options.runnerArgs,
+          ...shardArgs,
           ...extraArgs,
           // Jest's excludedFiles globs are path regexps. The flag replaces the
           // config's ignore patterns, so node_modules is ignored again.
@@ -234,9 +242,10 @@ export function runSuite(
             ...knownFailureArgs(suite),
             ...applicableExcludedFiles(suite).flatMap((file) => ["--exclude", file.glob]),
             ...options.runnerArgs,
+            ...shardArgs,
             `--reporter=${phaseReporter}`
           ]
-        : [...configuredArgs, ...options.runnerArgs];
+        : [...configuredArgs, ...options.runnerArgs, ...shardArgs];
   const stopSampler = startPeakMemorySampler();
   const start = performance.now();
   const result = spawnSync(command, args, {
@@ -287,6 +296,7 @@ export function runSuite(
     wallMs,
     ...peakMemory,
     ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
+    ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),

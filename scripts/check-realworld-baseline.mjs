@@ -50,7 +50,14 @@ for (const result of report.results ?? []) {
   }
 }
 
-for (const suite of selectedSuites) {
+// A sharded run (or shards merged with bench:real:merge) times only part of each suite,
+// or sums parallel jobs' times, so only its failures and peak memory are checked.
+const sharded = Boolean(report.shard || report.shards);
+if (sharded && !options.memoryOnly) {
+  failures.push("report is from a --shard run; check it with --memory-only");
+}
+
+for (const suite of options.memoryOnly ? [] : selectedSuites) {
   const budget = baseline.suites?.[suite];
   if (!budget) {
     failures.push(`${suite}: missing baseline budget`);
@@ -122,22 +129,23 @@ for (const suite of selectedSuites) {
   ]);
 }
 
-printTable(
-  [
-    "suite",
-    "native median",
-    "native budget",
-    "happy median",
-    "happy/native",
-    "jsdom median",
-    "jsdom/native",
-    "status"
-  ],
-  rows
-);
+if (!options.memoryOnly)
+  printTable(
+    [
+      "suite",
+      "native median",
+      "native budget",
+      "happy median",
+      "happy/native",
+      "jsdom median",
+      "jsdom/native",
+      "status"
+    ],
+    rows
+  );
 
 printPeakMemory(report, baseline, selectedSuites, failures);
-printOwnCost(report, baseline, selectedSuites);
+if (!options.memoryOnly) printOwnCost(report, baseline, selectedSuites);
 
 if (failures.length > 0) {
   console.error("\nReal-world performance guard failed:");
@@ -152,6 +160,7 @@ console.log("\nReal-world performance guard passed.");
 function parseArgs(args) {
   const parsed = {
     allowMissing: false,
+    memoryOnly: false,
     baseline: undefined,
     report: undefined,
     suites: undefined
@@ -164,6 +173,10 @@ function parseArgs(args) {
     }
     if (arg === "--allow-missing") {
       parsed.allowMissing = true;
+      continue;
+    }
+    if (arg === "--memory-only") {
+      parsed.memoryOnly = true;
       continue;
     }
     if (arg === "--baseline") {
@@ -348,7 +361,9 @@ function printUsage() {
 Options:
   --baseline <path>       Baseline JSON path. Defaults to benchmarks/realworld-baselines.json.
   --suite <a,b>           Restrict to specific suites.
-  --allow-missing         Skip suites missing from the report.`);
+  --allow-missing         Skip suites missing from the report.
+  --memory-only           Check failures and peak PSS budgets only, not wall times;
+                          required for --shard reports and merged shards.`);
 }
 
 // Peak PSS of each run's process tree and of its largest process, which the

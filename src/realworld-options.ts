@@ -9,6 +9,7 @@ import {
   domEnvironments,
   suites
 } from "./realworld-suites.js";
+import { type Shard, parseShard } from "./realworld-shard.js";
 
 export const options = parseArguments(process.argv.slice(2));
 
@@ -70,6 +71,8 @@ export function parseArguments(args: string[]): {
   env: Record<string, string>;
   /** --runner-arg: extra arguments for the suite's runner (Vitest or Jest), in every run. */
   runnerArgs: string[];
+  /** --shard=i/n: runs only the i-th of n parts of each suite's test files. */
+  shard: Shard | undefined;
 } {
   const parsed = {
     runs: 5,
@@ -91,7 +94,8 @@ export function parseArguments(args: string[]): {
     layout: false,
     skipTests: undefined as string | undefined,
     env: {} as Record<string, string>,
-    runnerArgs: [] as string[]
+    runnerArgs: [] as string[],
+    shard: undefined as Shard | undefined
   };
 
   for (const arg of args) {
@@ -175,6 +179,9 @@ export function parseArguments(args: string[]): {
           throw new Error("--runner-arg expects an argument, as in --runner-arg=--maxWorkers=2");
         }
         parsed.runnerArgs.push(value);
+        break;
+      case "--shard":
+        parsed.shard = parseShard(value);
         break;
       case "--skip-tests":
         parsed.skipTests = resolve(value);
