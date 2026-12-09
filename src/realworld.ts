@@ -14,7 +14,7 @@ import {
 import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
 import { suiteRunner } from "./realworld-runners.js";
 import { type DomEnvironment } from "./realworld-suites.js";
-import { options, selectSuites } from "./realworld-options.js";
+import { layoutEnabled, options, selectSuites } from "./realworld-options.js";
 import {
   debugBindingWarning,
   loadNativeBinding,
@@ -49,7 +49,7 @@ if (options.list) {
 }
 const selectedSuites = selectSuites(options.suiteNames);
 if (options.domEnvironments.includes("native-dom")) {
-  loadNativeBinding(options.allowDebugBinding);
+  loadNativeBinding(options.allowDebugBinding, layoutEnabled());
 }
 if (options.layout && !nativeBinding?.features.includes("layout")) {
   console.error(

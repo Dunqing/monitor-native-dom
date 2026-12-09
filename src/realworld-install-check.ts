@@ -10,14 +10,13 @@ import {
   readInstallSource,
   staleInstalledFiles
 } from "./realworld-native-dom.js";
-import { options } from "./realworld-options.js";
 
 // The binding that native-dom runs load, set once by loadNativeBinding before the
 // first run; undefined when the run has no native-dom environment.
 export let nativeBinding: NativeBinding | undefined;
 
-export function loadNativeBinding(allowDebug: boolean): void {
-  nativeBinding = checkNativeBinding(allowDebug);
+export function loadNativeBinding(allowDebug: boolean, layout: boolean): void {
+  nativeBinding = checkNativeBinding(allowDebug, layout);
 }
 
 export interface NativeBinding {
@@ -40,8 +39,9 @@ export interface NativeBinding {
 // It then checks the binding that the installed @native-dom/runtime loads. A
 // debug build can be 30% slower on real suites, which is enough to reverse a
 // comparison, so timings with it are refused unless explicitly allowed. See
-// isDebugBinding for how a debug build is recognized.
-function checkNativeBinding(allowDebug: boolean): NativeBinding {
+// isDebugBinding for how a debug build is recognized. `layout` says whether the
+// run turns layout on, for the log line; bench:browser leaves it out.
+export function checkNativeBinding(allowDebug: boolean, layout?: boolean): NativeBinding {
   const stale = staleInstalledFiles();
   const installed = stale.length === 0 ? inspectInstalledBinding() : undefined;
   const path = installed?.path;
@@ -82,14 +82,15 @@ function checkNativeBinding(allowDebug: boolean): NativeBinding {
     }
   } else {
     const features = binding.features.length > 0 ? `, ${binding.features.join("+")}` : "";
-    const layout = binding.features.includes("layout")
-      ? `, layout ${layoutEnabled() ? "on" : "off"}`
-      : "";
+    const layoutState =
+      layout !== undefined && binding.features.includes("layout")
+        ? `, layout ${layout ? "on" : "off"}`
+        : "";
     const commit = binding.commit
       ? `, ${binding.commit.slice(0, 10)}${binding.dirty ? " dirty" : ""}`
       : "";
     console.log(
-      `native-dom binding: ${path} (${formatBytes(bytes)}, release${features}${layout}${commit})`
+      `native-dom binding: ${path} (${formatBytes(bytes)}, release${features}${layoutState}${commit})`
     );
   }
   return binding;
@@ -109,15 +110,4 @@ export function debugBindingWarning(binding: NativeBinding): string {
 
 function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-// The binding's features as the run uses them: windows are laid out only when
-// the binding has layout and the run turns it on, as the environments keep
-// layout off by default (see docs/design/defaults.md).
-export function effectiveFeatures(binding: NativeBinding | undefined): string[] {
-  return (binding?.features ?? []).filter((feature) => feature !== "layout" || layoutEnabled());
-}
-
-export function layoutEnabled(): boolean {
-  return (options.env.NATIVE_DOM_LAYOUT ?? process.env.NATIVE_DOM_LAYOUT) === "1" || options.layout;
 }
