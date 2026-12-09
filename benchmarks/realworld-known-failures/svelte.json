@@ -134,10 +134,6 @@
       "tests": ["nested-script-tag (dom)"]
     },
     {
-      "reason": "native-dom bug: an about:blank iframe's contentDocument.readyState is \"interactive\" after insertion, so the test waits for a load event; Chromium 158 reports \"complete\" at once",
-      "tests": ["transition-css-iframe (dom)", "transition-css-iframe (hydrate)"]
-    },
-    {
       "reason": "fails on happy-dom 20.9.0 (harness happy-dom; not the project's DOM): computed colors kept as keywords, namespaces of foreign elements, select and option state, a getter-only window.scrollX, and hydration of their output",
       "doms": ["happy-dom"],
       "tests": [
