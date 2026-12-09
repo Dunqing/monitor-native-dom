@@ -267,6 +267,28 @@ pnpm --filter @native-dom/bench bench:real:setup mui lexical vueuse ariakit mant
 - `ariakit` leaves out `*.jsdom.test` files the same way. Its happy-dom settings need happy-dom 21, so its happy-dom runs use Vitest's built-in environment with the suite's own happy-dom (`ownHappyDom`); 196 tests rely on happy-dom, so it has no jsdom command.
 - `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. happy-dom runs use `@happy-dom/jest-environment`, which `bench:real:install` installs into `$NATIVE_DOM_REALWORLD_ROOT/.happy-dom-jest-install` at the version of the workspace's happy-dom; each Jest suite gets a hard-linked copy with links to its own Jest packages, the environment's peer dependencies. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns of the timed runs are empty; `--own-cost` measures environment time from the profiles instead (see [Own cost](#own-cost)).
 
+### React Hook Form, Radix UI, TipTap and Svelte
+
+These suites are in the extended tier and cover a form library, a headless component library, a rich-text editor and a UI framework's own runtime tests. Each is pinned to a commit and installed with its own lockfile and `--ignore-scripts`.
+
+| Suite             | Repository and commit                      | License | Runs                                                                              | Runner, setup                                               | Environments |
+| ----------------- | ------------------------------------------ | ------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------ |
+| `react-hook-form` | react-hook-form/react-hook-form `6d23cafa` | MIT     | the `Web` Jest project (`TEST_ENV=web`), 134 files, 2012 tests                    | Jest 30.4; jest-fixed-jsdom upstream                        | all three    |
+| `radix-ui`        | radix-ui/primitives `0c576f6a`             | MIT     | the `unit` project, through a config in `realworld-configs`, 51 files, 1204 tests | Vitest 4.1 moved to 5.1.2; jsdom upstream                   | all three    |
+| `tiptap`          | ueberdosis/tiptap `9d52ccb7`               | MIT     | the package tests, 277 files, 2619 tests                                          | Vitest 5.0.5 (vite-plus's `vp test`); happy-dom 21 upstream | all three    |
+| `svelte`          | sveltejs/svelte `a096d546`                 | MIT     | its own tests through a config in `realworld-configs`, 50 files, 8805 tests       | Vitest 4.1 moved to 5.1.2; jsdom upstream (docblocks)       | all three    |
+
+```sh
+pnpm --filter @native-dom/bench bench:real:setup react-hook-form radix-ui tiptap svelte
+```
+
+- `react-hook-form` hoists Jest's packages (`publicHoistPattern`) in the harness copy, so the native-dom and happy-dom Jest environments find their peers under pnpm's isolated layout. Its jsdom runs use the project's own `jest-fixed-jsdom`, jsdom with Node's `fetch`, `Blob` and `FormData`. Of its native-dom failures, eight come from `FormData.append` storing a string for a `Blob` under `@native-dom/jest-environment`, and five dispatch `submit` at a button, which Chromium and native-dom don't propagate to the form.
+- `radix-ui` leaves out the `rsc` project, which runs in node. native-dom supports `inert`, as Chromium does, which two tests written for jsdom don't expect.
+- `tiptap` runs `vitest` itself at the version vite-plus bundles, which the setup script adds to the root with jsdom 27.4 for the jsdom runs. It runs happy-dom with its own happy-dom 21 (`ownHappyDom`). Most of its native-dom failures expect hex colors that CSSOM serializes as `rgb()`. On jsdom, which isn't the project's DOM, 43 tests fail for missing `ClipboardEvent`, `DragEvent` and `DataTransfer` and `androidDelete.test.ts` is excluded for uncaught errors from ProseMirror's `getClientRects` calls.
+- `svelte` runs its runtime, hydration, SSR, CSS and motion suites, which pick jsdom in docblocks upstream, in the harness's environment: the setup script turns those docblocks into a `// native-dom-realworld: dom` marker that the config reads, and the compiler, parser and other suites stay on node, as upstream. The config leaves out `runtime-xhtml`, which pins its own jsdom-based environment, and the `runtime-browser` tests, which drive Playwright's browsers. Most of its native-dom failures are transitions that see the `inert` attribute Svelte sets on outroing elements, which jsdom lacks.
+
+Their known failures are in `benchmarks/realworld-known-failures/<suite>.json`, grouped by reason: Chromium-correct, needs layout, test or environment issue, or native-dom bug, and happy-dom's or jsdom's own failures scoped with `doms`.
+
 ### Applications
 
 The suites above are libraries. The `apps` tier holds large open-source applications, whose tests exercise app code, routing, stores and many components together. They run only when named with `--suite` or selected with `--apps`, so `bench:real`, `--extended` and `--ecosystem` select the same suites as before. The harness clones them at test time; nothing is vendored.

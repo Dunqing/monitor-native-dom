@@ -920,6 +920,69 @@ export const suites: Suite[] = [
       "native-dom": ["pnpm", "exec", "vitest", "run", "--reporter=dot"]
     }
   },
+  {
+    name: "react-hook-form",
+    ecosystem: "react",
+    tier: "extended",
+    runner: "jest",
+    cwd: join(defaultRoot, "react-hook-form"),
+    description: "React Hook Form's web Jest project at 6d23cafa, overriding its default jsdom.",
+    // TEST_ENV=web leaves out the server project, which runs in node.
+    env: Object.fromEntries(domEnvironments.map((dom) => [dom, { TEST_ENV: "web" }])),
+    commands: {
+      ...jestCommands(["--config", "scripts/jest/jest.config.js"]),
+      // The project's own environment: jsdom with Node's fetch, Blob and FormData.
+      jsdom: [
+        "node",
+        "node_modules/jest/bin/jest.js",
+        "--ci",
+        "--testEnvironment",
+        "jest-fixed-jsdom",
+        "--config",
+        "scripts/jest/jest.config.js"
+      ]
+    }
+  },
+  {
+    name: "radix-ui",
+    ecosystem: "react",
+    tier: "extended",
+    cwd: join(defaultRoot, "radix-ui"),
+    description:
+      "Radix UI primitives' unit project at 0c576f6a, moved to Vitest 5, overriding its default jsdom.",
+    commands: realworldConfigCommands()
+  },
+  {
+    name: "tiptap",
+    // Mostly framework-agnostic editor tests, with React and Vue adapter tests.
+    ecosystem: "react",
+    tier: "extended",
+    cwd: join(defaultRoot, "tiptap"),
+    description:
+      "TipTap's package tests at 9d52ccb7 on Vitest 5.0.5 (its vite-plus version), overriding its default happy-dom.",
+    // Its tests are written against happy-dom 21, newer than the harness's.
+    ownHappyDom: true,
+    excludedFiles: [
+      {
+        glob: "packages/core/tests/integration/androidDelete.test.ts",
+        reason:
+          "throws uncaught TypeErrors on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection",
+        doms: ["jsdom"]
+      }
+    ],
+    commands: vitestCommands([])
+  },
+  {
+    name: "svelte",
+    ecosystem: "svelte",
+    tier: "extended",
+    cwd: join(defaultRoot, "svelte"),
+    // The config runs the files that pick jsdom upstream in the harness's environment
+    // and the rest on node, and leaves out runtime-xhtml and the Playwright tests.
+    description:
+      "Svelte's own tests at a096d546, moved to Vitest 5, overriding the jsdom its runtime, hydration, SSR and CSS suites pick.",
+    commands: realworldConfigCommands()
+  },
   // Applications, not libraries: see "Applications" in docs/harness.md.
   {
     name: "gitbutler",
