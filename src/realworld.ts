@@ -12,6 +12,7 @@ import {
   projectRoot
 } from "./realworld-native-dom.js";
 import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
+import { suiteRunner } from "./realworld-runners.js";
 import { type DomEnvironment } from "./realworld-suites.js";
 import { options, selectSuites } from "./realworld-options.js";
 import {
@@ -93,14 +94,11 @@ for (const suite of selectedSuites) {
 
   console.log(`\n${suite.name} [${doms.join(", ")}]`);
   copySuiteConfigs(suite);
+  const runner = suiteRunner(suite);
   const suiteModules = doms.includes("native-dom")
-    ? linkNativeDomForSuite(
-        suite.name,
-        suite.cwd,
-        suite.runner === "jest" ? "jest-environment-node" : "vitest"
-      )
+    ? linkNativeDomForSuite(suite.name, suite.cwd, runner.linkedPackage)
     : undefined;
-  if (suite.runner === "jest" && doms.includes("happy-dom")) {
+  if (runner.linksHappyDomJest && doms.includes("happy-dom")) {
     linkHappyDomJestForSuite(suite.name, suite.cwd);
   }
   for (const file of applicableExcludedFiles(suite)) {
@@ -225,7 +223,9 @@ for (const suite of selectedSuites) {
           ? { acceptedFailures: result.acceptedFailures }
           : {}),
         // Jest reports no environment time; the profile measures it.
-        environmentMs: suite.runner === "jest" ? profile.environmentCpuMs : result.environmentMs,
+        environmentMs: runner.reportsEnvironmentTime
+          ? result.environmentMs
+          : profile.environmentCpuMs,
         ...profile
       });
       console.log(`[${dom}] ${formatOwnCostRun(profile)}`);

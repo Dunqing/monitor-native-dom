@@ -18,6 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { projectRoot } from "./realworld-native-dom.js";
 import { splitOption } from "./cli.js";
 import { suites } from "./realworld-suites.js";
+import { suiteRunner } from "./realworld-runners.js";
 
 type Variant = "base" | "head" | "aa";
 const variants: Variant[] = ["base", "head", "aa"];
@@ -116,13 +117,10 @@ function runOnce(
   warmup: boolean,
   scratch: string
 ): PairedRun {
-  const runner = suites.find((candidate) => candidate.name === suite)?.runner ?? "vitest";
+  const runner = suiteRunner(suites.find((candidate) => candidate.name === suite) ?? {});
   // One module cache per install: Vitest 5's shared default mixes install copies. The A/A
   // run shares the head's, as a second run of the same build would.
-  const cacheArgs =
-    runner === "jest"
-      ? [`--runner-arg=--cacheDirectory=${join(install, "jest-cache", suite)}`]
-      : [`--runner-arg=--fsModuleCachePath=${join(install, "fs-cache", suite)}`];
+  const cacheArgs = [`--runner-arg=${runner.moduleCacheArg(install, suite)}`];
   const json = join(scratch, `${suite}-${variant}-${round}.json`);
   rmSync(json, { force: true });
   const child = spawnSync(
