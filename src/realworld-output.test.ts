@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  countTimeouts,
   hasUnhandledErrors,
   parseTestCounts,
   splitFailedTests,
@@ -115,5 +116,21 @@ describe("stripFailureSuffix", () => {
         [{ test: "form > refreshes", runInPlace: true }]
       )
     ).toEqual({ unexpected: [], accepted: ["src/form.test.ts > form > refreshes"] });
+  });
+});
+
+describe("countTimeouts", () => {
+  it("counts Vitest's and Jest's test and hook timeouts", () => {
+    expect(
+      countTimeouts(
+        [
+          "Error: Test timed out in 5000ms.",
+          "Error: Hook timed out in 10000ms.",
+          'thrown: "Exceeded timeout of 5000 ms for a test.',
+          "AssertionError: expected 1 to be 2"
+        ].join("\n")
+      )
+    ).toBe(3);
+    expect(countTimeouts("AssertionError: expected 1 to be 2")).toBe(0);
   });
 });

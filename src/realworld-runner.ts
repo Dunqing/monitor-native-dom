@@ -20,6 +20,7 @@ import {
 } from "./realworld-native-dom.js";
 import { suiteRunner } from "./realworld-runners.js";
 import {
+  countTimeouts,
   hasUnhandledErrors,
   parseTestCounts,
   splitFailedTests,
@@ -84,6 +85,8 @@ export interface RunResult extends Partial<PeakMemory> {
    * failed count in `tests` includes them.
    */
   acceptedFailures: string[];
+  /** How many tests and hooks timed out, when any did. */
+  timeouts?: number;
   /** The whole output of a failing run, under tmp/realworld. */
   outputFile?: string;
 }
@@ -171,6 +174,9 @@ export function runProfiledSuite(
           failedTests: [...combined.failedTests, ...part.failedTests],
           acceptedFailures: [...combined.acceptedFailures, ...part.acceptedFailures],
           unhandledErrors: combined.unhandledErrors || part.unhandledErrors,
+          ...(combined.timeouts || part.timeouts
+            ? { timeouts: (combined.timeouts ?? 0) + (part.timeouts ?? 0) }
+            : {}),
           environmentError: combined.environmentError ?? part.environmentError,
           // The last failing shard's output, as a failing run reports.
           outputTail:
@@ -285,6 +291,7 @@ export function runSuite(
     ...runtimeProfile,
     outputTail: tail(output, 80),
     unhandledErrors: hasUnhandledErrors(output),
+    ...(countTimeouts(output) > 0 ? { timeouts: countTimeouts(output) } : {}),
     failedTests: failures.unexpected,
     acceptedFailures: failures.accepted,
     outputFile

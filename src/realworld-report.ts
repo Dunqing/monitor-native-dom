@@ -17,13 +17,17 @@ export interface OwnCostRun extends OwnCostProfile {
   index: number;
   wallMs: number;
   environmentMs?: number;
-  /** Tests that failed only under the profiler; the timed runs passed them. */
+  /**
+   * Tests that failed in the profiled run: only under the profiler, or, for a
+   * DOM whose timed runs failed (then `failed`), as they did there.
+   */
   failedTests?: string[];
   /** Known failures that ran in place and failed, as accepted. */
   acceptedFailures?: string[];
   /**
    * The run failed (a crash, unexpected failures with unhandled errors, or a
-   * lost worker profile); its readable profiles are still reported.
+   * lost worker profile), or its DOM's timed runs failed; its readable
+   * profiles are still reported.
    */
   failed?: true;
 }
@@ -77,6 +81,43 @@ export type SuiteSummary = Partial<Record<(typeof summaryMetrics)[number], Summa
 /** Whether a timed run failed: unexpected test failures, or the wrong environment. */
 export function runFailed(result: Pick<RunResult, "exitCode" | "environmentError">): boolean {
   return result.exitCode !== 0 || Boolean(result.environmentError);
+}
+
+/**
+ * Why a failed run leaves its DOM's own cost unmeasurable, or undefined when it
+ * failed only on tests. A run that ran its whole suite and failed some tests
+ * does the same work under the profiler, so a comparison still profiles its
+ * DOM. A run that stopped early or ran the wrong environment would profile
+ * an unknown part of the suite, or another DOM. A timed-out test or hook spends
+ * its timeout in whatever it was waiting on (a busy DOM loop counts as DOM
+ * time) and skips the rest of its hook's tests, so its profile isn't the
+ * suite's work either.
+ */
+export function ownCostSkipReason(
+  result: Pick<
+    RunResult,
+    "exitCode" | "environmentError" | "unhandledErrors" | "failedTests" | "timeouts"
+  >
+): string | undefined {
+  if (result.environmentError) {
+    return "it ran the wrong environment";
+  }
+  if (result.exitCode === null) {
+    return "it was killed by a signal";
+  }
+  if (result.exitCode === 0) {
+    return undefined;
+  }
+  if (result.unhandledErrors) {
+    return "it had unhandled errors";
+  }
+  if (result.failedTests.length === 0) {
+    return "it failed without failing tests (a crash)";
+  }
+  if (result.timeouts) {
+    return `${result.timeouts} test(s) or hook(s) timed out`;
+  }
+  return undefined;
 }
 
 export interface Summary {
