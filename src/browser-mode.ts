@@ -45,8 +45,6 @@ interface BrowserProject {
   name: string;
   /** The checkout under the real-world root (see realworld-repos.json). */
   checkout: string;
-  /** The directory under benchmarks/browser-mode-configs, when it isn't the name. */
-  configs?: string;
   /** Where Vitest runs, relative to the checkout. */
   cwd: string;
   /**
@@ -128,16 +126,7 @@ const projects: BrowserProject[] = [
     config: "vitest.package.config.ts",
     chromiumArgs: ["--project", "browser (chromium)"]
   },
-  baseUiSolid,
-  {
-    // base-ui-solid with nativeDom({ reuseWorkers: true }) (ND_REUSE in its
-    // config), the browser-mode setting packages/vitest/README.md recommends.
-    // Its Chromium mode is base-ui-solid's.
-    ...baseUiSolid,
-    name: "base-ui-solid-reuse",
-    configs: "base-ui-solid",
-    env: { ...baseUiSolid.env, ND_REUSE: "1" }
-  }
+  baseUiSolid
 ];
 
 interface BrowserRun {
@@ -174,12 +163,7 @@ for (const project of options.projects) {
     );
   }
   console.log(`\n${project.name} [${options.modes.join(", ")}]`);
-  const configs = join(
-    projectRoot,
-    "benchmarks",
-    "browser-mode-configs",
-    project.configs ?? project.name
-  );
+  const configs = join(projectRoot, "benchmarks", "browser-mode-configs", project.name);
   for (const file of readdirSync(configs)) {
     copyFileSync(join(configs, file), join(cwd, dirname(project.config), file));
   }
