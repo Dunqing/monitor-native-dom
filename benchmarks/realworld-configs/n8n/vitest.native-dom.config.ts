@@ -25,10 +25,39 @@ const dropSetupListener: Plugin = {
   }
 };
 
+// sanitize-html, which the design system imports, is CommonJS and require()s the ES-module-only
+// htmlparser2. Node allows that, but the vm pools' module loader doesn't, so on a vm pool most
+// files fail at load. On vm pools the design system's import resolves to a module that loads
+// sanitize-html with Node's own require, outside the test file's realm. It takes and returns strings,
+// but there it is one instance per worker, its `instanceof RegExp` checks see the host's RegExp
+// and it finds no `window`; n8n passes it no RegExp and doesn't change its defaults.
+// Pre-bundling it with Vitest's dependency optimizer, as element-web's config does, loads it too,
+// but then files that import Pinia both directly and through @pinia/testing get two copies of it.
+const hostSanitizeHtml: Plugin = {
+  name: "native-dom-realworld:n8n-sanitize-html",
+  enforce: "pre",
+  async resolveId(source, importer) {
+    if (source !== "sanitize-html") return;
+    const resolved = await this.resolve(source, importer, { skipSelf: true });
+    if (resolved) return `\0native-dom-realworld:sanitize-html:${resolved.id.split("?")[0]}`;
+  },
+  load(id) {
+    if (!id.startsWith("\0native-dom-realworld:sanitize-html:")) return;
+    const sanitizeHtml = id.slice("\0native-dom-realworld:sanitize-html:".length);
+    return [
+      // Vitest's vm pools give node:module a createRequire of their own, with their loader.
+      'const { createRequire } = process.getBuiltinModule("node:module");',
+      `const sanitize = createRequire(${JSON.stringify(sanitizeHtml)})(${JSON.stringify(sanitizeHtml)});`,
+      "export default sanitize;",
+      "export const { defaults, simpleTransform } = sanitize;"
+    ].join("\n");
+  }
+};
+
 export default vmPool
   ? {
       ...base,
-      plugins: [...(base.plugins ?? []), dropSetupListener],
+      plugins: [...(base.plugins ?? []), dropSetupListener, hostSanitizeHtml],
       test: {
         ...base.test,
         onUnhandledError(error: { type?: string; name?: string; message?: string }) {
