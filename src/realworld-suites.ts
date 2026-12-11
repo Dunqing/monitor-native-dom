@@ -129,6 +129,14 @@ export const happyDomVitestEnvironment = join(
   "happy-dom-vitest-environment.ts"
 );
 
+export const jsdomVmVitestEnvironment = join(
+  projectRoot,
+  "packages",
+  "bench",
+  "src",
+  "jsdom-vm-vitest-environment.ts"
+);
+
 // Mantine test files left out of every environment, as path regexps under
 // packages/; see the mantine suite's excludedFiles.
 const mantineActFiles = [
@@ -1283,8 +1291,11 @@ export function environmentModule(dom: DomEnvironment): string {
     case "happy-dom":
       return happyDomVitestEnvironment;
     case "jsdom":
-      // Vitest's built-in environment, using the suite's own jsdom.
-      return "jsdom";
+      // Vitest's built-in environment, using the suite's own jsdom; on a vm pool, a wrapper
+      // that adds the Node globals the vm context lacks.
+      return process.argv.some((arg) => /^--pool=vm/.test(arg))
+        ? jsdomVmVitestEnvironment
+        : "jsdom";
     case "turbo-dom":
       // Vitest 5 takes an environment as a name or path; the object form in
       // turbo-dom's README is ignored and leaves the run on node.
