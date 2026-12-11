@@ -33,6 +33,7 @@ import {
 import {
   type OwnCostRun,
   formatOwnCostRun,
+  ownCostSkipReason,
   formatRun,
   printComparison,
   printOwnCost,
@@ -64,10 +65,11 @@ const ownCostRuns: OwnCostRun[] = [];
 const realworldRepos = readRealworldRepos();
 const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
 // A run of one DOM checks correctness and stops at the first failure. A run of
-// several compares them: a DOM that fails drops out of the rest of its suite,
-// and the other DOMs and the later suites still run, so one DOM's failures
-// don't cost the others' timings. The exit code fails either way, and the
-// report marks the failing DOM's summaries (`failing`).
+// several compares them: a DOM that fails drops out of the rest of its suite's
+// timed runs, and the other DOMs and the later suites still run, so one DOM's
+// failures don't cost the others' timings. It still gets its profiled runs
+// when it failed only on tests (see ownCostSkipReason). The exit code fails
+// either way, and the report marks the failing DOM's summaries (`failing`).
 const keepGoing = options.domEnvironments.length > 1;
 
 for (const suite of selectedSuites) {
@@ -131,12 +133,23 @@ for (const suite of selectedSuites) {
   }
 
   const failedDoms = new Set<DomEnvironment>();
-  const dropOut = (dom: DomEnvironment) => {
+  // The DOMs that get no (more) profiled runs, and why.
+  const unprofiled = new Map<DomEnvironment, string>();
+  const dropOut = (dom: DomEnvironment, skipOwnCost: string | undefined) => {
+    const first = !failedDoms.has(dom);
     failedDoms.add(dom);
+    if (skipOwnCost && !unprofiled.has(dom)) {
+      unprofiled.set(dom, skipOwnCost);
+    }
     const others = doms.filter((other) => !failedDoms.has(other));
-    if (keepGoing && others.length > 0) {
+    if (keepGoing && first && others.length > 0) {
+      const ownCost = !options.ownCost
+        ? ""
+        : skipOwnCost
+          ? `, with no profiled run (${skipOwnCost})`
+          : "; it still gets its profiled runs, marked failed";
       console.error(
-        `${suite.name} [${dom}] failed; it drops out of this suite and ${others.join(", ")} keep running`
+        `${suite.name} [${dom}] failed; it drops out of this suite's timed runs${ownCost}, and ${others.join(", ")} keep running`
       );
     }
   };
@@ -155,13 +168,15 @@ for (const suite of selectedSuites) {
       if (!keepGoing) {
         break;
       }
-      dropOut(step.dom);
+      dropOut(step.dom, ownCostSkipReason(result));
     }
   }
 
   // The profiled runs come after the timed ones, so the profiler's overhead
   // stays out of the wall times, and alternate between environments the same
-  // way. A DOM that failed its timed runs gets no profiled run.
+  // way. In a comparison, a DOM that failed its timed runs only on tests still
+  // gets them, marked failed; one that crashed, timed out or ran the wrong
+  // environment doesn't, and neither does one whose profiled run failed.
   for (
     let round = 0;
     options.ownCost && (keepGoing || !process.exitCode) && round < options.ownCostRuns;
@@ -171,9 +186,12 @@ for (const suite of selectedSuites) {
       if (!keepGoing && process.exitCode) {
         break;
       }
-      if (failedDoms.has(dom)) {
+      if (unprofiled.has(dom)) {
         continue;
       }
+      // Its timed runs failed: the profiled run counts the same failing tests,
+      // and is marked failed.
+      const failedTimed = failedDoms.has(dom);
       const directory = join(
         projectRoot,
         "tmp",
@@ -192,9 +210,15 @@ for (const suite of selectedSuites) {
       const profiledFailures =
         result.exitCode !== 0 && !result.environmentError ? result.failedTests : [];
       let failed = false;
-      if (profiledFailures.length > 0 && !result.unhandledErrors) {
+      // A timed-out test distorts the profile as in a timed run.
+      if (failedTimed && ownCostSkipReason(result)) {
+        checkRun(suite, result, `profiled run ${round + 1}`);
+        failed = true;
+      } else if (profiledFailures.length > 0 && !result.unhandledErrors) {
         console.warn(
-          `[${dom}] profiled run ${round + 1}: ${profiledFailures.length} test(s) failed under the profiler; the run still counts:`
+          failedTimed
+            ? `[${dom}] profiled run ${round + 1}: ${profiledFailures.length} test(s) failed, as its timed runs did; the run is marked failed:`
+            : `[${dom}] profiled run ${round + 1}: ${profiledFailures.length} test(s) failed under the profiler; the run still counts:`
         );
         for (const test of profiledFailures) {
           console.warn(`  ${test}`);
@@ -256,7 +280,7 @@ for (const suite of selectedSuites) {
             ? result.environmentMs
             : profile.environmentCpuMs,
           ...profile,
-          ...(failed ? { failed: true } : {})
+          ...(failed || failedTimed ? { failed: true } : {})
         });
         console.log(`[${dom}] ${formatOwnCostRun(profile)}`);
       }
@@ -265,7 +289,11 @@ for (const suite of selectedSuites) {
         if (!keepGoing) {
           break;
         }
-        dropOut(dom);
+        failedDoms.add(dom);
+        unprofiled.set(dom, "its profiled run failed");
+        console.error(
+          `${suite.name} [${dom}]: its profiled run failed; it gets no more profiled runs`
+        );
         continue;
       }
       if (options.keepProfiles) {

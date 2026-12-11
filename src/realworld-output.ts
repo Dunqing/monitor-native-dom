@@ -44,6 +44,18 @@ export function hasUnhandledErrors(output: string): boolean {
 }
 
 /**
+ * The tests and hooks that timed out: Vitest's "Test timed out in 5000ms" and
+ * "Hook timed out in 10000ms", Jest's "Exceeded timeout of 5000 ms for a test".
+ */
+export function countTimeouts(output: string): number {
+  return (
+    output.match(
+      /\b(?:Test|Hook) timed out in \d+ms|\bExceeded timeout of \d+ ms for a (?:test|hook)/g
+    )?.length ?? 0
+  );
+}
+
+/**
  * Splits a run's failing tests, "file > test" names, into the unexpected
  * failures, which fail the run, and the failures of known failures that run in
  * place, which are accepted. Known-failure names leave the file out.
