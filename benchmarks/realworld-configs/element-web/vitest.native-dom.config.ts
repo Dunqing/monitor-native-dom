@@ -49,16 +49,19 @@ const project = (name: string, include: string[], environment: string) => ({
 // domhandler and htmlparser2, which Node allows but the vm pools' module loader doesn't,
 // so on a vm pool every file fails at load. Inlining domhandler, as Vitest's error
 // suggests, doesn't help: the require() comes from an externalized package. Pre-bundling
-// the two packages turns them into ES modules, with React left external. Only on vm
-// pools, so the other pools load them as upstream does.
+// the two packages turns them into ES modules, with React left external. postcss, which
+// sanitize-html requires, stays external too: bundled for the client environment, it
+// gets browser stubs for path and fs and warns on every file. Only on vm pools, so the
+// other pools load them as upstream does.
 const vmPool = process.argv.some((arg) => /^--pool=vm/.test(arg));
 const bundled = { enabled: true, include: ["html-react-parser", "sanitize-html"] };
+const optimizer = { client: { ...bundled, exclude: ["postcss"] }, ssr: bundled };
 
 export default {
   ...base,
   test: {
     ...base.test,
-    ...(vmPool && { deps: { ...base.test!.deps, optimizer: { client: bundled, ssr: bundled } } }),
+    ...(vmPool && { deps: { ...base.test!.deps, optimizer } }),
     projects: [
       project("unit", domFiles, process.env.NATIVE_DOM_REALWORLD_ENVIRONMENT!),
       project("unit-node", nodeFiles, "node")
