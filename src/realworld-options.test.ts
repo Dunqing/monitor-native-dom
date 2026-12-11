@@ -17,4 +17,9 @@ describe("parseArguments", () => {
     expect(parsed).toMatchObject({ json: true, jsonFile: resolve("/tmp/report.json") });
     expect(() => parseArguments(["--json="])).toThrow(/--json= expects/);
   });
+
+  it("turns --pool into a Vitest runner argument and rejects unknown pools", () => {
+    expect(parseArguments(["--pool=vmThreads"]).runnerArgs).toEqual(["--pool=vmThreads"]);
+    expect(() => parseArguments(["--pool=vm"])).toThrow(/--pool expects/);
+  });
 });
