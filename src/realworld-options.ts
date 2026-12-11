@@ -13,6 +13,8 @@ import { type Shard, parseShard } from "./realworld-shard.js";
 import { splitOption } from "./cli.js";
 import { type NativeBinding } from "./realworld-install-check.js";
 
+const vitestPools = ["threads", "forks", "vmThreads", "vmForks"] as const;
+
 export const options = parseArguments(process.argv.slice(2));
 
 export function selectSuites(names: string[]): Suite[] {
@@ -181,6 +183,15 @@ export function parseArguments(args: string[]): {
           throw new Error("--runner-arg expects an argument, as in --runner-arg=--maxWorkers=2");
         }
         parsed.runnerArgs.push(value);
+        break;
+      case "--pool":
+        // Vitest's worker pool for every side of the run; the vm pools make native-dom
+        // run in realm mode (docs/design/realm-mode.md) and run happy-dom and jsdom as
+        // Vitest's own vm pool does.
+        if (!vitestPools.includes(value as (typeof vitestPools)[number])) {
+          throw new Error(`--pool expects one of ${vitestPools.join(", ")}`);
+        }
+        parsed.runnerArgs.push(`--pool=${value}`);
         break;
       case "--shard":
         parsed.shard = parseShard(value);
