@@ -335,7 +335,7 @@ One candidate was not wired up: Apache Superset's frontend (React, Jest 30, abou
 
 `--runner-arg=<argument>` passes one extra argument to the suite's runner, Vitest or Jest, in every run of the invocation (warmups, timed and `--own-cost` runs). Repeat it for several, as in `--runner-arg=--maxWorkers=2 --runner-arg=--logHeapUsage`. The report records them under `runnerArgs`, at the top and on each run.
 
-`--pool=<threads|forks|vmThreads|vmForks>` is `--runner-arg=--pool=<pool>`: it sets Vitest's pool for every side of the run. With `vmThreads` or `vmForks`, native-dom runs in realm mode (`docs/design/realm-mode.md`) and happy-dom and jsdom run on Vitest's vm pool. The sides of a realm comparison are `--dom=native-dom` (default), `--dom=native-dom --pool=vmThreads` (realm), `--dom=happy-dom --pool=vmThreads` and `--dom=jsdom --pool=vmThreads`.
+`--pool=<threads|forks|vmThreads|vmForks>` sets Vitest's pool for every side of the run; the vm pools also copy, in the happy-dom and jsdom environments (`src/vm-pool-globals.ts`), the Node globals the vm context lacks (`BroadcastChannel`, `WritableStream`, ...). With `vmThreads` or `vmForks`, native-dom runs in realm mode (`docs/design/realm-mode.md`) and happy-dom and jsdom run on Vitest's vm pool. The sides of a realm comparison are `--dom=native-dom` (default), `--dom=native-dom --pool=vmThreads` (realm), `--dom=happy-dom --pool=vmThreads` and `--dom=jsdom --pool=vmThreads`.
 
 ### Eligibility sweep
 

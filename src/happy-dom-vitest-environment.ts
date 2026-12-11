@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import type { Environment } from "vitest/runtime";
 import { populateGlobal } from "vitest/runtime";
+import { copyNodeGlobals } from "./vm-pool-globals.js";
 
 const require = createRequire(import.meta.url);
 const happyDomEntry = pathToFileURL(require.resolve("happy-dom")).href;
@@ -9,6 +10,36 @@ const happyDomEntry = pathToFileURL(require.resolve("happy-dom")).href;
 export const environment: Environment = {
   name: "happy-dom-local",
   viteEnvironment: "client",
+  // Vitest's vm pools (--pool=vmThreads) take the window as the test context.
+  async setupVM(options) {
+    const { Window } = (await import(
+      /* @vite-ignore */ happyDomEntry
+    )) as typeof import("happy-dom");
+    const happyDOM = (options as { happyDOM?: HappyDomOptions }).happyDOM ?? {};
+    let win: HappyDomWindow | undefined = new Window({
+      ...happyDOM,
+      console:
+        typeof console !== "undefined" && globalThis.console ? globalThis.console : undefined,
+      url: happyDOM.url || "http://localhost:3000",
+      settings: { ...happyDOM.settings, disableErrorCapturing: true }
+    }) as unknown as HappyDomWindow;
+    win.Buffer = Buffer;
+    if (typeof structuredClone !== "undefined" && !win.structuredClone) {
+      win.structuredClone = structuredClone;
+    }
+    copyNodeGlobals(win);
+    return {
+      getVmContext() {
+        return win as never;
+      },
+      async teardown() {
+        if (win) {
+          await teardownWindow(win);
+        }
+        win = undefined;
+      }
+    };
+  },
   async setup(global, options) {
     const { GlobalWindow, Window } = (await import(
       /* @vite-ignore */ happyDomEntry
