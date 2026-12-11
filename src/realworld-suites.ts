@@ -1096,7 +1096,9 @@ export const suites: Suite[] = [
     tier: "apps",
     cwd: join(defaultRoot, "n8n", "packages", "frontend", "editor-ui"),
     description: "n8n's editor-ui (Vue 3) at 0aa1436b on Vitest 5, overriding its default jsdom.",
-    commands: vitestCommands([]),
+    // vitest.native-dom.config.ts, from benchmarks/realworld-configs, moves the shared setup's
+    // per-file process listener to the root config on vm pools.
+    commands: vitestCommands(["--config", "vitest.native-dom.config.ts"]),
     excludedFiles: [
       {
         glob: "src/features/workflows/canvas/components/Canvas.test.ts",
@@ -1234,8 +1236,9 @@ function realworldConfigCommands(
   return Object.fromEntries([...doms, "turbo-dom"].map((dom) => [dom, command]));
 }
 
+// args: paths and other Vitest options, after --environment.
 function vitestCommands(
-  paths: string[],
+  args: string[],
   doms: DomEnvironment[] = domEnvironments
 ): Partial<Record<DomEnvironment, string[]>> {
   const command = (environment: string) => [
@@ -1245,7 +1248,7 @@ function vitestCommands(
     "run",
     "--environment",
     environment,
-    ...paths,
+    ...args,
     "--reporter=dot"
   ];
   return Object.fromEntries(
