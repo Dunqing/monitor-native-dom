@@ -1,5 +1,11 @@
 // Copied into n8n's packages/frontend/editor-ui at 0aa1436b by the real-world harness. The same
 // config as upstream's, except on Vitest's vm pools (below).
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
 import type { Plugin } from "vite";
 
 import base from "./vitest.config.mts";
@@ -27,37 +33,86 @@ const dropSetupListener: Plugin = {
 
 // sanitize-html, which the design system imports, is CommonJS and require()s the ES-module-only
 // htmlparser2. Node allows that, but the vm pools' module loader doesn't, so on a vm pool most
-// files fail at load. On vm pools the design system's import resolves to a module that loads
-// sanitize-html with Node's own require, outside the test file's realm. It takes and returns strings,
-// but there it is one instance per worker, its `instanceof RegExp` checks see the host's RegExp
-// and it finds no `window`; n8n passes it no RegExp and doesn't change its defaults.
-// Pre-bundling it with Vitest's dependency optimizer, as element-web's config does, loads it too,
-// but then files that import Pinia both directly and through @pinia/testing get two copies of it.
-const hostSanitizeHtml: Plugin = {
+// files fail at load. On vm pools the design system's import resolves to sanitize-html bundled
+// with its dependencies into one ES module, so each test file evaluates its own copy as on other
+// pools. Vite's Rolldown builds it each time the config loads (about 0.2 s) into a file named by
+// its content. Vitest's dependency optimizer, which element-web's config uses, loads it too, but
+// gives files that import Pinia both directly and through @pinia/testing two copies of Pinia.
+const designSystem = join(import.meta.dirname, "..", "@n8n", "design-system", "package.json");
+
+async function bundledSanitizeHtml(entry: string): Promise<string> {
+  const require = createRequire(import.meta.url);
+  const rolldown = (await import(
+    pathToFileURL(createRequire(require.resolve("vite")).resolve("rolldown")).href
+  )) as typeof import("rolldown");
+  const input = "\0sanitize-html-entry";
+  const build = await rolldown.rolldown({
+    input,
+    platform: "node",
+    logLevel: "silent",
+    plugins: [
+      {
+        name: "sanitize-html-entry",
+        resolveId: (id) => (id === input ? id : undefined),
+        load: (id) =>
+          id === input
+            ? [
+                `import sanitize from ${JSON.stringify(entry)};`,
+                "export default sanitize;",
+                "export const { defaults, simpleTransform } = sanitize;"
+              ].join("\n")
+            : undefined
+      }
+    ]
+  });
+  let output;
+  try {
+    ({ output } = await build.generate({ format: "esm" }));
+  } finally {
+    await build.close();
+  }
+  // Only the one chunk is written; a dynamic import in a dependency would split the bundle.
+  if (output.length !== 1) throw new Error(`sanitize-html bundled into ${output.length} chunks`);
+  const code = output[0].code;
+  const hash = createHash("sha256").update(code).digest("hex").slice(0, 16);
+  const directory = join(import.meta.dirname, "node_modules", ".cache", "native-dom-realworld");
+  const bundle = join(directory, `sanitize-html-${hash}.mjs`);
+  if (!existsSync(bundle)) {
+    mkdirSync(directory, { recursive: true });
+    const temporary = `${bundle}.${process.pid}`;
+    writeFileSync(temporary, code);
+    renameSync(temporary, bundle);
+  }
+  return bundle;
+}
+
+const sanitizeHtmlEntry = vmPool
+  ? realpathSync(createRequire(designSystem).resolve("sanitize-html"))
+  : undefined;
+const sanitizeHtml = sanitizeHtmlEntry ? await bundledSanitizeHtml(sanitizeHtmlEntry) : undefined;
+function realpath(path: string): string | undefined {
+  try {
+    return realpathSync(path);
+  } catch {
+    return undefined;
+  }
+}
+
+const bundleSanitizeHtml: Plugin = {
   name: "native-dom-realworld:n8n-sanitize-html",
   enforce: "pre",
   async resolveId(source, importer) {
     if (source !== "sanitize-html") return;
+    // Only importers that would get the design system's copy.
     const resolved = await this.resolve(source, importer, { skipSelf: true });
-    if (resolved) return `\0native-dom-realworld:sanitize-html:${resolved.id.split("?")[0]}`;
-  },
-  load(id) {
-    if (!id.startsWith("\0native-dom-realworld:sanitize-html:")) return;
-    const sanitizeHtml = id.slice("\0native-dom-realworld:sanitize-html:".length);
-    return [
-      // Vitest's vm pools give node:module a createRequire of their own, with their loader.
-      'const { createRequire } = process.getBuiltinModule("node:module");',
-      `const sanitize = createRequire(${JSON.stringify(sanitizeHtml)})(${JSON.stringify(sanitizeHtml)});`,
-      "export default sanitize;",
-      "export const { defaults, simpleTransform } = sanitize;"
-    ].join("\n");
+    if (resolved && realpath(resolved.id.split("?")[0]) === sanitizeHtmlEntry) return sanitizeHtml;
   }
 };
 
 export default vmPool
   ? {
       ...base,
-      plugins: [...(base.plugins ?? []), dropSetupListener, hostSanitizeHtml],
+      plugins: [...(base.plugins ?? []), dropSetupListener, bundleSanitizeHtml],
       test: {
         ...base.test,
         onUnhandledError(error: { type?: string; name?: string; message?: string }) {
