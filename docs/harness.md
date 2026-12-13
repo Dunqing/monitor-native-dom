@@ -168,7 +168,7 @@ When a process loads `@native-dom/runtime`, a module load hook hands the runtime
 
 ```sh
 pnpm --filter @native-dom/bench bench:real:setup vuetify bits-ui umbraco-ui bootstrap preact vueuse-browser base-ui-solid
-(cd packages/native-core && pnpm exec napi build --platform --release --features layout)
+pnpm --filter @native-dom/native-core build:native
 pnpm -r --filter @native-dom/runtime --filter @native-dom/vitest build
 pnpm --filter @native-dom/bench bench:real:install
 pnpm --filter @native-dom/bench bench:browser -- --project=preact,vueuse --mode=native-dom,chromium
@@ -385,7 +385,7 @@ The file is one JSON object:
 - `node`: the Node version, such as `v22.23.5`.
 - `binding`: `profile` (`release`), `features` (such as `["stylo"]`), `layout` (whether the build has the layout feature), `bytes`, `md5` of the `.node` file, and `build`, the command that built it.
 - `ownCost`: `method` (rounds, timed and profiled runs per side, and the commands, as in [Own cost](#own-cost)), and `suites`, keyed by harness suite name. Each suite has `nativeMs`, `happyMs` and `jsdomMs` (`null` where the suite has no such environment), the `happyNative` and `jsdomNative` ratios, `nativeParts` (`envMs`, `domCpuMs` and the profiled runs' `domCpuMinMs` and `domCpuMaxMs`), `aa` (the native-dom A/A control: `nativeMs` on a second install copy, and `spreadPct`, its difference from `nativeMs` in percent), `rounds`, `timedRunsPerSide`, `profiledRunsPerSide`, and `allRunsPassed`.
-- `browserMode`: `method`, `binding` (browser mode needs a build with `--features layout`), `suitePins`, and `suites` (`vuetify`, `bits-ui`), each with `nativeMs` (`@native-dom/vitest/browser`), `chromiumMs` (the project's own browser project on Playwright's Chromium), `ratio` (Chromium over native-dom), `aa` as above (with its own `ratio`), `peakPssMB` per side, and `runs` (wall, peak PSS and pass counts of each run). `suites` times the files that pass on both sides; `fullProject` has the same fields for the whole browser project.
+- `browserMode`: `method`, `binding` (browser mode needs a build with layout, the default), `suitePins`, and `suites` (`vuetify`, `bits-ui`), each with `nativeMs` (`@native-dom/vitest/browser`), `chromiumMs` (the project's own browser project on Playwright's Chromium), `ratio` (Chromium over native-dom), `aa` as above (with its own `ratio`), `peakPssMB` per side, and `runs` (wall, peak PSS and pass counts of each run). `suites` times the files that pass on both sides; `fullProject` has the same fields for the whole browser project.
 - `peakPss`: `method`, and `suites`, each with `nativeMB`, `happyMB`, `jsdomMB`, `aa`, `runsMB` (every run), and an optional `note`: the peak PSS of the harness process tree over one run.
 - `reused`: numbers taken from another measurement, each with the commit and method it was measured with.
 - `pending`: what this file does not cover yet, and which task will add it.

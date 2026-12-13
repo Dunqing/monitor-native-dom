@@ -11,7 +11,7 @@
 //
 // Set the checkouts up with bench:real:setup (their dirs are the project names,
 // and vueuse-browser for VueUse) and install native-dom with a binding built
-// with --features layout. The configs in benchmarks/browser-mode-configs are
+// with layout (the default build). The configs in benchmarks/browser-mode-configs are
 // copied into each checkout before its runs.
 import { spawnSync } from "node:child_process";
 import {
@@ -307,7 +307,7 @@ function checkBinding(): NativeBinding {
   const binding = checkNativeBinding(options.allowDebugBinding);
   if (!binding.features.includes("layout")) {
     console.error(
-      `${binding.path} has no layout feature; browser mode needs one: (cd packages/native-core && pnpm exec napi build --platform --release --features layout), then reinstall`
+      `${binding.path} has no layout feature; browser mode needs one: pnpm --filter @native-dom/native-core build:native, then reinstall`
     );
     process.exit(1);
   }
