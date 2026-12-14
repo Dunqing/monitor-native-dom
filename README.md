@@ -98,16 +98,21 @@ gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/compare.yml/di
 ```
 
 Each suite or browser-mode project gets its own runner. The runner installs the packed build twice;
-the second install is the A/A control. It then runs rounds that rotate between the two installs, as
-[compare-plan.json](benchmarks/compare-plan.json) sets, with a warmup per install
-(`pnpm compare`). Suites record wall time, peak PSS and own cost for every DOM, and browser-mode
-projects record native-dom against the project's Chromium. The summary job prints the tables
-(`pnpm compare:summary`) with an A/A column for each entry: a gap smaller than that column is a tie.
+the second install is the A/A control. `pnpm compare` warms up each side, then rotates their order
+for the rounds in [compare-plan.json](benchmarks/compare-plan.json). Suites record wall time, peak
+PSS and own cost for every DOM. Browser projects compare native-dom on `threads` with Chromium.
+
+Every Vitest comparison also runs native-dom with the installed package's `realmPool()`, even when
+the project specifies another pool. This side has its own module cache and uses the same test
+filters as the baseline. Jest has no Vitest pool. `pnpm compare:summary` shows a separate
+`realmPool` row against the same reference runs. The A/A column compares only the two baseline
+installs, not different pools: a gap smaller than that column is a tie.
 Shared runners are noisier than a quiet machine, and the A/A column shows by how much.
 
-A full run is about 21 runner-hours on 4-vCPU runners, and about 4 hours of wall time, bounded by
-n8n, which runs one round without own cost to stay under GitHub's 6-hour job limit. Runners are
-free for public repositories. On private 2-vCPU, 7 GB runners n8n and Mattermost run out of memory.
+Before adding the realm side, a full run took about 21 runner-hours on 4-vCPU runners and about
+4 hours of wall time, bounded by n8n. It runs one round without own cost to stay under GitHub's
+6-hour job limit. Runners are free for public repositories. On private 2-vCPU, 7 GB runners n8n
+and Mattermost run out of memory.
 
 While native-dom is private, both workflows need a `NATIVE_DOM_TOKEN` secret: a fine-grained token
 with read access to native-dom's contents. The packed build passes between jobs through the cache,

@@ -61,7 +61,7 @@ export function median(values: number[]): number | undefined {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
-const fileName = /^(suite|browser)-(.+)-(main|aa|chromium)-(\d+)\.json$/;
+const fileName = /^(suite|browser)-(.+)-(main|aa|chromium|realm)-(\d+)\.json$/;
 
 export function summarize(dir: string): EntrySummary[] {
   type Acc = {
@@ -124,7 +124,7 @@ export function summarize(dir: string): EntrySummary[] {
       const environment = "dom" in run ? run.dom : run.mode;
       const acc = accFor(environment);
       acc.rounds.add(round);
-      if (run.exitCode) acc.failed++;
+      if (run.exitCode !== 0) acc.failed++;
       acc.wall.push(run.wallMs);
       if (run.peakPssMB != null) acc.pss.push(run.peakPssMB);
       if ("environmentMs" in run && run.environmentMs) acc.env.push(run.environmentMs);
@@ -184,36 +184,56 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
     );
     for (const entry of suites) {
       const main = entry.sides.main ?? {};
-      const native = main["native-dom"];
       const happy = main["happy-dom"];
       const jsdom = main.jsdom;
-      const aa = entry.sides.aa?.["native-dom"];
-      const failed = Object.values(entry.sides)
-        .flatMap((side) => Object.values(side))
-        .reduce((sum, m) => sum + m.failedRuns, 0);
-      lines.push(
-        `| ${entry.name} | ${seconds(native?.ownCostMs)} | ${ratio(happy?.ownCostMs, native?.ownCostMs)} | ${ratio(jsdom?.ownCostMs, native?.ownCostMs)} | ${seconds(native?.wallMs)} | ${ratio(happy?.wallMs, native?.wallMs)} | ${ratio(jsdom?.wallMs, native?.wallMs)} | ${mb(native?.peakPssMB)} / ${mb(happy?.peakPssMB)} / ${mb(jsdom?.peakPssMB)} | ${percent(aa?.wallMs, native?.wallMs)}, ${percent(aa?.peakPssMB, native?.peakPssMB)} | ${failed} |`
-      );
+      for (const { label, native, control, failures } of nativeRows(entry)) {
+        lines.push(
+          `| ${label} | ${seconds(native?.ownCostMs)} | ${ratio(happy?.ownCostMs, native?.ownCostMs)} | ${ratio(jsdom?.ownCostMs, native?.ownCostMs)} | ${seconds(native?.wallMs)} | ${ratio(happy?.wallMs, native?.wallMs)} | ${ratio(jsdom?.wallMs, native?.wallMs)} | ${mb(native?.peakPssMB)} / ${mb(happy?.peakPssMB)} / ${mb(jsdom?.peakPssMB)} | ${control} | ${failures} |`
+        );
+      }
     }
     lines.push("");
   }
   if (projects.length) {
     lines.push(
-      "| Project | Tests | native-dom | Chromium | Speed | Peak PSS MB, native-dom / Chromium | A/A wall, PSS | Failed runs |",
+      "| Project | Passed, native-dom / Chromium | native-dom | Chromium | Speed | Peak PSS MB, native-dom / Chromium | A/A wall, PSS | Failed runs |",
       "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |"
     );
     for (const entry of projects) {
-      const native = entry.sides.main?.["native-dom"];
       const chromium = entry.sides.chromium?.chromium;
-      const aa = entry.sides.aa?.["native-dom"];
-      const failed = [native, chromium, aa].reduce((sum, m) => sum + (m?.failedRuns ?? 0), 0);
-      lines.push(
-        `| ${entry.name} | ${native?.passed ?? "–"} | ${seconds(native?.wallMs)} | ${seconds(chromium?.wallMs)} | ${ratio(chromium?.wallMs, native?.wallMs).replace(/x$/, "")} | ${mb(native?.peakPssMB)} / ${mb(chromium?.peakPssMB)} | ${percent(aa?.wallMs, native?.wallMs)}, ${percent(aa?.peakPssMB, native?.peakPssMB)} | ${failed} |`
-      );
+      for (const { label, native, control, failures } of nativeRows(entry)) {
+        lines.push(
+          `| ${label} | ${native?.passed ?? "–"} / ${chromium?.passed ?? "–"} | ${seconds(native?.wallMs)} | ${seconds(chromium?.wallMs)} | ${ratio(chromium?.wallMs, native?.wallMs)} | ${mb(native?.peakPssMB)} / ${mb(chromium?.peakPssMB)} | ${control} | ${failures} |`
+        );
+      }
     }
     lines.push("");
   }
   return lines.join("\n");
+}
+
+function* nativeRows(entry: EntrySummary) {
+  const native = entry.sides.main?.["native-dom"];
+  const aa = entry.sides.aa?.["native-dom"];
+  const realm = entry.sides.realm?.["native-dom"];
+  const baseline = entry.kind === "browser" ? "threads" : "project pool";
+  const comparisonFailures =
+    (entry.sides.chromium?.chromium?.failedRuns ?? 0) +
+    (entry.sides.main?.["happy-dom"]?.failedRuns ?? 0) +
+    (entry.sides.main?.jsdom?.failedRuns ?? 0);
+  yield {
+    label: realm ? `${entry.name} (${baseline})` : entry.name,
+    native,
+    control: `${percent(aa?.wallMs, native?.wallMs)}, ${percent(aa?.peakPssMB, native?.peakPssMB)}`,
+    failures: comparisonFailures + (native?.failedRuns ?? 0) + (aa?.failedRuns ?? 0)
+  };
+  if (realm)
+    yield {
+      label: `${entry.name} (realmPool)`,
+      native: realm,
+      control: "–",
+      failures: comparisonFailures + realm.failedRuns
+    };
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()!)) {

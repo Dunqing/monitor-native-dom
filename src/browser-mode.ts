@@ -38,6 +38,7 @@ import { type NativeBinding, checkNativeBinding } from "./realworld-install-chec
 import { parseEnv, threadEnv } from "./realworld-env.js";
 import { type PeakMemory, pssIntervalMs, startPeakMemorySampler } from "./realworld-memory.js";
 import { splitOption } from "./cli.js";
+import { realmArgs } from "./compare-pool.js";
 import { type Shard, parseShard, shardArgument } from "./realworld-shard.js";
 import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
 
@@ -134,6 +135,7 @@ const projects: BrowserProject[] = [
 interface BrowserRun extends Partial<PeakMemory> {
   project: string;
   mode: Mode;
+  pool?: string;
   index: number;
   exitCode: number | null;
   wallMs: number;
@@ -144,6 +146,7 @@ interface BrowserRun extends Partial<PeakMemory> {
 }
 
 const options = parseArguments(process.argv.slice(2));
+const pool = options.env.ND_COMPARE_POOL;
 const repos = readRealworldRepos();
 const binding = options.modes.includes("native-dom") ? checkBinding() : undefined;
 const runs: BrowserRun[] = [];
@@ -174,7 +177,7 @@ for (const project of options.projects) {
   }
   const browserPackage = options.modes.includes("native-dom")
     ? join(
-        linkNativeDomForSuite(`browser-${project.name}`, cwd, [
+        linkNativeDomForSuite(`browser-${pool === "realm" ? "realm-" : ""}${project.name}`, cwd, [
           "vitest",
           "@vitest/browser-playwright",
           "@vitest/browser"
@@ -237,7 +240,7 @@ function runProject(
   if (!vitest) {
     throw new Error(`Could not find vitest from ${cwd}`);
   }
-  const args = [
+  let args = [
     join(vitest, "vitest.mjs"),
     "run",
     ...(mode === "chromium" ? project.chromiumArgs : ["--config", project.config]),
@@ -252,7 +255,13 @@ function runProject(
   if (mode === "native-dom") {
     env.ND_BROWSER_PACKAGE = browserPackage;
     // One module cache per install: Vitest 5's shared default mixes install copies.
-    env.ND_FS_CACHE = join(nativeDomInstallRoot, "fs-cache", project.name);
+    env.ND_FS_CACHE = join(
+      nativeDomInstallRoot,
+      "fs-cache",
+      pool === "realm" ? `realm-${project.name}` : project.name
+    );
+    if (pool === "realm") args = realmArgs(cwd, args, browserPackage!);
+    if (pool === "threads") args.push("--pool=threads");
   } else if (options.playwrightBrowsers) {
     env.PLAYWRIGHT_BROWSERS_PATH = linkPlaywrightBrowsers(cwd, options.playwrightBrowsers);
   }
@@ -270,11 +279,15 @@ function runProject(
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   const directory = join(projectRoot, "tmp", "browser-mode");
   mkdirSync(directory, { recursive: true });
-  const outputFile = join(directory, `${project.name}-${mode}-${index}.log`);
+  const outputFile = join(
+    directory,
+    `${project.name}-${mode}-${pool ? `${pool}-` : ""}${index}.log`
+  );
   writeFileSync(outputFile, output);
   return {
     project: project.name,
     mode,
+    pool: mode === "native-dom" ? pool : undefined,
     index,
     exitCode: result.status,
     wallMs,

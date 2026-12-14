@@ -53,7 +53,7 @@ const project = (name: string, include: string[], environment: string) => ({
 // sanitize-html requires, stays external too: bundled for the client environment, it
 // gets browser stubs for path and fs and warns on every file. Only on vm pools, so the
 // other pools load them as upstream does.
-const vmPool = process.argv.some((arg) => /^--pool=vm/.test(arg));
+const vmPool = process.env.ND_COMPARE_POOL === "realm" || process.argv.some((arg) => /^--pool=vm/.test(arg));
 const bundled = { enabled: true, include: ["html-react-parser", "sanitize-html"] };
 const optimizer = { client: { ...bundled, exclude: ["postcss"] }, ssr: bundled };
 
