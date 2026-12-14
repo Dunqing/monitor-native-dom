@@ -156,6 +156,10 @@ The summary separates four questions:
   project-pool reference runs. This measures the DOM and worker strategy together, not just DOM speed.
 - **Browser mode:** native-dom on `threads` and `realmPool()` each run against the project's
   Chromium configuration with [project-specific adaptations](src/browser-mode.ts) and common exclusions.
+  VueUse's timed comparison excludes the IndexedDB integration and WebSocket fake-timer test files
+  in all three modes. The standalone `bench:browser` command still runs those files. For regular
+  suites, the benchmark applies the union of applicable known-failure names to all sides; entries
+  marked `runInPlace` still run and can make a comparison invalid.
 
 `pnpm benchmark` uses a separate module or Jest cache for each side and the same suite-wide
 known-failure filters for warmup and measurement. Vitest's results cache is disabled so earlier

@@ -57,9 +57,13 @@ interface BrowserProject {
   config: string;
   /** Arguments that select the project's own Chromium browser project. */
   chromiumArgs: string[];
+  /** Optional wrapper for applying exclusions to an inline Vitest project. */
+  chromiumBenchmarkConfig?: string;
   env?: Record<string, string>;
   /** Files left out in every mode, with why. */
   excludedFiles?: { glob: string; reason: string }[];
+  /** Exclusions shared by timed modes, but still exercised by standalone compatibility runs. */
+  benchmarkExcludedFiles?: { glob: string; reason: string }[];
 }
 
 const baseUiSolid: BrowserProject = {
@@ -129,7 +133,19 @@ const projects: BrowserProject[] = [
     checkout: "vueuse-browser",
     cwd: ".",
     config: "vitest.package.config.ts",
-    chromiumArgs: ["--project", "browser (chromium)"]
+    chromiumArgs: ["--project", "browser (chromium)"],
+    chromiumBenchmarkConfig: "vitest.chromium-benchmark.config.ts",
+    benchmarkExcludedFiles: [
+      {
+        glob: "packages/integrations/useIDBKeyval/index.browser.test.ts",
+        reason: "requires IndexedDB, which native-dom does not implement"
+      },
+      {
+        glob: "packages/core/useWebSocket/index.browser.test.ts",
+        reason:
+          "the shared fake timers return browser timer IDs, but Node's Undici WebSocket calls unref() on them"
+      }
+    ]
   },
   baseUiSolid
 ];
@@ -152,6 +168,10 @@ const options = parseArguments(process.argv.slice(2));
 const pool = options.env.ND_COMPARE_POOL;
 const repos = readRealworldRepos();
 const binding = options.modes.includes("native-dom") ? checkBinding() : undefined;
+const excludedFiles = (project: BrowserProject) => [
+  ...(project.excludedFiles ?? []),
+  ...(pool ? (project.benchmarkExcludedFiles ?? []) : [])
+];
 const runs: BrowserRun[] = [];
 const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
 
@@ -175,7 +195,7 @@ for (const project of options.projects) {
   for (const file of readdirSync(configs)) {
     copyFileSync(join(configs, file), join(cwd, dirname(project.config), file));
   }
-  for (const file of project.excludedFiles ?? []) {
+  for (const file of excludedFiles(project)) {
     console.log(`  excluded in every mode: ${file.glob} (${file.reason})`);
   }
   const browserPackage = options.modes.includes("native-dom")
@@ -243,11 +263,15 @@ function runProject(
   if (!vitest) {
     throw new Error(`Could not find vitest from ${cwd}`);
   }
+  const chromiumConfig = pool && mode === "chromium" ? project.chromiumBenchmarkConfig : undefined;
+  const excludes = excludedFiles(project).map((file) => file.glob);
   let args = [
     join(vitest, "vitest.mjs"),
     "run",
     ...(mode === "chromium" ? project.chromiumArgs : ["--config", project.config]),
-    ...(project.excludedFiles ?? []).flatMap((file) => ["--exclude", file.glob]),
+    ...(chromiumConfig
+      ? ["--config", chromiumConfig]
+      : excludes.flatMap((glob) => ["--exclude", glob])),
     ...[shardArgument(options.shard)].filter((arg) => arg !== undefined)
   ];
   const env: Record<string, string | undefined> = {
@@ -255,6 +279,7 @@ function runProject(
     ...project.env,
     ...options.env
   };
+  if (chromiumConfig) env.ND_BENCHMARK_EXCLUDES = JSON.stringify(excludes);
   if (pool) {
     args.push(
       "--no-cache",
