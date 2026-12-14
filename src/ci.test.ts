@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { browserProjects, matrix } from "./ci-matrix.js";
-import { extractReport, markdown, summarizeJob } from "./ci-summary.js";
+import { extractReport, markdown, summarizeJob } from "./compatibility-summary.js";
 
 describe("ci-matrix", () => {
   it("finds every browser-mode project with its checkout", () => {
@@ -27,7 +27,7 @@ describe("ci-matrix", () => {
   });
 });
 
-describe("ci-summary", () => {
+describe("compatibility-summary", () => {
   it("reads the report after bench:browser's progress lines", () => {
     expect(extractReport('preact [native-dom]\n  run 1\n{\n  "runs": []\n}\n')).toEqual({
       runs: []

@@ -19,7 +19,7 @@ import {
   suiteInstallPath
 } from "./realworld-native-dom.js";
 import { suiteRunner } from "./realworld-runners.js";
-import { realmArgs } from "./compare-pool.js";
+import { realmArgs } from "./benchmark-pool.js";
 import {
   countTimeouts,
   hasUnhandledErrors,

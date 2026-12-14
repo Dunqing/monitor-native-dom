@@ -38,7 +38,7 @@ import { type NativeBinding, checkNativeBinding } from "./realworld-install-chec
 import { parseEnv, threadEnv } from "./realworld-env.js";
 import { type PeakMemory, pssIntervalMs, startPeakMemorySampler } from "./realworld-memory.js";
 import { splitOption } from "./cli.js";
-import { realmArgs } from "./compare-pool.js";
+import { realmArgs } from "./benchmark-pool.js";
 import { type Shard, parseShard, shardArgument } from "./realworld-shard.js";
 import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
 
@@ -257,7 +257,7 @@ function runProject(
     args.push(
       "--no-cache",
       "--reporter=default",
-      `--reporter=${join(projectRoot, "src", "compare-reporter.ts")}`
+      `--reporter=${join(projectRoot, "src", "benchmark-reporter.ts")}`
     );
     if (mode === "chromium")
       args.push(

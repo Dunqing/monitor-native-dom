@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { BrowserRun } from "./browser-mode.js";
-import type { ComparisonPlan } from "./compare.js";
+import type { BenchmarkPlan } from "./benchmark.js";
 import type { NativeBinding } from "./realworld-install-check.js";
 import type { OwnCostRun } from "./realworld-report.js";
 import type { RunResult } from "./realworld-runner.js";
@@ -34,7 +34,7 @@ export interface EntrySummary {
   kind: "suite" | "browser";
   name: string;
   sides: Record<string, Record<string, Measure>>;
-  plan?: ComparisonPlan;
+  plan?: BenchmarkPlan;
   binding?: { commit?: string };
   invalidArtifacts?: string[];
 }
@@ -80,7 +80,7 @@ function sameWorkload(timed: RunResult["workload"], profiled: OwnCostRun["worklo
   );
 }
 
-function profileCost(timed: Sample[], name: string, side: string, plan?: ComparisonPlan) {
+function profileCost(timed: Sample[], name: string, side: string, plan?: BenchmarkPlan) {
   const expected = plan?.sides.find((item) => item.side === side)?.ownCostRuns;
   if (expected === 0 || !timed.length) return {};
   const setup: number[] = [];
@@ -222,7 +222,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
 const fileName =
   /^(suite|browser)-(.+?)-(?:plan|(main|aa|chromium|realm|happy-dom|jsdom|vm-native-dom|vm-happy-dom|vm-jsdom)-(\d+))\.json$/;
 
-function validPlan(plan: ComparisonPlan) {
+function validPlan(plan: BenchmarkPlan) {
   return (
     (plan.runner === "vitest" || plan.runner === "jest") &&
     Number.isSafeInteger(plan.rounds) &&
@@ -343,23 +343,22 @@ function issues(native: Measure | undefined, other: Measure | undefined, samePoo
 }
 
 const seconds = (ms?: number) => (ms === undefined ? "–" : `${(ms / 1000).toFixed(2)} s`);
-const wall = (value?: Measure) =>
-  seconds(value?.wallMs) +
-  (value?.wallRangeMs
-    ? ` [${value.wallRangeMs.map((ms) => (ms / 1000).toFixed(2)).join("–")}]`
-    : "");
+const range = (value?: Measure) =>
+  value?.wallRangeMs?.map((ms) => (ms / 1000).toFixed(2)).join("–") ?? "–";
 const ratio = (other?: number, native?: number) =>
   !other || !native ? "–" : `${(other / native).toFixed(2)}x`;
 const percent = (aa?: number, main?: number) =>
   !aa || !main ? "–" : `${(((aa - main) / main) * 100).toFixed(1)}%`;
 
 export function markdown(entries: EntrySummary[], commit?: string): string {
+  const project = entries.length === 1 ? `${entries[0].name} · ${entries[0].kind}` : "Benchmarks";
   const lines = [
-    `## Benchmarks${commit ? ` at \`${commit.slice(0, 7)}\`` : ""}`,
+    `## ${project}${commit ? ` at \`${commit.slice(0, 7)}\`` : ""}`,
     "",
-    "Wall = median [min–max] in seconds. Ratios = reference ÷ native-dom. A/A compares baseline installs only. A single round cannot show variability.",
+    "Median wall time. **Speed = reference ÷ native-dom**. Above 1× favors native-dom. A dash means no valid comparison.",
     ""
   ];
+  if (!entries.length) lines.push("No benchmark reports found.", "");
   for (const entry of entries) {
     for (const file of entry.invalidArtifacts ?? [])
       lines.push(`Ignored invalid artifact: \`${file}\`.`, "");
@@ -371,6 +370,8 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
     ["browser", "Browser mode vs Chromium"]
   ] as const) {
     const rows: string[] = [];
+    const timing: string[] = [];
+    const resources: string[] = [];
     for (const entry of entries) {
       const browser = entry.kind === "browser";
       if (browser !== (group === "browser")) continue;
@@ -396,21 +397,18 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
           const speed = reasons.length ? "–" : ratio(other?.wallMs, native?.wallMs);
           const cost = reasons.length ? "–" : ratio(other?.ownCostMs, native?.ownCostMs);
           if (native?.invalidProfile || other?.invalidProfile) reasons.push("invalid CPU profile");
-          const cells = [
-            `${entry.name} (${label})`,
-            ref,
-            `${plan?.rounds ?? "?"}${plan?.warmup === false ? " no warmup" : ""}`,
-            `${native?.passed ?? "–"} / ${other?.passed ?? "–"}`,
-            wall(native),
-            wall(other),
-            speed,
-            `${seconds(native?.ownCostMs)} / ${seconds(other?.ownCostMs)}`,
-            cost,
-            `${native?.peakPssMB?.toFixed(0) ?? "–"} / ${other?.peakPssMB?.toFixed(0) ?? "–"}`,
-            control,
-            reasons.join(", ") || "OK"
-          ];
-          rows.push(`| ${cells.join(" | ")} |`);
+          const pair = `| ${entry.name} (${label}) | ${ref} |`;
+          const status = reasons.join(", ") || "OK";
+          const rounds = `${plan?.rounds ?? "?"}${plan?.warmup === false ? " no warmup" : ""}`;
+          rows.push(
+            `${pair} ${seconds(native?.wallMs)} | ${seconds(other?.wallMs)} | ${speed} | ${status} |`
+          );
+          timing.push(
+            `${pair} ${rounds} | ${native?.passed ?? "–"} / ${other?.passed ?? "–"} | ${range(native)} / ${range(other)} |`
+          );
+          resources.push(
+            `${pair} ${seconds(native?.ownCostMs)} / ${seconds(other?.ownCostMs)} | ${cost} | ${native?.peakPssMB?.toFixed(0) ?? "–"} / ${other?.peakPssMB?.toFixed(0) ?? "–"} | ${control} |`
+          );
         }
       }
     }
@@ -418,9 +416,26 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
       lines.push(
         `### ${title}`,
         "",
-        "| Project (native pool) | Reference | Planned | Passed N / ref | Wall N | Wall ref | Speed | Own N / ref | Own ratio | Peak PSS MB N / ref | A/A wall, PSS | Status |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
+        "| Project (pool) | Reference | native-dom | Reference time | Speed | Status |",
+        "| --- | --- | ---: | ---: | ---: | --- |",
         ...rows,
+        "",
+        "<details>",
+        "<summary>Test counts, timing ranges, CPU and memory</summary>",
+        "",
+        "Pairs show native-dom / reference. A single round cannot show variability.",
+        "",
+        "| Project (pool) | Reference | Planned rounds | Passed | Wall min–max (s) |",
+        "| --- | --- | ---: | ---: | ---: |",
+        ...timing,
+        "",
+        "Own cost = setup + DOM CPU. A/A shows baseline install differences only.",
+        "",
+        "| Project (pool) | Reference | Own cost | Ratio | Peak PSS (MB) | A/A wall, PSS |",
+        "| --- | --- | ---: | ---: | ---: | ---: |",
+        ...resources,
+        "",
+        "</details>",
         ""
       );
   }
@@ -431,7 +446,7 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
   const args = process.argv.slice(2).filter((arg) => arg !== "--");
   const json = args.find((arg) => arg.startsWith("--json="))?.slice("--json=".length);
   const [dir, commit] = args.filter((arg) => !arg.startsWith("--"));
-  if (!dir) throw new Error("compare-summary: give the results directory");
+  if (!dir) throw new Error("benchmark-summary: give the results directory");
   const entries = summarize(dir);
   if (json) writeFileSync(json, `${JSON.stringify(entries, null, 2)}\n`);
   console.log(markdown(entries, commit));

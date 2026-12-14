@@ -1,4 +1,4 @@
-name: Run
+name: Compatibility
 
 # Runs the real-world suites and browser-mode projects once on a native-dom
 # commit and reports pass counts. Wall times are recorded as data, not gated.
@@ -20,7 +20,7 @@ on:
     types: [native-dom-push]
 
 concurrency:
-  group: run-${{ github.event.client_payload.sha || inputs.ref }}-${{ inputs.suites || 'all' }}
+  group: compatibility-${{ github.event.client_payload.sha || inputs.ref }}-${{ inputs.suites || 'all' }}
   cancel-in-progress: false
 
 permissions:
@@ -82,7 +82,7 @@ jobs:
         id: matrix
         env:
           SUITES: ${{ inputs.suites || 'all' }}
-        run: echo "matrix=$(pnpm -s ci:matrix "$SUITES")" >> "$GITHUB_OUTPUT"
+        run: echo "matrix=$(pnpm -s compatibility:matrix "$SUITES")" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build native-dom
@@ -147,7 +147,7 @@ jobs:
         if: steps.packed.outputs.cache-hit != 'true'
         run: bash scripts/build-native-dom.sh native-dom packed
 
-  run:
+  compatibility:
     name: ${{ matrix.entry.kind }} ${{ matrix.entry.name }}
     needs: [plan, build]
     runs-on: ubuntu-latest
@@ -209,8 +209,8 @@ jobs:
       - name: Install native-dom
         run: pnpm bench:real:install --tarballs=packed
 
-      - name: Run
-        run: bash scripts/run-entry.sh "$ENTRY_KIND" "$ENTRY_NAME" results
+      - name: Compatibility
+        run: bash scripts/compatibility-entry.sh "$ENTRY_KIND" "$ENTRY_NAME" results
 
       - name: Upload the results
         if: always()
@@ -226,7 +226,7 @@ jobs:
 
   summary:
     name: Summary
-    needs: [plan, run]
+    needs: [plan, compatibility]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     steps:
@@ -252,4 +252,4 @@ jobs:
           SHA: ${{ needs.plan.outputs.sha }}
         run: |
           mkdir -p all/results
-          pnpm -s ci:summary all/results "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          pnpm -s compatibility:summary all/results "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"

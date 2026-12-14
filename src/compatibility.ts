@@ -1,9 +1,9 @@
-// Runs what the Run workflow runs, on this machine: builds native-dom, packs
+// Runs what the Compatibility workflow runs, on this machine: builds native-dom, packs
 // and installs it, then sets up and runs the selected suites and browser-mode
 // projects once each on native-dom, one at a time, and writes their JSON
 // reports and a pass-count summary.
 //
-//   pnpm monitor [--native-dom=<checkout> | --ref=<native-dom ref>]
+//   pnpm compatibility [--native-dom=<checkout> | --ref=<native-dom ref>]
 //                [--suites=all|<name>,...] [--results=<dir>] [--no-build] [--resume]
 //
 // --native-dom builds that checkout in place (--no-build uses it as built);
@@ -17,7 +17,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { matrix } from "./ci-matrix.js";
-import { markdown, readRows } from "./ci-summary.js";
+import { markdown, readRows } from "./compatibility-summary.js";
 import { checkoutCommit, projectRoot, realworldRoot } from "./realworld-native-dom.js";
 
 const nativeDomUrl = "https://github.com/Dunqing/native-dom";
@@ -82,7 +82,7 @@ for (const [index, entry] of entries.entries()) {
   }
   const status = spawnSync(
     "bash",
-    [join(projectRoot, "scripts", "run-entry.sh"), entry.kind, entry.name, results],
+    [join(projectRoot, "scripts", "compatibility-entry.sh"), entry.kind, entry.name, results],
     { cwd: projectRoot, stdio: ["ignore", "inherit", "inherit"] }
   ).status;
   if (status !== 0) {

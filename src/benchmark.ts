@@ -22,7 +22,7 @@ interface Plan {
 
 export function readPlan(): Plan {
   return JSON.parse(
-    readFileSync(join(projectRoot, "benchmarks", "compare-plan.json"), "utf8")
+    readFileSync(join(projectRoot, "benchmarks", "benchmark-plan.json"), "utf8")
   ) as Plan;
 }
 
@@ -89,19 +89,19 @@ export function parse(args: string[]) {
     }
   }
   if (!parsed.suite === !parsed.project) {
-    throw new Error("compare: give exactly one of --suite and --project");
+    throw new Error("benchmark: give exactly one of --suite and --project");
   }
   if (!parsed.main || !parsed.aa || !parsed.out) {
-    throw new Error("compare: --main, --aa and --out are required");
+    throw new Error("benchmark: --main, --aa and --out are required");
   }
-  if (parsed.main === parsed.aa) throw new Error("compare: use separate main and A/A installs");
+  if (parsed.main === parsed.aa) throw new Error("benchmark: use separate main and A/A installs");
   for (const [key, minimum] of [
     ["rounds", 1],
     ["ownCostRuns", 0]
   ] as const) {
     const value = parsed[key];
     if (value !== undefined && (!Number.isSafeInteger(value) || value < minimum)) {
-      throw new Error(`compare: ${key} must be an integer >= ${minimum}`);
+      throw new Error(`benchmark: ${key} must be an integer >= ${minimum}`);
     }
   }
   return parsed as typeof parsed & { main: string; aa: string; out: string };
@@ -134,13 +134,13 @@ function run(script: string, args: string[], install: string | undefined, label:
 export function suiteSides(options: ReturnType<typeof parse>) {
   const name = options.suite!;
   const suite = suites.find((candidate) => candidate.name === name);
-  if (!suite) throw new Error(`compare: no suite ${name}`);
+  if (!suite) throw new Error(`benchmark: no suite ${name}`);
   const planned = suitePlan(readPlan(), name);
   const rounds = options.rounds ?? planned?.rounds ?? 1;
   const ownCostRuns = options.ownCostRuns ?? planned?.ownCostRuns ?? 0;
   const aaOwnCost = options.aaOwnCost ?? planned?.aaOwnCost ?? false;
   const doms = comparedDoms.filter((dom) => suite.commands[dom]);
-  if (doms.length < 2) throw new Error(`compare: ${name} runs on ${doms.join(", ")} only`);
+  if (doms.length < 2) throw new Error(`benchmark: ${name} runs on ${doms.join(", ")} only`);
   const runner = suiteRunner(suite);
   const participant = (side: string, dom: string, vm = false) => {
     const install = side === "aa" ? options.aa : options.main;
@@ -157,7 +157,7 @@ export function suiteSides(options: ReturnType<typeof parse>) {
         ...(runner.name === "vitest"
           ? [
               "--runner-arg=--no-cache",
-              `--runner-arg=--reporter=${join(projectRoot, "src", "compare-reporter.ts")}`
+              `--runner-arg=--reporter=${join(projectRoot, "src", "benchmark-reporter.ts")}`
             ]
           : []),
         ...(vm ? ["--pool=vmForks"] : []),
@@ -197,7 +197,7 @@ function browserSides(options: ReturnType<typeof parse>) {
   return { rounds, warmup, sides, runner: "vitest" as const };
 }
 
-export type ComparisonPlan = {
+export type BenchmarkPlan = {
   runner: "vitest" | "jest";
   separateProfiles?: boolean;
   rounds: number;
@@ -205,7 +205,7 @@ export type ComparisonPlan = {
   sides: { side: string; dom: string; ownCostRuns: number }[];
 };
 
-function compare(options: ReturnType<typeof parse>) {
+function benchmark(options: ReturnType<typeof parse>) {
   const entry = options.suite ? `suite-${options.suite}` : `browser-${options.project}`;
   const { rounds, warmup, sides, runner } = options.suite
     ? suiteSides(options)
@@ -213,9 +213,9 @@ function compare(options: ReturnType<typeof parse>) {
   if (
     readdirSync(options.out).some((file) => file.startsWith(`${entry}-`) && file.endsWith(".json"))
   ) {
-    throw new Error(`compare: use a fresh output directory for ${entry}`);
+    throw new Error(`benchmark: use a fresh output directory for ${entry}`);
   }
-  const plan: ComparisonPlan = {
+  const plan: BenchmarkPlan = {
     runner,
     separateProfiles: true,
     rounds,
@@ -266,6 +266,6 @@ function compare(options: ReturnType<typeof parse>) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const options = parse(process.argv.slice(2));
   mkdirSync(options.out, { recursive: true });
-  compare(options);
+  benchmark(options);
   process.exitCode = failed ? 1 : 0;
 }

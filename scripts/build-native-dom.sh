@@ -5,8 +5,8 @@
 #
 # The release binding (layout is always built in since native-dom 2bac56b),
 # then the JavaScript packages. `pnpm -w build` would build native-core again,
-# so native-core is left out of the package build. Used by `pnpm monitor` and
-# the Run and Compare workflows.
+# so native-core is left out of the package build. Used by `pnpm compatibility` and
+# the Compatibility and Benchmark workflows.
 set -euo pipefail
 
 checkout=$(realpath "$1")

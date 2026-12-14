@@ -49,7 +49,7 @@ export function withRealmPool(base: Config | ((env: unknown) => Promise<Config>)
       const plugins = (project.plugins ??= []);
       if (!browser) plugins.push(nativeDom());
       plugins.push({
-        name: "compare-realm-pool",
+        name: "benchmark-realm-pool",
         configureVitest({ project }: { project: { config: { pool: string } } }) {
           if (project.config.pool !== pool.name) {
             throw new Error(`Expected ${pool.name}, got ${project.config.pool}`);

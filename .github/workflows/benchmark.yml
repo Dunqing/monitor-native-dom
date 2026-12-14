@@ -1,6 +1,8 @@
-name: Compare
+name: Benchmark
 
 on:
+  schedule:
+    - cron: "0 20 * * *"
   workflow_dispatch:
     inputs:
       ref:
@@ -21,7 +23,7 @@ on:
         default: false
 
 concurrency:
-  group: compare-${{ inputs.ref }}-${{ inputs.suites }}-${{ inputs.vm-forks }}
+  group: benchmark-${{ inputs.ref || 'main' }}-${{ inputs.suites || 'all' }}-${{ inputs.vm-forks || false }}
   cancel-in-progress: false
 
 permissions:
@@ -49,7 +51,7 @@ jobs:
           # While native-dom is private, a fine-grained token with read access to its
           # contents; once it is public, the workflow's own token is enough.
           GH_TOKEN: ${{ secrets.NATIVE_DOM_TOKEN || github.token }}
-          REF: ${{ inputs.ref }}
+          REF: ${{ inputs.ref || 'main' }}
           # Says only whether the secret is set, never its value.
           HAS_NATIVE_DOM_TOKEN: ${{ secrets.NATIVE_DOM_TOKEN != '' }}
         run: |
@@ -79,8 +81,8 @@ jobs:
       - name: Matrix
         id: matrix
         env:
-          SUITES: ${{ inputs.suites }}
-        run: echo "matrix=$(pnpm -s compare:matrix "$SUITES")" >> "$GITHUB_OUTPUT"
+          SUITES: ${{ inputs.suites || 'all' }}
+        run: echo "matrix=$(pnpm -s benchmark:matrix "$SUITES")" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build native-dom
@@ -143,7 +145,7 @@ jobs:
         if: steps.packed.outputs.cache-hit != 'true'
         run: bash scripts/build-native-dom.sh native-dom packed
 
-  compare:
+  benchmark:
     name: ${{ matrix.entry.kind }} ${{ matrix.entry.name }}
     needs: [plan, build]
     runs-on: ubuntu-latest
@@ -215,18 +217,32 @@ jobs:
           playwright=$(find "$NATIVE_DOM_REALWORLD_ROOT/$CHECKOUT" -path '*/node_modules/.bin/playwright' -not -path '*/node_modules/*/node_modules/*' | head -1)
           "$playwright" install --with-deps chromium
 
-      - name: Compare
+      - name: Benchmark
         run: |
           if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
-          pnpm -s compare "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
+          pnpm -s benchmark "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
+
+      - name: Project results
+        if: always()
+        shell: bash
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          if ! compgen -G 'results/*.json' > /dev/null; then
+            echo "No benchmark reports for $ENTRY_KIND $ENTRY_NAME. Check the preceding steps." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          pnpm -s benchmark:summary results "$SHA" | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: compare-${{ matrix.entry.id }}
-          path: results/*.json
+          name: benchmark-${{ matrix.entry.id }}
+          path: |
+            results/*.json
+            results/*.md
           if-no-files-found: ignore
           retention-days: 30
 
@@ -243,7 +259,7 @@ jobs:
 
   summary:
     name: Summary
-    needs: [plan, compare]
+    needs: [plan, benchmark]
     if: always() && needs.plan.result == 'success'
     runs-on: ubuntu-latest
     steps:
@@ -260,7 +276,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          pattern: compare-*
+          pattern: benchmark-*
           path: all
           merge-multiple: true
 
@@ -269,10 +285,10 @@ jobs:
           SHA: ${{ needs.plan.outputs.sha }}
         run: |
           mkdir -p all
-          pnpm -s compare:summary all "$SHA" --json=summary.json | tee -a "$GITHUB_STEP_SUMMARY"
+          pnpm -s benchmark:summary all "$SHA" --json=summary.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: compare-summary
+          name: benchmark-summary
           path: summary.json
           retention-days: 90
