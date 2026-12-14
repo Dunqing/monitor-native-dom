@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { relative } from "node:path";
 import type { TestModule } from "vitest/node";
 
-export default class CompareReporter {
+export default class BenchmarkReporter {
   onTestRunEnd(modules: readonly TestModule[]) {
     const tests: string[] = [];
     const pools = new Set<string>();

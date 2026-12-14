@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Runs one suite or browser-mode project once on native-dom and writes its
-# JSON report and a meta file for the summary (src/ci-summary.ts):
+# JSON report and a meta file for the summary (src/compatibility-summary.ts):
 #
-#   scripts/run-entry.sh <suite|browser> <name> <results dir>
+#   scripts/compatibility-entry.sh <suite|browser> <name> <results dir>
 #
 # Writes <dir>/<kind>-<name>.json and <dir>/<kind>-<name>.meta.json, and exits
-# with the run's exit code. Used by `pnpm monitor` and the Run workflow.
+# with the run's exit code. Used by `pnpm compatibility` and the Compatibility workflow.
 set -euo pipefail
 
 kind=$1

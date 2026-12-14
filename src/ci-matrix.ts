@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { projectRoot, realworldRoot } from "./realworld-native-dom.js";
 import { readRealworldRepos, type RealworldRepo } from "./realworld-repos.js";
-import { readPlan, suitePlan } from "./compare.js";
+import { readPlan, suitePlan } from "./benchmark.js";
 import { suites } from "./realworld-suites.js";
 
 export interface MatrixEntry {
@@ -40,10 +40,10 @@ export function setupKey(repo: RealworldRepo, script: string): string {
 }
 
 /**
- * The entries of `selection`; with `compare`, only those compare.ts measures: the suites
- * benchmarks/compare-plan.json plans and every browser-mode project.
+ * The entries of `selection`; with `benchmark`, only those benchmark.ts measures: the suites
+ * benchmarks/benchmark-plan.json plans and every browser-mode project.
  */
-export function matrix(selection: string, compare = false): MatrixEntry[] {
+export function matrix(selection: string, benchmark = false): MatrixEntry[] {
   const repos = readRealworldRepos();
   const keyOf = (checkout: string) => {
     const repo = repos.find((candidate) => candidate.dir === checkout);
@@ -82,7 +82,7 @@ export function matrix(selection: string, compare = false): MatrixEntry[] {
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
-  const plan = compare ? readPlan() : undefined;
+  const plan = benchmark ? readPlan() : undefined;
   const measured = (entry: MatrixEntry) =>
     !plan || entry.kind === "browser" || suitePlan(plan, entry.name) !== undefined;
   if (names.length === 0 || names.includes("all")) {
@@ -104,6 +104,8 @@ export function matrix(selection: string, compare = false): MatrixEntry[] {
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(sep).pop()!)) {
   const args = process.argv.slice(2).filter((arg) => arg !== "--");
-  const compare = args.includes("--compare");
-  console.log(JSON.stringify(matrix(args.find((arg) => arg !== "--compare") ?? "all", compare)));
+  const benchmark = args.includes("--benchmark");
+  console.log(
+    JSON.stringify(matrix(args.find((arg) => arg !== "--benchmark") ?? "all", benchmark))
+  );
 }

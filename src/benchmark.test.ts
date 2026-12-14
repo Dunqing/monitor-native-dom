@@ -2,14 +2,14 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { parse, readPlan, rotated, suitePlan, suiteSides } from "./compare.js";
-import { withRealmPool } from "./compare-pool.js";
-import { markdown, median, summarize } from "./compare-summary.js";
+import { parse, readPlan, rotated, suitePlan, suiteSides } from "./benchmark.js";
+import { withRealmPool } from "./benchmark-pool.js";
+import { markdown, median, summarize } from "./benchmark-summary.js";
 import { jsdomVmVitestEnvironment, suites } from "./realworld-suites.js";
 
-describe("compare", () => {
+describe("benchmark", () => {
   it("overrides a browser project's threads pool and rejects a later override", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "compare-"));
+    const dir = mkdtempSync(join(tmpdir(), "benchmark-"));
     const entry = join(dir, "browser.mjs");
     writeFileSync(entry, 'export const realmPool = () => ({ name: "managed" });');
     vi.stubEnv("ND_BROWSER_PACKAGE", entry);
@@ -26,7 +26,7 @@ describe("compare", () => {
   });
 
   it("changes only the DOM projects in a mixed suite", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "compare-"));
+    const dir = mkdtempSync(join(tmpdir(), "benchmark-"));
     const entry = join(dir, "index.js");
     writeFileSync(
       join(dir, "config.js"),
@@ -101,9 +101,9 @@ describe("suite schedule", () => {
   });
 });
 
-describe("compare-summary", () => {
+describe("benchmark-summary", () => {
   function fixture(browser = false, runner = "vitest") {
-    const dir = mkdtempSync(join(tmpdir(), "compare-"));
+    const dir = mkdtempSync(join(tmpdir(), "benchmark-"));
     const name = browser ? "preact" : runner === "jest" ? "mantine" : "tanstack-react-query";
     const entry = `${browser ? "browser" : "suite"}-${name}`;
     const sides = (
@@ -190,7 +190,8 @@ describe("compare-summary", () => {
     const row = (label: string) =>
       markdown(summarize(dir))
         .split("\n")
-        .find((line) => line.includes(`(${label}) |`))!;
+        .filter((line) => line.includes(`(${label}) |`))
+        .join("\n");
     return { dir, plan, write, row, path, omit };
   }
 
@@ -203,10 +204,28 @@ describe("compare-summary", () => {
       ownCostMs: 300,
       rounds: 2
     });
-    expect(row("forks")).toContain("2.00 s [1.00–3.00] | 4.00 s [2.00–6.00] | 2.00x");
-    expect(row("forks")).toContain("10.0%, 10.0% | OK");
+    expect(row("forks")).toContain("2.00 s | 4.00 s | 2.00x | OK");
+    expect(row("forks")).toContain("10 / 10 | 1.00–3.00 / 2.00–6.00");
+    expect(row("forks")).toContain("10.0%, 10.0%");
     expect(row("realmPool")).toContain("4.00x");
     expect(row("realmPool")).not.toContain("10.0%");
+  });
+
+  it("shows each finished project independently and keeps its results in the final summary", () => {
+    const suite = summarize(fixture().dir);
+    const browser = summarize(fixture(true).dir);
+    const report = markdown(suite, "build");
+    const combined = markdown([...suite, ...browser], "build");
+    expect(report).toContain("## tanstack-react-query · suite");
+    expect(combined).toContain("## Benchmarks");
+    expect(combined).toContain("preact (realmPool) | chromium");
+    const [overview, details] = report.split("<details>");
+    expect(overview).toContain("2.00 s | 4.00 s | 2.00x | OK");
+    expect(overview).not.toContain("Peak PSS");
+    expect(details).toContain("Peak PSS");
+    for (const line of report.split("\n").filter((line) => line.startsWith("| "))) {
+      expect(combined).toContain(line);
+    }
   });
 
   it("withholds speedups when both sides lack the final round", () => {
@@ -240,7 +259,8 @@ describe("compare-summary", () => {
   it("discards a failed profile without losing the independent wall comparison", () => {
     const { write, row } = fixture();
     write("main", 1, {}, { failed: true });
-    expect(row("forks")).toContain("2.00x | – / 0.60 s | –");
+    expect(row("forks")).toContain("2.00x | invalid CPU profile");
+    expect(row("forks")).toContain("– / 0.60 s | –");
     expect(row("forks")).toContain("invalid CPU profile");
   });
 
@@ -248,8 +268,8 @@ describe("compare-summary", () => {
     const { write, row } = fixture();
     for (const round of [1, 2]) {
       write("main", round, { environmentMs: undefined });
-      expect(row("forks")).toContain("2.00x | – / 0.60 s | –");
-      expect(row("forks")).toContain("invalid CPU profile");
+      expect(row("forks")).toContain("2.00x | invalid CPU profile");
+      expect(row("forks")).toContain("– / 0.60 s | –");
     }
     expect(fixture(false, "jest").row("jest")).toContain("0.30 s / 0.60 s | 2.00x");
   });

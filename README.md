@@ -27,15 +27,15 @@ one suite at a time:
 
 ```sh
 pnpm install
-pnpm monitor --ref=main                                        # every suite and browser-mode project
-pnpm monitor --ref=<sha> --suites=tanstack-solid-query,browser:preact
-pnpm monitor --native-dom=/path/to/native-dom [--no-build]     # a local checkout
-pnpm monitor --ref=main --resume                               # keep finished entries, run the rest
+pnpm compatibility --ref=main                                        # every suite and browser-mode project
+pnpm compatibility --ref=<sha> --suites=tanstack-solid-query,browser:preact
+pnpm compatibility --native-dom=/path/to/native-dom [--no-build]     # a local checkout
+pnpm compatibility --ref=main --resume                               # keep finished entries, run the rest
 ```
 
 It builds native-dom (the release binding with layout, then the JavaScript packages:
 `scripts/build-native-dom.sh`), packs and installs it, sets up each selected checkout
-(`bench:real:setup`), runs each entry once on native-dom (`scripts/run-entry.sh`), and writes the
+(`bench:real:setup`), runs each entry once on native-dom (`scripts/compatibility-entry.sh`), and writes the
 JSON reports, a `.meta.json` per entry and `summary.md` to `tmp/monitor/<commit>/`. `--ref`
 fetches the commit into `$NATIVE_DOM_REALWORLD_ROOT/native-dom` and builds there, reusing its
 Cargo target; the packed build of a clean commit is kept in `$NATIVE_DOM_REALWORLD_ROOT/.packed/`.
@@ -63,17 +63,17 @@ pnpm bench:browser --project=preact --mode=native-dom,chromium
   session (or pass `--native-dom=` with a checkout).
 - Chromium mode (`bench:browser --mode=chromium`) needs each project's Playwright revision; pass
   `--playwright-browsers=/opt/pw-browsers` to link them to the preinstalled headless shell. `pnpm
-  monitor` runs native-dom mode only.
+  compatibility` runs native-dom mode only.
 - Background commands stop after 30 minutes unless given a longer timeout: a full run takes about
   two hours, so give it one, or run it under `setsid nohup`.
 
-## Running it in Actions
+## Compatibility in Actions
 
-The [Run](.github/workflows/run.yml) workflow takes a native-dom ref (resolved to a commit first)
+The [Compatibility](.github/workflows/compatibility.yml) workflow takes a native-dom ref (resolved to a commit first)
 and a list of suites (default `all`; `suite:<name>` or `browser:<name>` picks one kind):
 
 ```sh
-gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/run.yml/dispatches \
+gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/compatibility.yml/dispatches \
   -f ref=main -f 'inputs[ref]=main' -f 'inputs[suites]=tanstack-solid-query,preact'
 ```
 
@@ -86,17 +86,25 @@ not in CI.
 A `repository_dispatch` of type `native-dom-push` with the payload `{"sha": "<commit>"}` runs every
 suite; native-dom will send it on pushes to `main` once it has a credential for it.
 
-## Comparing in Actions
+## Benchmarking in Actions
 
-The [Compare](.github/workflows/compare.yml) workflow measures native-dom against happy-dom,
-jsdom and Chromium. For example:
+The [Benchmark](.github/workflows/benchmark.yml) workflow measures native-dom against happy-dom,
+jsdom and Chromium. It runs daily at **04:00 Singapore time** (20:00 UTC the previous day)
+on native-dom's `main`, with all planned suites and browser projects, including `realmPool()`
+for Vitest. The optional matched `vmForks` runs and log uploads are off by default.
+GitHub may queue scheduled runs. To start a run manually:
 
 ```sh
-gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/compare.yml/dispatches \
+gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/benchmark.yml/dispatches \
   -f ref=main -f 'inputs[ref]=main' -f 'inputs[suites]=all'
 ```
 
 Each suite or browser project gets its own runner and two installs of the same packed build.
+Open a finished job's **Project results** step or its job summary without waiting for other
+projects. Its `benchmark-<kind>-<name>` artifact includes Markdown and raw JSON. Even a failed
+job reports partial measurements when available. The final **Summary** combines all projects.
+Expand the details below each table for pass counts, timing ranges, own cost, peak memory and A/A.
+
 The summary separates four questions:
 
 - **Project pool:** how do the DOMs compare with the suite's worker settings? The baseline
@@ -113,14 +121,14 @@ The summary separates four questions:
 - **Browser mode:** native-dom on `threads` and `realmPool()` each run against the project's
   Chromium configuration with [project-specific adaptations](src/browser-mode.ts) and common exclusions.
 
-`pnpm compare` uses a separate module or Jest cache for each side and the same suite-wide
+`pnpm benchmark` uses a separate module or Jest cache for each side and the same suite-wide
 known-failure filters for warmup and measurement. Vitest's results cache is disabled so earlier
 failures and durations cannot reorder later runs. It rotates individual environments, not groups.
-Round zero warms each side once and is not timed in the summary. The [plan](benchmarks/compare-plan.json)
+Round zero warms each side once and is not timed in the summary. The [plan](benchmarks/benchmark-plan.json)
 uses five measured rounds for smaller suites and browser projects. Expensive suites run one or two;
 n8n runs once without warmup or CPU profiles to stay within the six-hour job limit.
 
-`pnpm compare:summary` reports wall medians and ranges, median peak PSS where available and
+`pnpm benchmark:summary` reports wall medians and ranges, median peak PSS where available and
 separately profiled own cost. A/A compares only the two baseline installs; treat gaps comparable
 to this noise as ties. A single round cannot establish a repeatable speedup.
 Ratios require complete, passing runs and matching test counts. Vitest also compares a digest of

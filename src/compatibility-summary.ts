@@ -1,10 +1,10 @@
 // Collects the matrix jobs' results into one Markdown table for the run
 // summary.
 //
-//   tsx src/ci-summary.ts <results dir> [native-dom commit]
+//   tsx src/compatibility-summary.ts <results dir> [native-dom commit]
 //
 // Each job leaves <id>.json, the stdout of bench:real:raw --json or
-// bench:browser --json, and <id>.meta.json (see .github/workflows/run.yml).
+// bench:browser --json, and <id>.meta.json (see .github/workflows/compatibility.yml).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import type { TestCounts } from "./realworld-output.js";
@@ -115,7 +115,7 @@ export function markdown(rows: Row[], commit?: string): string {
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(sep).pop()!)) {
   const [directory, commit] = process.argv.slice(2);
   if (!directory) {
-    throw new Error("Usage: tsx src/ci-summary.ts <results dir> [native-dom commit]");
+    throw new Error("Usage: tsx src/compatibility-summary.ts <results dir> [native-dom commit]");
   }
   const rows = readRows(directory);
   process.stdout.write(markdown(rows, commit));
