@@ -282,13 +282,45 @@ jobs:
 
       - name: Summarize
         env:
-          SHA: ${{ needs.plan.outputs.sha }}
+          NATIVE_COMMIT: ${{ needs.plan.outputs.sha }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+          FULL_MATRIX: ${{ !inputs.suites || inputs.suites == 'all' }}
         run: |
           mkdir -p all
-          pnpm -s benchmark:summary all "$SHA" --json=summary.json | tee -a "$GITHUB_STEP_SUMMARY"
+          pnpm -s benchmark:summary all "$NATIVE_COMMIT" --json=summary.json | tee -a "$GITHUB_STEP_SUMMARY"
+          pnpm exec tsx src/benchmark-dashboard.ts summary.json "$MATRIX" dashboard.json
 
       - uses: actions/upload-artifact@v7
         with:
           name: benchmark-summary
-          path: summary.json
+          path: |
+            summary.json
+            dashboard.json
           retention-days: 90
+
+  publish-dashboard:
+    name: Publish dashboard data
+    needs: summary
+    if: github.ref == 'refs/heads/main' && (!inputs.ref || inputs.ref == 'main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Keep this short write job separate from runners that install and run third-party suites.
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: benchmark-summary
+          path: ${{ runner.temp }}/benchmark-summary
+      - name: Update the public results feed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git --hostname github.com
+          bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/benchmark-summary/dashboard.json" "$RUNNER_TEMP/benchmark-feed"

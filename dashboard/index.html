@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Real-world test performance of native-dom, happy-dom, jsdom, and Chromium."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>native-dom benchmarks</title>
+    <link rel="stylesheet" href="./dashboard.css" />
+    <script type="module" src="./dashboard.js"></script>
+  </head>
+  <body>
+    <main id="dashboard">
+      <header>
+        <div>
+          <h1>native-dom benchmarks</h1>
+          <p>Real project test suites, run with native-dom and other DOM environments.</p>
+        </div>
+        <a href="https://github.com/Dunqing/monitor-native-dom/actions/workflows/benchmark.yml"
+          >Benchmark runs</a
+        >
+      </header>
+      <p id="message" role="status">Loading benchmark results…</p>
+      <noscript
+        >Enable JavaScript to load benchmark results, or open the benchmark runs above.</noscript
+      >
+      <section id="results" aria-label="Benchmark results" hidden>
+        <div class="run">
+          <label for="run">Benchmark run<select id="run"></select></label>
+          <p id="coverage"></p>
+        </div>
+        <details id="missing" hidden>
+          <summary>Projects without measurements</summary>
+          <p id="missing-projects"></p>
+        </details>
+        <div class="filters">
+          <label for="group">Comparison<select id="group"></select></label>
+          <label for="metric"
+            >Metric<select id="metric">
+              <option value="wallMs">Wall time</option>
+              <option value="peakPssMB">Peak memory (PSS)</option>
+              <option value="ownCostMs">DOM CPU + setup</option>
+            </select></label
+          >
+          <label for="project"
+            >Filter projects<input id="project" type="search" placeholder="Project name"
+          /></label>
+        </div>
+        <p id="method"></p>
+        <div class="scroller" tabindex="0" role="region" aria-label="Comparison table">
+          <table>
+            <caption class="sr-only">
+              Benchmark comparisons
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Project / pool</th>
+                <th scope="col">Reference</th>
+                <th scope="col">native-dom</th>
+                <th scope="col">Reference value</th>
+                <th scope="col" class="relative">
+                  Relative to reference
+                  <div class="ticks" aria-hidden="true"></div>
+                </th>
+                <th scope="col">Validation</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p id="no-rows" role="status" hidden>No comparisons match this run and filter.</p>
+        <p class="notes">
+          <strong>How to read this:</strong> Each ratio is reference ÷ native-dom, where 1× means
+          equal. Farther right means native-dom used less time or memory. Invalid comparisons show
+          no ratio. CPU includes setup and DOM CPU only; it is not total runner CPU.
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

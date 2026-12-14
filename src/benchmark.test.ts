@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { parse, readPlan, rotated, suitePlan, suiteSides } from "./benchmark.js";
+import { dashboardRun } from "./benchmark-dashboard.js";
 import { withRealmPool } from "./benchmark-pool.js";
 import { markdown, median, summarize } from "./benchmark-summary.js";
 import { jsdomVmVitestEnvironment, suites } from "./realworld-suites.js";
@@ -226,6 +227,46 @@ describe("benchmark-summary", () => {
     for (const line of report.split("\n").filter((line) => line.startsWith("| "))) {
       expect(combined).toContain(line);
     }
+  });
+
+  it("publishes only planned public measurements with the same validity as Actions", () => {
+    const { dir, write } = fixture(true);
+    write("realm", 2, { exitCode: 1 });
+    const suite = summarize(fixture().dir);
+    const browser = summarize(dir);
+    const result = dashboardRun(
+      [...suite, ...browser],
+      [
+        { id: "browser-preact", name: "preact", kind: "browser" },
+        { id: "browser-bootstrap", name: "bootstrap", kind: "browser" }
+      ],
+      {
+        id: 1,
+        number: 1,
+        attempt: 1,
+        publishedAt: "2026-12-14T20:00:00Z",
+        full: false,
+        nativeCommit: "build"
+      }
+    );
+    expect(result.projects).toEqual([
+      { name: "preact", kind: "browser", reported: true },
+      { name: "bootstrap", kind: "browser", reported: false }
+    ]);
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows[0]).toMatchObject({
+      pool: "threads",
+      native: { wallMs: 2000 },
+      reasons: []
+    });
+    expect(result.rows[1].reasons).toContain("failed tests/run");
+    expect(Object.keys(result.rows[0].native!).sort()).toEqual([
+      "ownCostMs",
+      "passed",
+      "peakPssMB",
+      "wallMs",
+      "wallRangeMs"
+    ]);
   });
 
   it("withholds speedups when both sides lack the final round", () => {

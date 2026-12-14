@@ -342,6 +342,41 @@ function issues(native: Measure | undefined, other: Measure | undefined, samePoo
   return [...reasons];
 }
 
+export const comparisonGroups = [
+  ["main", "Project pool / Jest"],
+  ["vm", "Matched vmForks"],
+  ["realm", "End-to-end: realmPool vs project pool"],
+  ["browser", "Browser mode vs Chromium"]
+] as const;
+
+type ComparisonGroup = (typeof comparisonGroups)[number][0];
+
+export function* comparisons(entries: EntrySummary[], group: ComparisonGroup, commit?: string) {
+  for (const entry of entries) {
+    const browser = entry.kind === "browser";
+    if (browser !== (group === "browser")) continue;
+    const { sides, plan } = entry;
+    const refs = browser ? sides.chromium : group === "vm" ? sides.vm : sides.main;
+    for (const variant of browser ? ["main", "realm"] : [group]) {
+      const native = sides[variant]?.["native-dom"];
+      if (!native && variant !== "main") continue;
+      const aa = variant === "main" ? sides.aa?.["native-dom"] : undefined;
+      const control = aa && !issues(native, aa, true).length ? aa : undefined;
+      for (const ref of browser ? ["chromium"] : ["happy-dom", "jsdom"]) {
+        const other = refs?.[ref];
+        if (!other && !browser) continue;
+        const reasons = issues(native, other, !browser && variant !== "realm");
+        const expected = commit ?? entry.binding?.commit;
+        if (expected && !native?.build?.startsWith(expected)) reasons.push("wrong build");
+        const pool =
+          variant === "realm" ? "realmPool" : (native?.pools ?? plan?.runner ?? "baseline");
+        const invalidProfile = Boolean(native?.invalidProfile || other?.invalidProfile);
+        yield { entry, pool, ref, native, other, control, reasons, invalidProfile };
+      }
+    }
+  }
+}
+
 const seconds = (ms?: number) => (ms === undefined ? "–" : `${(ms / 1000).toFixed(2)} s`);
 const range = (value?: Measure) =>
   value?.wallRangeMs?.map((ms) => (ms / 1000).toFixed(2)).join("–") ?? "–";
@@ -363,54 +398,33 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
     for (const file of entry.invalidArtifacts ?? [])
       lines.push(`Ignored invalid artifact: \`${file}\`.`, "");
   }
-  for (const [group, title] of [
-    ["main", "Project pool / Jest"],
-    ["vm", "Matched vmForks"],
-    ["realm", "End-to-end: realmPool vs project pool"],
-    ["browser", "Browser mode vs Chromium"]
-  ] as const) {
+  for (const [group, title] of comparisonGroups) {
     const rows: string[] = [];
     const timing: string[] = [];
     const resources: string[] = [];
-    for (const entry of entries) {
-      const browser = entry.kind === "browser";
-      if (browser !== (group === "browser")) continue;
-      const { sides, plan } = entry;
-      const refs = browser ? sides.chromium : group === "vm" ? sides.vm : sides.main;
-      for (const variant of browser ? ["main", "realm"] : [group]) {
-        const native = sides[variant]?.["native-dom"];
-        if (!native && variant !== "main") continue;
-        const baseline = variant === "main";
-        const aa = sides.aa?.["native-dom"];
-        const control =
-          baseline && !issues(native, aa, true).length
-            ? `${percent(aa.wallMs, native.wallMs)}, ${percent(aa.peakPssMB, native.peakPssMB)}`
-            : "–";
-        for (const ref of browser ? ["chromium"] : ["happy-dom", "jsdom"]) {
-          const other = refs?.[ref];
-          if (!other && !browser) continue;
-          const reasons = issues(native, other, !browser && variant !== "realm");
-          const expected = commit ?? entry.binding?.commit;
-          if (expected && !native?.build?.startsWith(expected)) reasons.push("wrong build");
-          const label =
-            variant === "realm" ? "realmPool" : (native?.pools ?? plan?.runner ?? "baseline");
-          const speed = reasons.length ? "–" : ratio(other?.wallMs, native?.wallMs);
-          const cost = reasons.length ? "–" : ratio(other?.ownCostMs, native?.ownCostMs);
-          if (native?.invalidProfile || other?.invalidProfile) reasons.push("invalid CPU profile");
-          const pair = `| ${entry.name} (${label}) | ${ref} |`;
-          const status = reasons.join(", ") || "OK";
-          const rounds = `${plan?.rounds ?? "?"}${plan?.warmup === false ? " no warmup" : ""}`;
-          rows.push(
-            `${pair} ${seconds(native?.wallMs)} | ${seconds(other?.wallMs)} | ${speed} | ${status} |`
-          );
-          timing.push(
-            `${pair} ${rounds} | ${native?.passed ?? "–"} / ${other?.passed ?? "–"} | ${range(native)} / ${range(other)} |`
-          );
-          resources.push(
-            `${pair} ${seconds(native?.ownCostMs)} / ${seconds(other?.ownCostMs)} | ${cost} | ${native?.peakPssMB?.toFixed(0) ?? "–"} / ${other?.peakPssMB?.toFixed(0) ?? "–"} | ${control} |`
-          );
-        }
-      }
+    for (const { entry, pool, ref, native, other, control, reasons, invalidProfile } of comparisons(
+      entries,
+      group,
+      commit
+    )) {
+      const speed = reasons.length ? "–" : ratio(other?.wallMs, native?.wallMs);
+      const cost = reasons.length ? "–" : ratio(other?.ownCostMs, native?.ownCostMs);
+      const status = [...reasons, ...(invalidProfile ? ["invalid CPU profile"] : [])].join(", ");
+      const pair = `| ${entry.name} (${pool}) | ${ref} |`;
+      const { plan } = entry;
+      const rounds = `${plan?.rounds ?? "?"}${plan?.warmup === false ? " no warmup" : ""}`;
+      const aa = control
+        ? `${percent(control.wallMs, native?.wallMs)}, ${percent(control.peakPssMB, native?.peakPssMB)}`
+        : "–";
+      rows.push(
+        `${pair} ${seconds(native?.wallMs)} | ${seconds(other?.wallMs)} | ${speed} | ${status || "OK"} |`
+      );
+      timing.push(
+        `${pair} ${rounds} | ${native?.passed ?? "–"} / ${other?.passed ?? "–"} | ${range(native)} / ${range(other)} |`
+      );
+      resources.push(
+        `${pair} ${seconds(native?.ownCostMs)} / ${seconds(other?.ownCostMs)} | ${cost} | ${native?.peakPssMB?.toFixed(0) ?? "–"} / ${other?.peakPssMB?.toFixed(0) ?? "–"} | ${aa} |`
+      );
     }
     if (rows.length)
       lines.push(
