@@ -100,7 +100,9 @@ const projects: BrowserProject[] = [
     checkout: "umbraco-ui",
     cwd: ".",
     config: "vitest.package.config.ts",
-    chromiumArgs: []
+    // The upstream CI config also enables Firefox and WebKit. Match the native-dom
+    // config and the browser installed by the benchmark job.
+    chromiumArgs: ["--browser=chromium"]
   },
   {
     name: "bootstrap",
