@@ -631,6 +631,12 @@ export const suites: Suite[] = [
     description: "Reka UI core component tests, overriding its default jsdom environment.",
     // native-dom failures at 0f0dfe60; jsdom passes all of them.
     knownFailures: [
+      {
+        test: "given a ScrollAreaViewport > keeps tabindex after the other viewport attributes",
+        doms: ["native-dom"],
+        reason:
+          "expects tabindex last, but Chromium also lists style last because the inline style was not read before tabindex was set"
+      },
       ...jsdomViewportFailures(
         [
           "should keep the pointer position while closing",

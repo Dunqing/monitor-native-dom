@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   countTimeouts,
+  failedJestTests,
+  failedVitestTests,
   hasUnhandledErrors,
   parseTestCounts,
   splitFailedTests,
@@ -58,6 +60,19 @@ describe("hasUnhandledErrors", () => {
 
   it("is false without the summary line", () => {
     expect(hasUnhandledErrors("      Tests  1 failed | 2 passed (3)\nError: boom\n")).toBe(false);
+  });
+});
+
+describe("colored test failures", () => {
+  it("recognizes Vitest's colored FAIL label and test separators", () => {
+    const line =
+      "\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m src/a.test.ts\u001b[2m > \u001b[22mmenu\u001b[2m > \u001b[22mopens";
+    expect(failedVitestTests(line)).toEqual(["src/a.test.ts > menu > opens"]);
+  });
+
+  it("keeps the file and test name from a colored Jest failure", () => {
+    const output = "\u001b[7mFAIL\u001b[27m src/a.test.ts\n  \u001b[31m●\u001b[39m menu › opens";
+    expect(failedJestTests(output)).toEqual(["src/a.test.ts > menu > opens"]);
   });
 });
 

@@ -1,5 +1,7 @@
 // Reading test runners' output.
 
+import { stripVTControlCharacters } from "node:util";
+
 export interface TestCounts {
   passed: number;
   failed: number;
@@ -14,8 +16,7 @@ export interface TestCounts {
  * 262 total". Known failures skipped by name count as skipped.
  */
 export function parseTestCounts(output: string): TestCounts | undefined {
-  // oxlint-disable-next-line no-control-regex
-  const plain = output.replace(/\u001b\[[0-9;]*m/g, "");
+  const plain = stripVTControlCharacters(output);
   const line =
     /^\s*Tests\s{2,}(.+\(\d+\))\s*$/m.exec(plain)?.[1] ??
     /^Tests:\s+(.+total)\s*$/m.exec(plain)?.[1];
@@ -39,8 +40,7 @@ export function parseTestCounts(output: string): TestCounts | undefined {
  * with a long stderr, the summary falls out of any tail of it.
  */
 export function hasUnhandledErrors(output: string): boolean {
-  // oxlint-disable-next-line no-control-regex
-  return /^\s+Errors\s+\d/m.test(output.replace(/\u001b\[[0-9;]*m/g, ""));
+  return /^\s+Errors\s+\d/m.test(stripVTControlCharacters(output));
 }
 
 /**
@@ -94,7 +94,7 @@ export function stripFailureSuffix(name: string): string {
 // with suffixes that stripFailureSuffix removes.
 export function failedVitestTests(output: string): string[] {
   const failed = new Set<string>();
-  for (const line of output.split("\n")) {
+  for (const line of stripVTControlCharacters(output).split("\n")) {
     const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
     if (match) {
       failed.add(stripFailureSuffix(match[1].trim()));
@@ -109,7 +109,7 @@ export function failedVitestTests(output: string): string[] {
 export function failedJestTests(output: string): string[] {
   const failed = new Set<string>();
   let file = "";
-  for (const line of output.split("\n")) {
+  for (const line of stripVTControlCharacters(output).split("\n")) {
     const fileMatch = /^FAIL +(\S+)/.exec(line);
     if (fileMatch) {
       file = fileMatch[1];
