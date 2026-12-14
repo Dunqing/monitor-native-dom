@@ -5,15 +5,15 @@ set -euo pipefail
 branch=benchmark-data
 ref="refs/heads/$branch"
 source=$1
-for attempt in 1 2 3; do
+for attempt in {1..10}; do
   feed="$2-$attempt"
   if git ls-remote --exit-code --heads origin "$ref" >/dev/null; then
-    git fetch --no-tags origin "$ref"
+    git fetch --depth=1 --no-tags origin "$ref"
     git worktree add --detach "$feed" FETCH_HEAD
   else
     status=$?
     if [ "$status" -ne 2 ]; then exit "$status"; fi
-    git worktree add --orphan -b "$branch" "$feed"
+    git worktree add --orphan -b "$branch-$attempt" "$feed"
   fi
 
   node scripts/update-benchmark-feed.mjs "$feed/results.json" "$source"
@@ -23,5 +23,6 @@ for attempt in 1 2 3; do
     commit -m 'Publish benchmark results'
   if git -C "$feed" push origin "HEAD:$ref"; then exit 0; fi
   # Another benchmark may have published while we were preparing the feed. Never force-push.
-  if [ "$attempt" -eq 3 ]; then exit 1; fi
+  if [ "$attempt" -eq 10 ]; then exit 1; fi
+  sleep "$((attempt + RANDOM % 5))"
 done

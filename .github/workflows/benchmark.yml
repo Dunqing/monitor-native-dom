@@ -48,6 +48,7 @@ jobs:
       sha: ${{ steps.sha.outputs.sha }}
       base: ${{ steps.sha.outputs.base }}
       builds: ${{ steps.sha.outputs.builds }}
+      node: ${{ steps.sha.outputs.node }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - name: Resolve the native-dom commit
@@ -81,6 +82,7 @@ jobs:
           echo "base=$base" >> "$GITHUB_OUTPUT"
           builds=$(jq -cn --arg head "$sha" --arg base "$base" '[$head, $base] | map(select(length > 0)) | unique')
           echo "builds=$builds" >> "$GITHUB_OUTPUT"
+          echo "node=$NODE_VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v6
 
@@ -175,162 +177,23 @@ jobs:
   benchmark:
     name: ${{ matrix.entry.kind }} ${{ matrix.entry.name }}
     needs: [plan, build]
-    runs-on: ubuntu-latest
-    # GitHub stops a hosted job after 6 hours; n8n, the longest, plans about 4.
-    timeout-minutes: 350
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
-      # One entry per runner, so no two entries share a machine.
       matrix:
         entry: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    env:
-      ENTRY_KIND: ${{ matrix.entry.kind }}
-      ENTRY_NAME: ${{ matrix.entry.name }}
-      CHECKOUT: ${{ matrix.entry.checkout }}
-    steps:
-      - name: Free disk space
-        if: matrix.entry.tier == 'apps'
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
-
-      - uses: actions/checkout@v6
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Restore the checkout
-        id: checkout-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: |
-            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/${{ matrix.entry.checkout }}
-            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/deps
-            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ matrix.entry.checkout }}.json
-          key: checkout-${{ matrix.entry.checkout }}-${{ matrix.entry.setupKey }}-node${{ env.NODE_VERSION }}
-
-      - name: Set up the checkout
-        run: pnpm bench:real:setup "$CHECKOUT"
-
-      - name: Save the checkout
-        if: steps.checkout-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: |
-            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/${{ matrix.entry.checkout }}
-            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/deps
-            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ matrix.entry.checkout }}.json
-          key: checkout-${{ matrix.entry.checkout }}-${{ matrix.entry.setupKey }}-node${{ env.NODE_VERSION }}
-
-      - name: Restore the baseline build
-        id: baseline-build
-        if: needs.plan.outputs.base != '' && needs.plan.outputs.base != needs.plan.outputs.sha
-        uses: actions/cache/restore@v5
-        with:
-          path: packed
-          key: benchmark-packed-node${{ env.NODE_VERSION }}-${{ needs.plan.outputs.base }}
-          fail-on-cache-miss: true
-
-      # The cache version includes the path, so restore both into the same path.
-      - if: steps.baseline-build.outcome == 'success'
-        run: mv packed packed-base
-
-      - name: Restore the packed packages
-        uses: actions/cache/restore@v5
-        with:
-          path: packed
-          key: benchmark-packed-node${{ env.NODE_VERSION }}-${{ needs.plan.outputs.sha }}
-          fail-on-cache-miss: true
-
-      - name: Install native-dom twice (the second is the A/A control)
-        run: |
-          NATIVE_DOM_REALWORLD_INSTALL="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" pnpm bench:real:install --tarballs=packed
-          NATIVE_DOM_REALWORLD_INSTALL="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" pnpm bench:real:install --tarballs=packed
-
-      - name: Install the baseline
-        if: needs.plan.outputs.base != ''
-        run: |
-          tarballs=packed
-          if [ -d packed-base ]; then tarballs=packed-base; fi
-          NATIVE_DOM_REALWORLD_INSTALL="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-base" pnpm bench:real:install --tarballs="$tarballs"
-
-      - name: Paired regression report
-        if: needs.plan.outputs.base != ''
-        env:
-          BASE: ${{ needs.plan.outputs.base }}
-          HEAD: ${{ needs.plan.outputs.sha }}
-        run: |
-          base_install="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-base"
-          head_install="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install"
-          mkdir -p paired
-          printf 'Base: `%s` · Head: `%s` · Node: `%s`\n\n' "$BASE" "$HEAD" "$(node -v)" >> "$GITHUB_STEP_SUMMARY"
-          status=0
-          pnpm -s bench:real:paired "--suite=$ENTRY_NAME" --base="$base_install" --head="$head_install" \
-            --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --report-only "--json=paired/$ENTRY_NAME.json" || status=$?
-          if [ -s "paired/$ENTRY_NAME.json" ]; then
-            jq -r '.summaries[] | (if .verdict == "slower" then "possible regression" elif .verdict == "faster" then "possible improvement" else .verdict end) as $status | "**\(.suite)**: \($status) (median head/base \(.ratio.median)×, A/A range \(.aa.min)–\(.aa.max)×)."' \
-              "paired/$ENTRY_NAME.json" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit "$status"
-
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && needs.plan.outputs.base != '' }}
-        with:
-          name: paired-${{ matrix.entry.id }}
-          path: paired/
-          if-no-files-found: ignore
-          retention-days: 30
-
-      - name: Install the project's Chromium
-        if: matrix.entry.kind == 'browser'
-        run: |
-          playwright=$(find "$NATIVE_DOM_REALWORLD_ROOT/$CHECKOUT" -path '*/node_modules/.bin/playwright' -not -path '*/node_modules/*/node_modules/*' | head -1)
-          "$playwright" install --with-deps chromium
-
-      - name: Benchmark
-        if: needs.plan.outputs.base == ''
-        run: |
-          if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
-          pnpm -s benchmark "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
-            --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
-
-      - name: Project results
-        if: always() && needs.plan.outputs.base == ''
-        shell: bash
-        env:
-          SHA: ${{ needs.plan.outputs.sha }}
-        run: |
-          if ! compgen -G 'results/*.json' > /dev/null; then
-            echo "No benchmark reports for $ENTRY_KIND $ENTRY_NAME. Check the preceding steps." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          pnpm -s benchmark:summary results "$SHA" | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload the reports
-        if: always() && needs.plan.outputs.base == ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: benchmark-${{ matrix.entry.id }}
-          path: |
-            results/*.json
-            results/*.md
-          if-no-files-found: ignore
-          retention-days: 30
-
-      - name: Upload the logs
-        if: always() && inputs.upload-logs
-        uses: actions/upload-artifact@v7
-        with:
-          name: logs-${{ matrix.entry.id }}
-          path: |
-            tmp/realworld/*.log
-            tmp/browser-mode
-          if-no-files-found: ignore
-          retention-days: 7
+    uses: ./.github/workflows/benchmark-project.yml
+    with:
+      entry: ${{ toJSON(matrix.entry) }}
+      matrix: ${{ needs.plan.outputs.matrix }}
+      node-version: ${{ needs.plan.outputs.node }}
+      head: ${{ needs.plan.outputs.sha }}
+      baseline: ${{ needs.plan.outputs.base }}
+      vm-forks: ${{ inputs.vm-forks || false }}
+      upload-logs: ${{ inputs.upload-logs || false }}
+      publish: ${{ !inputs.ref || inputs.ref == 'main' }}
+      full-matrix: ${{ !inputs.suites || inputs.suites == 'all' }}
 
   summary:
     name: Summary
@@ -368,6 +231,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: benchmark-summary
+          overwrite: true
           path: |
             summary.json
             dashboard.json

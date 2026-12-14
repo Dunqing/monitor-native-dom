@@ -61,6 +61,15 @@ function format(value, metric) {
   return metric === "peakPssMB" ? `${value.toFixed(0)} MB` : `${(value / 1000).toFixed(2)} s`;
 }
 
+// Scheduled jobs can take six hours. An interrupted workflow may never publish completion.
+const isLive = (run, now = Date.now()) =>
+  run.inProgress && now - Date.parse(run.updatedAt ?? run.publishedAt) < 8 * 60 * 60 * 1000;
+
+export function orderedRuns(runs, now = Date.now()) {
+  const priority = (run) => (isLive(run, now) ? 2 : run.full ? 1 : 0);
+  return [...runs].sort((a, b) => priority(b) - priority(a) || b.number - a.number);
+}
+
 export function renderDashboard(root, feed) {
   const get = (selector) => root.querySelector(selector);
   const create = (tag, text, className) => {
@@ -77,24 +86,38 @@ export function renderDashboard(root, feed) {
   const filter = get("#project");
   const tbody = get("tbody");
   const ticks = get(".ticks");
-  const runs = feed.runs;
-  if (!runs.length) {
-    get("#message").replaceChildren(
-      "No results published yet. ",
-      link("Check the current run", `${repo}/actions/workflows/benchmark.yml`),
-      "."
-    );
-    return;
-  }
-  runSelect.replaceChildren(
-    ...runs.map((run, index) =>
-      option(
-        String(index),
-        `${date.format(new Date(run.publishedAt))} SGT · ${run.full ? "Full matrix" : "Targeted run"} #${run.number}`
-      )
-    )
-  );
+  let runs = [];
   let run;
+  let selectedRun;
+
+  function update(nextFeed) {
+    runs = orderedRuns(nextFeed.runs);
+    if (!runs.length) {
+      get("#results").hidden = true;
+      get("#message").hidden = false;
+      get("#message").replaceChildren(
+        "No results published yet. ",
+        link("Check the current run", `${repo}/actions/workflows/benchmark.yml`),
+        "."
+      );
+      return;
+    }
+    runSelect.replaceChildren(
+      ...runs.map((run) =>
+        option(
+          String(run.id),
+          `${date.format(new Date(run.publishedAt))} SGT · ${run.full ? "Full matrix" : "Targeted run"} #${run.number}${run.inProgress ? (isLive(run) ? " · In progress" : " · Partial") : ""}`
+        )
+      )
+    );
+    if (selectedRun && runs.some(({ id }) => String(id) === selectedRun)) {
+      runSelect.value = selectedRun;
+    }
+    if (!get("#message").hidden) get(".directory").open = false;
+    renderRun();
+    get("#message").hidden = true;
+    get("#results").hidden = false;
+  }
 
   function renderRows() {
     const group = groupSelect.value;
@@ -189,16 +212,27 @@ export function renderDashboard(root, feed) {
         return tr;
       })
     );
+    get("#no-rows").textContent =
+      run.inProgress && !run.rows.length
+        ? "No project has published measurements yet."
+        : "No comparisons match this filter.";
     get("#no-rows").hidden = rows.length > 0;
   }
 
   function renderRun() {
-    run = runs[Number(runSelect.value)];
+    run = runs.find(({ id }) => String(id) === runSelect.value);
     const missing = run.projects.filter(({ reported }) => !reported);
     const got = run.projects.length - missing.length;
+    const finished = run.inProgress
+      ? run.projects.filter(({ status }) => status).length
+      : run.projects.length;
+    const failed = run.projects.filter(({ status }) => status === "failure").length;
+    const progress = run.inProgress
+      ? `${isLive(run) ? "In progress" : "Partial"} · ${finished} of ${run.projects.length} finished`
+      : `${got} / ${run.projects.length} reported`;
     const revision = encodeURIComponent(run.nativeCommit);
     get("#coverage").replaceChildren(
-      `${got} / ${run.projects.length} reported · native-dom `,
+      `${progress}${failed ? ` · ${failed} failed` : ""} · native-dom `,
       link(
         run.nativeCommit.slice(0, 8),
         `https://github.com/Dunqing/native-dom/commit/${revision}`
@@ -211,9 +245,22 @@ export function renderDashboard(root, feed) {
         `${repo}/actions/runs/${encodeURIComponent(run.id)}/attempts/${encodeURIComponent(run.attempt)}`
       )
     );
-    get("#missing").hidden = missing.length === 0;
-    get("#missing-projects").textContent = missing
-      .map(({ name, kind }) => `${name} (${kind})`)
+    const details = run.projects.filter(
+      ({ status, reported }) => !reported || status === "failure"
+    );
+    get("#missing").hidden = details.length === 0;
+    get("#missing-projects").textContent = details
+      .map(({ name, kind, status, reported }) => {
+        const label =
+          status === "failure"
+            ? reported
+              ? "failed; partial results shown"
+              : "failed"
+            : run.inProgress && !status
+              ? "not yet reported"
+              : "no measurements";
+        return `${name} (${kind}: ${label})`;
+      })
       .join(", ");
     const previous = groupSelect.value;
     const available = Object.entries(groups).filter(([group]) =>
@@ -225,29 +272,53 @@ export function renderDashboard(root, feed) {
     renderRows();
   }
 
-  runSelect.addEventListener("change", renderRun);
+  runSelect.addEventListener("change", () => {
+    selectedRun = runSelect.value;
+    renderRun();
+  });
   groupSelect.addEventListener("change", renderRows);
   metrics.addEventListener("change", renderRows);
-  get(".directory").open = false;
   filter.addEventListener("input", renderRows);
-  renderRun();
-  get("#message").hidden = true;
-  get("#results").hidden = false;
+  update(feed);
+  return update;
 }
 
 async function start(root) {
-  try {
-    const response = await fetch(source);
-    if (response.status === 404) return renderDashboard(root, { runs: [] });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const feed = await response.json();
-    if (feed.version !== 1 || !Array.isArray(feed.runs))
-      throw new Error("Unknown benchmark feed format");
-    renderDashboard(root, feed);
-  } catch {
-    root.querySelector("#message").textContent =
-      "Could not load benchmark results. Reload this page or open Benchmark runs.";
+  let render;
+  let last;
+  let previousFeed;
+  let live = false;
+  async function refresh() {
+    try {
+      if (!document.hidden || !render) {
+        // The public GitHub CDN can cache a URL for five minutes. Only use minute buckets
+        // while a run is live; viewers share URLs instead of each bypassing the CDN.
+        const interval = live ? 60_000 : 120_000;
+        const response = await fetch(`${source}?window=${Math.floor(Date.now() / interval)}`);
+        if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+        if (response.status === 404 && last) return;
+        const text = response.ok ? await response.text() : '{"version":1,"runs":[]}';
+        const feed = text === last ? previousFeed : JSON.parse(text);
+        if (feed.version !== 1 || !Array.isArray(feed.runs))
+          throw new Error("Unknown benchmark feed format");
+        const active = feed.runs.some((run) => isLive(run));
+        if (text !== last || active !== live) {
+          if (render) render(feed);
+          else render = renderDashboard(root, feed);
+          last = text;
+          previousFeed = feed;
+          live = active;
+        }
+      }
+    } catch {
+      if (!render)
+        root.querySelector("#message").textContent =
+          "Could not load benchmark results. Reload this page or open Benchmark runs.";
+    } finally {
+      setTimeout(refresh, live ? 60_000 : 120_000);
+    }
   }
+  await refresh();
 }
 
 if (typeof document !== "undefined") void start(document.querySelector("#dashboard"));

@@ -1,11 +1,55 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+const projectKey = ({ kind, name }) => `${kind}-${name}`;
+const rowProject = ({ group, project }) =>
+  `${group === "browser" ? "browser" : "suite"}-${project}`;
+
+function mergeAttempt(previous, run) {
+  if (
+    previous.nativeCommit !== run.nativeCommit ||
+    previous.full !== run.full ||
+    previous.projects.map(projectKey).join() !== run.projects.map(projectKey).join()
+  ) {
+    throw new Error("Cannot merge benchmark reports with different plans");
+  }
+  const before = new Map(previous.projects.map((project) => [projectKey(project), project]));
+  if (!run.inProgress) {
+    // The aggregate report is authoritative for measurements. Preserve per-job status.
+    return {
+      ...run,
+      projects: run.projects.map((project) => ({
+        ...project,
+        status: before.get(projectKey(project)).status
+      }))
+    };
+  }
+  const additions = new Set(run.projects.filter(({ status }) => status).map(projectKey));
+  if ([...additions].every((key) => before.get(key).status)) return previous;
+  return {
+    ...run,
+    publishedAt: previous.publishedAt,
+    updatedAt: run.publishedAt,
+    nodeVersions: [
+      ...new Set([...(previous.nodeVersions ?? []), ...(run.nodeVersions ?? [])])
+    ].sort(),
+    projects: run.projects.map((project) =>
+      additions.has(projectKey(project)) ? project : before.get(projectKey(project))
+    ),
+    rows: [...previous.rows.filter((row) => !additions.has(rowProject(row))), ...run.rows]
+  };
+}
+
 export function updateFeed(feed, run) {
   if (feed.version !== 1 || !Array.isArray(feed.runs))
     throw new Error("Unsupported benchmark feed");
   const previous = feed.runs.find(({ id }) => id === run.id);
-  if (previous && previous.attempt >= run.attempt) return feed;
+  if (previous && previous.attempt > run.attempt) return feed;
+  if (previous?.attempt === run.attempt) {
+    if (!previous.inProgress) return feed;
+    run = mergeAttempt(previous, run);
+    if (run === previous) return feed;
+  }
   const sorted = [...feed.runs.filter(({ id }) => id !== run.id), run].sort(
     (a, b) => b.number - a.number
   );
