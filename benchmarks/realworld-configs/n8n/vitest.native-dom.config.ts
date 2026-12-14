@@ -17,7 +17,7 @@ import base from "./vitest.config.mts";
 // runs out of memory on every DOM. On vm pools only, the listener is left out and the same filter
 // runs in Vitest's root onUnhandledError instead, which sees the serialized error. Other pools
 // give each file its own worker as upstream does, so they keep the listener.
-const vmPool = process.argv.some((arg) => /^--pool=vm/.test(arg));
+const vmPool = process.env.ND_COMPARE_POOL === "realm" || process.argv.some((arg) => /^--pool=vm/.test(arg));
 const listener = /process\.on\(\s*["']unhandledRejection["']/;
 
 const dropSetupListener: Plugin = {

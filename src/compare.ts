@@ -5,15 +5,15 @@
 //   compare -- --suite=<name> | --project=<name> --main=<install root> --aa=<install root>
 //              --out=<dir> [--rounds=N] [--own-cost-runs=N] [--aa-own-cost]
 //
-// A suite has two sides. main: the install under test, with --compare (native-dom,
+// main: the install under test, with --compare (native-dom,
 // happy-dom and jsdom, interleaved by the harness) and, unless ownCostRuns is 0, the
 // profiled own-cost runs. aa: a second install of the same build, native-dom alone, with
 // the comparison's known failures (--known-failures-for), so it runs the same tests: the
 // A/A control. Each install has its own Vitest module cache (Jest cache directory), as
 // bench:real:paired does; the main side's happy-dom and jsdom runs share main's.
 //
-// A browser-mode project has three sides: native-dom on main, the project's own Chromium,
-// and native-dom on aa, each a whole-project run with --memory.
+// Browser projects use threads on main and aa, plus the project's own Chromium.
+// All Vitest comparisons also run native-dom with realmPool() and a separate cache.
 //
 // Rounds and own-cost runs default to benchmarks/compare-plan.json. Every run writes
 // <out>/<entry>-<side>-<round>.json (round 0 is the warmup), which compare-summary.ts reads.
@@ -145,15 +145,18 @@ function compareSuite(options: ReturnType<typeof parse>) {
   const doms = comparedDoms.filter((dom) => suite.commands[dom]);
   if (doms.length < 2) throw new Error(`compare: ${name} runs on ${doms.join(", ")} only`);
   const runner = suiteRunner(suite);
-  const installs = { main: options.main, aa: options.aa };
+  const installs = { main: options.main, aa: options.aa, realm: options.main };
+  const sides: (keyof typeof installs)[] = ["main", "aa"];
+  if (runner.name === "vitest") sides.push("realm");
   const json = (side: string, round: number) =>
     `--json=${join(options.out, `suite-${name}-${side}-${round}.json`)}`;
-  const common = (side: "main" | "aa") => [
+  const common = (side: keyof typeof installs) => [
     `--suite=${name}`,
-    `--runner-arg=${runner.moduleCacheArg(installs[side], name)}`
+    `--runner-arg=${runner.moduleCacheArg(installs[side], side === "realm" ? `realm-${name}` : name)}`,
+    ...(side === "realm" ? ["--env=ND_COMPARE_POOL=realm"] : [])
   ];
   const ownCost = (runs: number) => (runs > 0 ? ["--own-cost", `--own-cost-runs=${runs}`] : []);
-  for (const side of ["main", "aa"] as const) {
+  for (const side of sides) {
     run(
       "realworld.ts",
       [...common(side), "--dom=native-dom", "--runs=0", "--warmup=1", json(side, 0)],
@@ -162,14 +165,14 @@ function compareSuite(options: ReturnType<typeof parse>) {
     );
   }
   for (let round = 1; round <= rounds; round++) {
-    for (const side of rotated(["main", "aa"] as const, round)) {
+    for (const side of rotated(sides, round)) {
       const args =
         side === "main"
           ? ["--compare", ...ownCost(ownCostRuns)]
           : [
               "--dom=native-dom",
               `--known-failures-for=${doms.join(",")}`,
-              ...ownCost(aaOwnCost ? ownCostRuns : 0)
+              ...ownCost(side === "realm" || aaOwnCost ? ownCostRuns : 0)
             ];
       run(
         "realworld.ts",
@@ -188,7 +191,8 @@ function compareProject(options: ReturnType<typeof parse>) {
   const sides = [
     { side: "main", mode: "native-dom", install: options.main },
     { side: "chromium", mode: "chromium", install: undefined },
-    { side: "aa", mode: "native-dom", install: options.aa }
+    { side: "aa", mode: "native-dom", install: options.aa },
+    { side: "realm", mode: "native-dom", install: options.main }
   ];
   for (let round = 1 - warmup; round <= rounds; round++) {
     for (const { side, mode, install } of rotated(sides, Math.max(round, 1))) {
@@ -197,6 +201,9 @@ function compareProject(options: ReturnType<typeof parse>) {
         [
           `--project=${name}`,
           `--mode=${mode}`,
+          ...(mode === "native-dom"
+            ? [`--env=ND_COMPARE_POOL=${side === "realm" ? "realm" : "threads"}`]
+            : []),
           "--runs=1",
           "--memory",
           `--json=${join(options.out, `browser-${name}-${side}-${Math.max(round, 0)}.json`)}`

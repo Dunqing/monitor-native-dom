@@ -105,7 +105,11 @@ for (const suite of selectedSuites) {
   copySuiteConfigs(suite);
   const runner = suiteRunner(suite);
   const suiteModules = doms.includes("native-dom")
-    ? linkNativeDomForSuite(suite.name, suite.cwd, runner.linkedPackage)
+    ? linkNativeDomForSuite(
+        options.env.ND_COMPARE_POOL === "realm" ? `realm-${suite.name}` : suite.name,
+        suite.cwd,
+        runner.linkedPackage
+      )
     : undefined;
   if (runner.linksHappyDomJest && doms.includes("happy-dom")) {
     linkHappyDomJestForSuite(suite.name, suite.cwd);

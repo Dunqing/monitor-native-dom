@@ -19,6 +19,7 @@ import {
   suiteInstallPath
 } from "./realworld-native-dom.js";
 import { suiteRunner } from "./realworld-runners.js";
+import { realmArgs } from "./compare-pool.js";
 import {
   countTimeouts,
   hasUnhandledErrors,
@@ -220,7 +221,7 @@ export function runSuite(
   const shardArgs = extraArgs.some((arg) => arg.startsWith("--shard"))
     ? []
     : [shardArgument(options.shard)].filter((arg) => arg !== undefined);
-  const args = suiteRunner(suite).args(suite, dom, {
+  let args = suiteRunner(suite).args(suite, dom, {
     configured: configuredArgs,
     knownFailures: knownFailureArgs(suite),
     excludedFiles: applicableExcludedFiles(suite),
@@ -228,6 +229,13 @@ export function runSuite(
     shard: shardArgs,
     extra: extraArgs
   });
+  if (
+    dom === "native-dom" &&
+    options.env.ND_COMPARE_POOL === "realm" &&
+    suiteRunner(suite).name === "vitest"
+  ) {
+    args = realmArgs(suite.cwd, args, localPath(environmentModule(dom)));
+  }
   const stopSampler = startPeakMemorySampler();
   const start = performance.now();
   const result = spawnSync(command, args, {
