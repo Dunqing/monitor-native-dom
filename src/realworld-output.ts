@@ -2,6 +2,13 @@
 
 import { stripVTControlCharacters } from "node:util";
 
+export function parseWorkload(
+  output: string
+): { digest: string; count: number; pools: string[] } | undefined {
+  const match = /^\[native-dom:workload\] (\{.*\})$/m.exec(output);
+  return match ? JSON.parse(match[1]) : undefined;
+}
+
 export interface TestCounts {
   passed: number;
   failed: number;

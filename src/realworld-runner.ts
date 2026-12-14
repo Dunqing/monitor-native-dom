@@ -24,6 +24,7 @@ import {
   countTimeouts,
   hasUnhandledErrors,
   parseTestCounts,
+  parseWorkload,
   splitFailedTests,
   type TestCounts
 } from "./realworld-output.js";
@@ -53,6 +54,7 @@ export interface RunResult extends Partial<PeakMemory> {
   shard?: string;
   /** The runner's test counts, when it printed them. */
   tests?: TestCounts;
+  workload?: ReturnType<typeof parseWorkload>;
   durationMs?: number;
   transformMs?: number;
   setupMs?: number;
@@ -292,6 +294,7 @@ export function runSuite(
     ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
     ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
+    workload: parseWorkload(output),
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),
     ...nativeDomProfile,
