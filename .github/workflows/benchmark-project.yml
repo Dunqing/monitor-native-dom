@@ -1,0 +1,244 @@
+name: Benchmark project
+
+on:
+  workflow_call:
+    inputs:
+      entry:
+        type: string
+        required: true
+      matrix:
+        type: string
+        required: true
+      node-version:
+        type: string
+        required: true
+      head:
+        type: string
+        required: true
+      baseline:
+        type: string
+        default: ""
+      vm-forks:
+        type: boolean
+        default: false
+      upload-logs:
+        type: boolean
+        default: false
+      publish:
+        type: boolean
+        default: false
+      full-matrix:
+        type: boolean
+        default: false
+
+env:
+  NATIVE_DOM_REALWORLD_ROOT: /home/runner/realworld
+  NODE_VERSION: ${{ inputs.node-version }}
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  npm_config_enable_global_virtual_store: "false"
+  pnpm_config_enable_global_virtual_store: "false"
+
+jobs:
+  measure:
+    name: Measure
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      report-id: ${{ steps.reports.outputs.artifact-id }}
+    # GitHub stops a hosted job after 6 hours; n8n, the longest, plans about 4.
+    timeout-minutes: 350
+    env:
+      ENTRY_KIND: ${{ fromJSON(inputs.entry).kind }}
+      ENTRY_NAME: ${{ fromJSON(inputs.entry).name }}
+      CHECKOUT: ${{ fromJSON(inputs.entry).checkout }}
+    steps:
+      - name: Free disk space
+        if: fromJSON(inputs.entry).tier == 'apps'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Restore the checkout
+        id: checkout-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/${{ fromJSON(inputs.entry).checkout }}
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/deps
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ fromJSON(inputs.entry).checkout }}.json
+          key: checkout-${{ fromJSON(inputs.entry).checkout }}-${{ fromJSON(inputs.entry).setupKey }}-node${{ env.NODE_VERSION }}
+
+      - name: Set up the checkout
+        run: pnpm bench:real:setup "$CHECKOUT"
+
+      - name: Save the checkout
+        if: steps.checkout-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/${{ fromJSON(inputs.entry).checkout }}
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/deps
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ fromJSON(inputs.entry).checkout }}.json
+          key: checkout-${{ fromJSON(inputs.entry).checkout }}-${{ fromJSON(inputs.entry).setupKey }}-node${{ env.NODE_VERSION }}
+
+      - name: Restore the baseline build
+        id: baseline-build
+        if: inputs.baseline != '' && inputs.baseline != inputs.head
+        uses: actions/cache/restore@v5
+        with:
+          path: packed
+          key: benchmark-packed-node${{ env.NODE_VERSION }}-${{ inputs.baseline }}
+          fail-on-cache-miss: true
+
+      # The cache version includes the path, so restore both into the same path.
+      - if: steps.baseline-build.outcome == 'success'
+        run: mv packed packed-base
+
+      - name: Restore the packed packages
+        uses: actions/cache/restore@v5
+        with:
+          path: packed
+          key: benchmark-packed-node${{ env.NODE_VERSION }}-${{ inputs.head }}
+          fail-on-cache-miss: true
+
+      - name: Install native-dom twice (the second is the A/A control)
+        run: |
+          NATIVE_DOM_REALWORLD_INSTALL="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" pnpm bench:real:install --tarballs=packed
+          NATIVE_DOM_REALWORLD_INSTALL="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" pnpm bench:real:install --tarballs=packed
+
+      - name: Install the baseline
+        if: inputs.baseline != ''
+        run: |
+          tarballs=packed
+          if [ -d packed-base ]; then tarballs=packed-base; fi
+          NATIVE_DOM_REALWORLD_INSTALL="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-base" pnpm bench:real:install --tarballs="$tarballs"
+
+      - name: Paired regression report
+        if: inputs.baseline != ''
+        env:
+          BASE: ${{ inputs.baseline }}
+          HEAD: ${{ inputs.head }}
+        run: |
+          base_install="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-base"
+          head_install="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install"
+          mkdir -p paired
+          printf 'Base: `%s` · Head: `%s` · Node: `%s`\n\n' "$BASE" "$HEAD" "$(node -v)" >> "$GITHUB_STEP_SUMMARY"
+          status=0
+          pnpm -s bench:real:paired "--suite=$ENTRY_NAME" --base="$base_install" --head="$head_install" \
+            --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --report-only "--json=paired/$ENTRY_NAME.json" || status=$?
+          if [ -s "paired/$ENTRY_NAME.json" ]; then
+            jq -r '.summaries[] | (if .verdict == "slower" then "possible regression" elif .verdict == "faster" then "possible improvement" else .verdict end) as $status | "**\(.suite)**: \($status) (median head/base \(.ratio.median)×, A/A range \(.aa.min)–\(.aa.max)×)."' \
+              "paired/$ENTRY_NAME.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && inputs.baseline != '' }}
+        with:
+          name: paired-${{ fromJSON(inputs.entry).id }}
+          path: paired/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Install the project's Chromium
+        if: fromJSON(inputs.entry).kind == 'browser'
+        run: |
+          playwright=$(find "$NATIVE_DOM_REALWORLD_ROOT/$CHECKOUT" -path '*/node_modules/.bin/playwright' -not -path '*/node_modules/*/node_modules/*' | head -1)
+          "$playwright" install --with-deps chromium
+
+      - name: Benchmark
+        if: inputs.baseline == ''
+        run: |
+          if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
+          pnpm -s benchmark "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
+            --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
+
+      - name: Project results
+        if: always() && inputs.baseline == ''
+        shell: bash
+        env:
+          SHA: ${{ inputs.head }}
+        run: |
+          mkdir -p results
+          if ! compgen -G 'results/*.json' > /dev/null; then
+            echo "No benchmark reports for $ENTRY_KIND $ENTRY_NAME. Check the preceding steps." | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          pnpm -s benchmark:summary results "$SHA" | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the reports
+        id: reports
+        if: always() && inputs.baseline == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-${{ fromJSON(inputs.entry).id }}
+          overwrite: true
+          path: |
+            results/*.json
+            results/*.md
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload the logs
+        if: always() && inputs.upload-logs
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ fromJSON(inputs.entry).id }}
+          path: |
+            tmp/realworld/*.log
+            tmp/browser-mode
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    name: Publish project results
+    needs: measure
+    if: ${{ !cancelled() && inputs.publish && inputs.baseline == '' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Only this job can push. It reads benchmark artifacts as data and never runs the suite.
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Download the project report
+        if: needs.measure.outputs.report-id != ''
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.measure.outputs.report-id }}
+          path: ${{ runner.temp }}/project-report
+      - name: Prepare public results
+        env:
+          NATIVE_COMMIT: ${{ inputs.head }}
+          FULL_MATRIX: ${{ inputs.full-matrix }}
+          MATRIX: ${{ inputs.matrix }}
+          ENTRY_ID: ${{ fromJSON(inputs.entry).id }}
+          ENTRY_STATUS: ${{ needs.measure.result }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/project-report"
+          pnpm -s benchmark:summary "$RUNNER_TEMP/project-report" "$NATIVE_COMMIT" --json="$RUNNER_TEMP/summary.json"
+          pnpm exec tsx src/benchmark-dashboard.ts "$RUNNER_TEMP/summary.json" "$MATRIX" "$RUNNER_TEMP/dashboard.json"
+      - name: Publish the project
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git --hostname github.com
+          bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/dashboard.json" "$RUNNER_TEMP/benchmark-feed"

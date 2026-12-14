@@ -41,13 +41,24 @@ export function controlNoise(main?: number[], control?: number[]) {
 }
 
 type DashboardEntry = Pick<MatrixEntry, "kind" | "name" | "id"> & { setupKey?: string };
+const projectStatuses = ["success", "failure", "cancelled", "skipped"] as const;
+type ProjectStatus = (typeof projectStatuses)[number];
 
 export function dashboardRun(
   entries: EntrySummary[],
   matrix: DashboardEntry[],
-  metadata: RunMetadata
+  metadata: RunMetadata,
+  progress?: { id: string; status: ProjectStatus }
 ) {
-  const byProject = new Map(entries.map((entry) => [`${entry.kind}-${entry.name}`, entry]));
+  if (progress && !matrix.some(({ id }) => progress.id === id)) {
+    throw new Error(`Project ${progress.id} is not in the benchmark plan`);
+  }
+  const byProject = new Map(
+    entries.flatMap((entry) => {
+      const id = `${entry.kind}-${entry.name}`;
+      return !progress || progress.id === id ? [[id, entry] as const] : [];
+    })
+  );
   const planned = matrix.flatMap(({ id }) => {
     const entry = byProject.get(id);
     return entry ? [entry] : [];
@@ -103,6 +114,7 @@ export function dashboardRun(
   );
   return {
     ...metadata,
+    inProgress: Boolean(progress),
     nodeVersions: [...new Set(planned.flatMap(({ plan }) => plan?.nodeVersion ?? []))].sort(),
     projects: matrix.map(({ id, name, kind }) => {
       const entry = byProject.get(id);
@@ -111,7 +123,12 @@ export function dashboardRun(
             Object.values(group).some((side) => side.rounds > 0)
           )
         : false;
-      return { name, kind, reported };
+      return {
+        name,
+        kind,
+        reported,
+        ...(progress && progress.id === id ? { status: progress.status } : {})
+      };
     }),
     rows
   };
@@ -119,8 +136,15 @@ export function dashboardRun(
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [summary, matrix, output] = process.argv.slice(2);
-  const { GITHUB_RUN_ID, GITHUB_RUN_NUMBER, GITHUB_RUN_ATTEMPT, NATIVE_COMMIT, FULL_MATRIX } =
-    process.env;
+  const {
+    GITHUB_RUN_ID,
+    GITHUB_RUN_NUMBER,
+    GITHUB_RUN_ATTEMPT,
+    NATIVE_COMMIT,
+    FULL_MATRIX,
+    ENTRY_ID,
+    ENTRY_STATUS
+  } = process.env;
   if (!NATIVE_COMMIT || !/^[0-9a-f]{40}$/.test(NATIVE_COMMIT)) {
     throw new Error("benchmark-dashboard: missing or invalid native-dom SHA");
   }
@@ -139,6 +163,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   ) {
     throw new Error("benchmark-dashboard: missing or invalid GitHub run metadata");
   }
-  const run = dashboardRun(JSON.parse(readFileSync(summary, "utf8")), JSON.parse(matrix), metadata);
+  let progress;
+  if (ENTRY_ID || ENTRY_STATUS) {
+    const status = projectStatuses.find((value) => value === ENTRY_STATUS);
+    if (!ENTRY_ID || !status) throw new Error("benchmark-dashboard: invalid project status");
+    progress = { id: ENTRY_ID, status };
+  }
+  const run = dashboardRun(
+    JSON.parse(readFileSync(summary, "utf8")),
+    JSON.parse(matrix),
+    metadata,
+    progress
+  );
   writeFileSync(output, `${JSON.stringify(run)}\n`);
 }
