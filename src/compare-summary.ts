@@ -36,6 +36,7 @@ export interface EntrySummary {
   sides: Record<string, Record<string, Measure>>;
   plan?: ComparisonPlan;
   binding?: { commit?: string };
+  invalidArtifacts?: string[];
 }
 
 export function median(values: number[]): number | undefined {
@@ -48,12 +49,87 @@ export function median(values: number[]): number | undefined {
 interface Sample {
   round: number;
   run: RunResult | BrowserRun;
-  profiles: OwnCostRun[];
-  checkout?: string;
-  binding?: NativeBinding;
+  report: Report;
+  profileReport?: Report;
 }
 
-function measure(samples: Sample[], side: string, plan?: ComparisonPlan): Measure {
+function buildId(binding?: NativeBinding) {
+  if (
+    !binding?.commit ||
+    !binding.profile ||
+    !Array.isArray(binding.features) ||
+    !Number.isSafeInteger(binding.bytes) ||
+    binding.bytes <= 0
+  )
+    return undefined;
+  return [
+    binding.commit,
+    binding.profile,
+    binding.features.join(","),
+    binding.bytes,
+    binding.dirty
+  ].join(":");
+}
+
+function sameWorkload(timed: RunResult["workload"], profiled: OwnCostRun["workload"]) {
+  return (
+    timed?.digest === profiled?.digest &&
+    timed?.count === profiled?.count &&
+    timed?.pools.join(",") === profiled?.pools.join(",") &&
+    timed?.domPools?.join(",") === profiled?.domPools?.join(",")
+  );
+}
+
+function profileCost(timed: Sample[], name: string, side: string, plan?: ComparisonPlan) {
+  const expected = plan?.sides.find((item) => item.side === side)?.ownCostRuns;
+  if (expected === 0 || !timed.length) return {};
+  const setup: number[] = [];
+  const cpu: number[] = [];
+  const invalid = { invalidProfile: true };
+  for (const { run, report, profileReport } of timed) {
+    if (!("dom" in run)) return {};
+    const source = plan?.separateProfiles ? profileReport : report;
+    const profiles = source?.ownCost?.runs?.filter((profile) => profile.dom === run.dom) ?? [];
+    if (expected === undefined && !profiles.length) return {};
+    if (expected !== undefined && profiles.length !== expected) return invalid;
+    if (
+      plan?.separateProfiles &&
+      (!source ||
+        !source.checkouts?.[name]?.commit ||
+        source.checkouts[name].commit !== report.checkouts?.[name]?.commit ||
+        !buildId(source.nativeBinding) ||
+        buildId(source.nativeBinding) !== buildId(report.nativeBinding))
+    )
+      return invalid;
+    if (plan?.runner !== "jest") {
+      if (run.environmentMs == null || !Number.isFinite(run.environmentMs) || run.environmentMs < 0)
+        return invalid;
+      setup.push(run.environmentMs);
+    }
+    for (const profile of profiles) {
+      if (
+        profile.failed ||
+        profile.failedTests?.length ||
+        profile.acceptedFailures?.length ||
+        profile.missingWorkerProfiles ||
+        profile.unreadableWorkerProfiles ||
+        !Number.isFinite(profile.domCpuMs) ||
+        profile.domCpuMs < 0 ||
+        !sameWorkload(run.workload, profile.workload)
+      )
+        return invalid;
+      if (plan?.runner === "jest") {
+        if (!Number.isFinite(profile.environmentCpuMs) || profile.environmentCpuMs < 0)
+          return invalid;
+        setup.push(profile.environmentCpuMs);
+      }
+      cpu.push(profile.domCpuMs);
+    }
+  }
+  return { ownCostMs: median(setup)! + median(cpu)! };
+}
+
+function measure(samples: Sample[], side: string, { name, plan }: EntrySummary): Measure {
   const timed = samples.filter((sample) => sample.round > 0);
   const issues = new Set<string>();
   const participant = plan?.sides.find((item) => item.side === side);
@@ -73,7 +149,7 @@ function measure(samples: Sample[], side: string, plan?: ComparisonPlan): Measur
   const builds = new Set<string>();
   const checkouts = new Set<string>();
   let failedRuns = 0;
-  for (const { round, run, binding, checkout } of samples) {
+  for (const { round, run, report } of samples) {
     const { tests, workload } = run;
     if (participant && participant.dom !== ("dom" in run ? run.dom : run.mode)) {
       issues.add("unexpected environment");
@@ -95,7 +171,7 @@ function measure(samples: Sample[], side: string, plan?: ComparisonPlan): Measur
     if (!tests?.passed || !tests.total) issues.add("missing counts");
     if (
       plan?.runner === "vitest" &&
-      (!workload?.digest || !workload.pools.length || workload.count !== tests?.total)
+      (!workload?.digest || !workload.pools?.length || workload.count !== tests?.total)
     )
       issues.add("unverified tests");
     if (tests)
@@ -104,21 +180,22 @@ function measure(samples: Sample[], side: string, plan?: ComparisonPlan): Measur
           ":"
         )
       );
-    if (workload) pools.add(workload.pools.join(","));
-    if ("mode" in run && run.pool === "threads" && workload?.pools.join(",") !== "threads") {
+    const actual = workload?.pools?.join(",");
+    if (actual) pools.add(actual);
+    if (
+      side === "realm" &&
+      (workload?.domPools ?? workload?.pools)?.join(",") !== "native-dom-vm-forks"
+    ) {
       issues.add("pool mismatch");
     }
-    if (binding)
-      builds.add(
-        [
-          binding.commit,
-          binding.profile,
-          binding.features?.join(","),
-          binding.bytes,
-          binding.dirty
-        ].join(":")
-      );
+    if ("mode" in run && (side === "main" || side === "aa") && actual !== "threads")
+      issues.add("pool mismatch");
+    const build = buildId(report.nativeBinding);
+    if (build) builds.add(build);
+    else if (side !== "chromium") issues.add("missing build");
+    const checkout = report.checkouts?.[name]?.commit;
     if (checkout) checkouts.add(checkout);
+    else issues.add("missing checkout");
   }
   const [pool] = pools;
   if (workloads.size > 1) issues.add("tests changed");
@@ -126,38 +203,11 @@ function measure(samples: Sample[], side: string, plan?: ComparisonPlan): Measur
   if (pools.size > 1 || (side.startsWith("vm-") && pool !== "vmForks")) issues.add("pool mismatch");
   const wall = timed.map(({ run }) => run.wallMs);
   const pss = timed.flatMap(({ run }) => run.peakPssMB ?? []);
-  const env = timed.flatMap(({ run }) => ("dom" in run ? (run.environmentMs ?? []) : []));
-  const profiles = timed.flatMap((sample) => sample.profiles);
-  const complete =
-    timed.every(
-      (sample) =>
-        !participant ||
-        (sample.profiles.length === participant.ownCostRuns &&
-          sample.profiles.every(
-            (profile) => profile.workload?.digest === sample.run.workload?.digest
-          ))
-    ) &&
-    profiles.every(
-      (profile) =>
-        !profile.failed &&
-        !profile.failedTests?.length &&
-        !profile.acceptedFailures?.length &&
-        !profile.missingWorkerProfiles &&
-        !profile.unreadableWorkerProfiles
-    );
-  const envMs =
-    env.length === timed.length
-      ? median(env)
-      : !env.length
-        ? median(profiles.map((profile) => profile.environmentCpuMs))
-        : undefined;
-  const domMs = median(profiles.map((profile) => profile.domCpuMs));
   return {
     wallMs: median(wall),
     wallRangeMs: wall.length > 1 ? [Math.min(...wall), Math.max(...wall)] : undefined,
     peakPssMB: pss.length === timed.length ? median(pss) : undefined,
-    ownCostMs: complete && envMs != null && domMs != null ? envMs + domMs : undefined,
-    invalidProfile: !complete || undefined,
+    ...profileCost(timed, name, side, plan),
     passed: median(timed.flatMap(({ run }) => run.tests?.passed ?? [])),
     failedRuns,
     rounds: timed.length,
@@ -172,9 +222,67 @@ function measure(samples: Sample[], side: string, plan?: ComparisonPlan): Measur
 const fileName =
   /^(suite|browser)-(.+?)-(?:plan|(main|aa|chromium|realm|happy-dom|jsdom|vm-native-dom|vm-happy-dom|vm-jsdom)-(\d+))\.json$/;
 
+function validPlan(plan: ComparisonPlan) {
+  return (
+    (plan.runner === "vitest" || plan.runner === "jest") &&
+    Number.isSafeInteger(plan.rounds) &&
+    plan.rounds > 0 &&
+    typeof plan.warmup === "boolean" &&
+    Array.isArray(plan.sides) &&
+    plan.sides.length > 0 &&
+    plan.sides.every(
+      (item) =>
+        typeof item?.side === "string" &&
+        typeof item.dom === "string" &&
+        Number.isSafeInteger(item.ownCostRuns) &&
+        item.ownCostRuns >= 0
+    )
+  );
+}
+
+function validRun(run: RunResult | BrowserRun | OwnCostRun) {
+  if (!run || typeof run !== "object" || typeof ("dom" in run ? run.dom : run.mode) !== "string")
+    return false;
+  const { workload } = run;
+  if (!workload) return true;
+  const { pools, domPools } = workload;
+  return (
+    Array.isArray(pools) &&
+    pools.every((pool) => typeof pool === "string") &&
+    (domPools === undefined ||
+      (Array.isArray(domPools) && domPools.every((pool) => pools.includes(pool))))
+  );
+}
+
+function validReport(report: Report) {
+  const runs = report.results ?? report.runs;
+  return (
+    Array.isArray(runs) &&
+    runs.every(validRun) &&
+    (!report.ownCost || (Array.isArray(report.ownCost.runs) && report.ownCost.runs.every(validRun)))
+  );
+}
+
+function readArtifact<T>(
+  dir: string,
+  file: string,
+  summary: EntrySummary,
+  valid: (data: T) => boolean
+): T | undefined {
+  try {
+    const data = JSON.parse(readFileSync(join(dir, file), "utf8"));
+    if (data && valid(data)) return data;
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  (summary.invalidArtifacts ??= []).push(file);
+  return undefined;
+}
+
 export function summarize(dir: string): EntrySummary[] {
   const entries = new Map<string, { summary: EntrySummary; samples: Map<string, Sample[]> }>();
-  for (const file of readdirSync(dir).sort()) {
+  const files = new Set(readdirSync(dir).sort());
+  for (const file of files) {
     const match = fileName.exec(file);
     if (!match) continue;
     const [, kind, name, side, round] = match;
@@ -184,29 +292,29 @@ export function summarize(dir: string): EntrySummary[] {
       samples: new Map<string, Sample[]>()
     };
     entries.set(key, entry);
-    const report = JSON.parse(readFileSync(join(dir, file), "utf8"));
     if (!side) {
-      entry.summary.plan = report;
-      for (const item of (report as ComparisonPlan).sides) {
+      const plan = readArtifact(dir, file, entry.summary, validPlan);
+      if (!plan) continue;
+      entry.summary.plan = plan;
+      for (const item of plan.sides) {
         const id = `${item.side}/${item.dom}`;
         if (!entry.samples.has(id)) entry.samples.set(id, []);
       }
       continue;
     }
-    const data: Report = report;
+    const data = readArtifact(dir, file, entry.summary, validReport);
+    if (!data) continue;
+    const profileFile = file.replace(/\.json$/, "-profile.json");
+    const profileReport = files.has(profileFile)
+      ? readArtifact(dir, profileFile, entry.summary, validReport)
+      : undefined;
     if (data.nativeBinding && side === "main")
       entry.summary.binding = { commit: data.nativeBinding.commit };
     for (const run of data.results ?? data.runs ?? []) {
       const dom = "dom" in run ? run.dom : run.mode;
       const id = `${side}/${dom}`;
       const samples = entry.samples.get(id) ?? [];
-      samples.push({
-        round: Number(round),
-        run,
-        profiles: data.ownCost?.runs?.filter((profile) => profile.dom === dom) ?? [],
-        binding: data.nativeBinding,
-        checkout: data.checkouts?.[name]?.commit
-      });
+      samples.push({ round: Number(round), run, report: data, profileReport });
       entry.samples.set(id, samples);
     }
   }
@@ -218,7 +326,7 @@ export function summarize(dir: string): EntrySummary[] {
         : ["happy-dom", "jsdom"].includes(side)
           ? "main"
           : side;
-      (summary.sides[group] ??= {})[dom] = measure(runs, side, summary.plan);
+      (summary.sides[group] ??= {})[dom] = measure(runs, side, summary);
     }
     return summary;
   });
@@ -252,6 +360,10 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
     "Wall = median [min–max] in seconds. Ratios = reference ÷ native-dom. A/A compares baseline installs only. A single round cannot show variability.",
     ""
   ];
+  for (const entry of entries) {
+    for (const file of entry.invalidArtifacts ?? [])
+      lines.push(`Ignored invalid artifact: \`${file}\`.`, "");
+  }
   for (const [group, title] of [
     ["main", "Project pool / Jest"],
     ["vm", "Matched vmForks"],

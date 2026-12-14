@@ -114,7 +114,8 @@ The summary separates four questions:
   Chromium configuration with [project-specific adaptations](src/browser-mode.ts) and common exclusions.
 
 `pnpm compare` uses a separate module or Jest cache for each side and the same suite-wide
-known-failure filters for warmup and measurement. It rotates individual environments, not groups.
+known-failure filters for warmup and measurement. Vitest's results cache is disabled so earlier
+failures and durations cannot reorder later runs. It rotates individual environments, not groups.
 Round zero warms each side once and is not timed in the summary. The [plan](benchmarks/compare-plan.json)
 uses five measured rounds for smaller suites and browser projects. Expensive suites run one or two;
 n8n runs once without warmup or CPU profiles to stay within the six-hour job limit.
@@ -124,8 +125,12 @@ separately profiled own cost. A/A compares only the two baseline installs; treat
 to this noise as ties. A single round cannot establish a repeatable speedup.
 Ratios require complete, passing runs and matching test counts. Vitest also compares a digest of
 test files, full names and outcomes, independent of execution order. Jest checks counts only.
-Failed or incomplete CPU profiles do not contribute an own-cost ratio. Reports without the
-per-entry plan retain raw metrics but no ratios. Use a fresh output directory for each comparison.
+Each entry finishes all timed rounds before collecting CPU profiles in separate `-profile.json`
+files. Profiles must match the timed workload, pools, project revision and native build. Own cost
+requires setup time from every timed Vitest run; only Jest uses profiled setup CPU. Missing or
+failed profiles suppress the own-cost ratio, not the wall comparison. The summary flags damaged
+artifacts and keeps unrelated comparisons. Reports without the per-entry plan retain raw metrics
+but no ratios. Use a fresh output directory for each comparison.
 
 While native-dom is private, both workflows need a `NATIVE_DOM_TOKEN` secret: a fine-grained token
 with read access to native-dom's contents. The packed build passes between jobs through the cache,

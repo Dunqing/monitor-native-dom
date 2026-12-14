@@ -23,6 +23,7 @@ export default class RealworldPhaseReporter {
     let importMs = 0;
     let testsMs = 0;
     let environmentMs = 0;
+    let completeEnvironment = true;
     let hasFetchDurations = false;
 
     for (const { task: file } of testModules) {
@@ -35,7 +36,9 @@ export default class RealworldPhaseReporter {
       setupMs += Math.max((file.setupDuration ?? 0) - setupFetch, 0);
       importMs += Math.max((file.collectDuration ?? 0) - collectFetch, 0);
       testsMs += file.result?.duration ?? 0;
-      environmentMs += file.environmentLoad ?? 0;
+      if (file.environmentLoad == null || !Number.isFinite(file.environmentLoad))
+        completeEnvironment = false;
+      else environmentMs += file.environmentLoad;
     }
 
     const phases = {
@@ -44,7 +47,7 @@ export default class RealworldPhaseReporter {
       setupMs,
       importMs,
       testsMs,
-      environmentMs
+      ...(completeEnvironment ? { environmentMs } : {})
     };
     process.stdout.write(`\n[native-dom:vitest-phases] ${JSON.stringify(phases)}\n`);
   }

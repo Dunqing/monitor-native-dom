@@ -128,6 +128,7 @@ function run(script: string, args: string[], install: string | undefined, label:
     failed = true;
     console.log(`${label} exited ${child.status ?? child.signal}`);
   }
+  return child.status === 0;
 }
 
 export function suiteSides(options: ReturnType<typeof parse>) {
@@ -154,7 +155,10 @@ export function suiteSides(options: ReturnType<typeof parse>) {
         `--known-failures-for=${doms.join(",")}`,
         `--runner-arg=${runner.moduleCacheArg(install, `${name}-${side}`)}`,
         ...(runner.name === "vitest"
-          ? [`--runner-arg=--reporter=${join(projectRoot, "src", "compare-reporter.ts")}`]
+          ? [
+              "--runner-arg=--no-cache",
+              `--runner-arg=--reporter=${join(projectRoot, "src", "compare-reporter.ts")}`
+            ]
           : []),
         ...(vm ? ["--pool=vmForks"] : []),
         ...(side === "realm" ? ["--env=ND_COMPARE_POOL=realm"] : []),
@@ -195,6 +199,7 @@ function browserSides(options: ReturnType<typeof parse>) {
 
 export type ComparisonPlan = {
   runner: "vitest" | "jest";
+  separateProfiles?: boolean;
   rounds: number;
   warmup: boolean;
   sides: { side: string; dom: string; ownCostRuns: number }[];
@@ -212,21 +217,24 @@ function compare(options: ReturnType<typeof parse>) {
   }
   const plan: ComparisonPlan = {
     runner,
+    separateProfiles: true,
     rounds,
     warmup,
     sides: sides.map(({ side, dom, ownCostRuns }) => ({ side, dom, ownCostRuns }))
   };
   writeFileSync(join(options.out, `${entry}-plan.json`), JSON.stringify(plan));
+  const profiles: { args: string[]; install: string; file: string; label: string }[] = [];
   for (let round = warmup ? 0 : 1; round <= rounds; round++) {
     const position = Math.floor(Math.max(0, round - 1) * Math.max(1, sides.length / rounds)) + 1;
     for (const { side, install, args, ownCostRuns } of rotated(sides, position)) {
-      const file = join(options.out, `${entry}-${side}-${round}.json`);
-      const profile = round && ownCostRuns ? ["--own-cost", `--own-cost-runs=${ownCostRuns}`] : [];
-      run(
+      const prefix = join(options.out, `${entry}-${side}-${round}`);
+      const file = `${prefix}.json`;
+      const label = `${entry} ${side} ${round ? `round ${round}/${rounds}` : "warmup"}`;
+      const passed = run(
         options.suite ? "realworld.ts" : "browser-mode.ts",
-        [...args, ...profile, "--runs=1", `--json=${file}`],
+        [...args, "--runs=1", `--json=${file}`],
         install,
-        `${entry} ${side} ${round ? `round ${round}/${rounds}` : "warmup"}`
+        label
       );
       if (!existsSync(file)) {
         console.error(`Missing report: ${file}`);
@@ -236,7 +244,21 @@ function compare(options: ReturnType<typeof parse>) {
         JSON.parse(readFileSync(file, "utf8")).runs?.[0]?.exitCode !== 0
       ) {
         failed = true;
+      } else if (passed && round && ownCostRuns) {
+        profiles.push({
+          args: [...args, "--runs=0", `--own-cost-runs=${ownCostRuns}`],
+          install,
+          file: `${prefix}-profile.json`,
+          label: `${label} profile`
+        });
       }
+    }
+  }
+  for (const { args, install, file, label } of profiles) {
+    run("realworld.ts", [...args, `--json=${file}`], install, label);
+    if (!existsSync(file)) {
+      console.error(`Missing report: ${file}`);
+      failed = true;
     }
   }
 }

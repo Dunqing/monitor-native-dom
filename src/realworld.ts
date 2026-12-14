@@ -318,7 +318,7 @@ for (const suite of selectedSuites) {
   }
 }
 
-if (results.length > 0) {
+if (results.length > 0 || (options.json && options.ownCost && options.runs === 0)) {
   if (options.json) {
     const report = JSON.stringify(
       {
