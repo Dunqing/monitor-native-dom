@@ -182,7 +182,7 @@ function runOnce(
   if (runner.name === "vitest") {
     cacheArgs.push(
       "--runner-arg=--no-cache",
-      `--runner-arg=--reporter=${join(here, "benchmark-reporter.ts")}`
+      `--runner-arg=--reporter=${join(here, "benchmark-reporter.mjs")}`
     );
   }
   const json = join(scratch, `${suite}-${variant}-${round}.json`);
