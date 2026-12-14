@@ -68,7 +68,7 @@ export interface Runner {
   args(suite: Suite, dom: string, parts: RunnerArgParts): string[];
 }
 
-const phaseReporter = join(projectRoot, "packages", "bench", "src", "realworld-phase-reporter.ts");
+const phaseReporter = join(projectRoot, "src", "realworld-phase-reporter.ts");
 
 const vitest: Runner = {
   name: "vitest",

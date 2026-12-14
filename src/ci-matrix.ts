@@ -28,7 +28,7 @@ export interface MatrixEntry {
 
 /** The browser-mode projects and their checkouts, as browser-mode.ts lists them. */
 export function browserProjects(source: string): { name: string; checkout: string }[] {
-  return [...source.matchAll(/^ {4}name: "([^"]+)",\n {4}checkout: "([^"]+)",$/gm)].map(
+  return [...source.matchAll(/^ +name: "([^"]+)",\n +checkout: "([^"]+)",$/gm)].map(
     ([, name, checkout]) => ({ name, checkout })
   );
 }
