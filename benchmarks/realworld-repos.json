@@ -1,6 +1,6 @@
 {
   "notes": [
-    "The checkouts the real-world suites run in, pinned by full commit. `pnpm --filter @native-dom/bench bench:real:setup` clones each under $NATIVE_DOM_REALWORLD_ROOT/<dir> and runs benchmarks/realworld-setup/<dir>.sh in it.",
+    "The checkouts the real-world suites run in, pinned by full commit. `pnpm bench:real:setup` clones each under $NATIVE_DOM_REALWORLD_ROOT/<dir> and runs benchmarks/realworld-setup/<dir>.sh in it.",
     "deps are git-hosted dependencies of the checkout's lockfile, cloned under $NATIVE_DOM_REALWORLD_ROOT/deps/<dir> and installed from there: their tarballs come from codeload.github.com, which cloud containers' proxy refuses.",
     "The browser-mode projects (vuetify to base-ui-solid) are run by `bench:browser`; vueuse-browser is VueUse at the vueuse pin, installed with its scripts for its browser project."
   ],

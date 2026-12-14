@@ -24,6 +24,7 @@ head=$(git -C "$work/native-dom" rev-parse HEAD)
 paths=(
   'packages/bench/src/realworld*.ts' 'packages/bench/src/realworld*.mjs' 'packages/bench/src/realworld*.cjs'
   packages/bench/src/browser-mode.ts packages/bench/src/happy-dom-vitest-environment.ts
+  packages/bench/src/jsdom-vm-vitest-environment.ts packages/bench/src/vm-pool-globals.ts packages/bench/src/cli.ts
   'benchmarks/realworld-*' benchmarks/browser-mode-configs
   scripts/check-realworld-baseline.mjs packages/bench/README.md packages/bench/scripts/realworld-apps-install.sh
 )
@@ -35,6 +36,8 @@ mapfile -t originals < <(git -C "$work/native-dom" rev-list --reverse "$synced..
     --path-glob 'packages/bench/src/realworld*.ts' --path-glob 'packages/bench/src/realworld*.mjs' \
     --path-glob 'packages/bench/src/realworld*.cjs' \
     --path packages/bench/src/browser-mode.ts --path packages/bench/src/happy-dom-vitest-environment.ts \
+    --path packages/bench/src/jsdom-vm-vitest-environment.ts --path packages/bench/src/vm-pool-globals.ts \
+    --path packages/bench/src/cli.ts \
     --path-glob 'benchmarks/realworld-*' --path benchmarks/browser-mode-configs \
     --path scripts/check-realworld-baseline.mjs --path packages/bench/README.md \
     --path packages/bench/scripts/realworld-apps-install.sh \

@@ -10,7 +10,8 @@ describe("ci-matrix", () => {
     expect(projects).toContainEqual({ name: "preact", checkout: "preact" });
     expect(projects).toContainEqual({ name: "vueuse", checkout: "vueuse-browser" });
     // Every project entry of browser-mode.ts, so a format change can't drop one.
-    expect(projects).toHaveLength([...source.matchAll(/^ {4}checkout: "/gm)].length);
+    expect(projects).toContainEqual({ name: "base-ui-solid", checkout: "base-ui-solid" });
+    expect(projects).toHaveLength([...source.matchAll(/^ +checkout: "/gm)].length);
   });
 
   it("selects by name, and by kind with a prefix", () => {
