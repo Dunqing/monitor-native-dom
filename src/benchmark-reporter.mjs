@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { relative } from "node:path";
-import type { TestModule } from "vitest/node";
 
+// Vitest loads custom reporters through the project's Vite plugins. Keep this plain JS so
+// projects such as Preact, whose Babel plugin parses external modules as JS, can load it.
 export default class BenchmarkReporter {
-  onTestRunEnd(modules: readonly TestModule[]) {
-    const tests: string[] = [];
-    const pools = new Set<string>();
-    const domPools = new Set<string>();
+  /** @param {readonly import("vitest/node").TestModule[]} modules */
+  onTestRunEnd(modules) {
+    const tests = [];
+    const pools = new Set();
+    const domPools = new Set();
     for (const module of modules) {
       const file = relative(process.cwd(), module.moduleId);
       const { pool, environment } = module.project.config;

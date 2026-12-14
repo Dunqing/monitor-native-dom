@@ -257,7 +257,7 @@ function runProject(
     args.push(
       "--no-cache",
       "--reporter=default",
-      `--reporter=${join(projectRoot, "src", "benchmark-reporter.ts")}`
+      `--reporter=${join(projectRoot, "src", "benchmark-reporter.mjs")}`
     );
     if (mode === "chromium")
       args.push(

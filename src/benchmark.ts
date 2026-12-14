@@ -159,7 +159,7 @@ export function suiteSides(options: ReturnType<typeof parse>) {
         ...(runner.name === "vitest"
           ? [
               "--runner-arg=--no-cache",
-              `--runner-arg=--reporter=${join(projectRoot, "src", "benchmark-reporter.ts")}`
+              `--runner-arg=--reporter=${join(projectRoot, "src", "benchmark-reporter.mjs")}`
             ]
           : []),
         ...(vm ? ["--pool=vmForks"] : []),
