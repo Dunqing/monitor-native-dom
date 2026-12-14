@@ -207,7 +207,8 @@ Save the logs before repeating the same project, mode and run index.
 When either variable is set, the JSON report records the effective
 `RAYON_NUM_THREADS` and `TOKIO_WORKER_THREADS` values in `threadEnv`,
 including inherited settings. The shard merger rejects reports with
-different thread settings or sampling intervals.
+different thread settings or sampling intervals. Merge shards from the same
+harness only. The merged `pssSamples` counts samples across all shards.
 
 When wiring up another project:
 

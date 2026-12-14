@@ -105,6 +105,37 @@ describe("mergeReports", () => {
     expect(merged.results![0]).toMatchObject({ exitCode: 1, tests: undefined });
   });
 
+  it("refuses mixed harness reports even when sampling intervals match", () => {
+    const a = { shard: { index: 1, count: 2 }, results: [run("1/2", 10)], pssIntervalMs: 500 };
+    const b = { shard: { index: 2, count: 2 }, runs: [], pssIntervalMs: 500 };
+    expect(() => mergeReports([a, b])).toThrow(/same harness/);
+    expect(() => mergeReports([b, a])).toThrow(/same harness/);
+  });
+
+  it("totals the available samples in either order without inventing missing readings", () => {
+    const part = (index: number, pssSamples?: number) => ({
+      shard: { index, count: 2 },
+      runs: [
+        {
+          project: "preact",
+          mode: "native-dom",
+          index: 1,
+          ...(pssSamples === undefined ? {} : { pssSamples })
+        }
+      ]
+    });
+    const a = part(1, 3);
+    const b = part(2, 4);
+    for (const pair of [
+      [a, b],
+      [b, a]
+    ]) {
+      expect(mergeReports(pair).runs?.[0]?.pssSamples).toBe(7);
+    }
+    expect(mergeReports([part(1), b]).runs?.[0]?.pssSamples).toBe(4);
+    expect(mergeReports([part(1), part(2)]).runs?.[0]).not.toHaveProperty("pssSamples");
+  });
+
   it("rejects shards measured with different thread or memory settings", () => {
     const a = { shard: { index: 1, count: 2 }, runs: [], pssIntervalMs: 500 };
     const b = { ...a, shard: { index: 2, count: 2 } };
