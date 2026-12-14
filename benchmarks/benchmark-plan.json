@@ -2,6 +2,7 @@
   "notes": [
     "Use five rounds for the smaller comparisons and cap expensive jobs. Warm each participating side once except for n8n.",
     "rounds: timed rounds after the warmup. ownCostRuns: profiled runs per environment and round on the comparison side; 0 leaves own cost out. aaOwnCost: the A/A side runs the profiled runs too.",
+    "profileOnDemand: skip these CPU profiles in Actions unless profile-large is enabled; timed rounds and warmups stay the same.",
     "n8n leaves own cost out so its job fits GitHub's 6-hour limit; t520a measured only native-dom's. Suites with one DOM (tanstack-query-core) aren't compared."
   ],
   "defaults": { "rounds": 2, "ownCostRuns": 1, "aaOwnCost": false, "warmup": true },
@@ -20,14 +21,14 @@
     "nuxt-ui": { "aaOwnCost": true },
     "mantine": { "aaOwnCost": true },
     "tiptap": { "aaOwnCost": true },
-    "reka-ui-core": { "rounds": 5, "aaOwnCost": true },
+    "reka-ui-core": { "rounds": 5, "aaOwnCost": true, "profileOnDemand": true },
     "lexical": { "aaOwnCost": true },
     "svelte": { "aaOwnCost": true },
-    "directus": { "rounds": 1 },
+    "directus": { "rounds": 1, "profileOnDemand": true },
     "chatwoot": { "rounds": 1 },
-    "ariakit": { "rounds": 1 },
-    "element-web": { "rounds": 1 },
-    "mattermost": { "rounds": 1 },
+    "ariakit": { "rounds": 1, "profileOnDemand": true },
+    "element-web": { "rounds": 1, "profileOnDemand": true },
+    "mattermost": { "rounds": 1, "profileOnDemand": true },
     "n8n": { "rounds": 1, "ownCostRuns": 0, "warmup": false }
   },
   "browser": { "rounds": 5, "warmup": true }

@@ -21,6 +21,9 @@ on:
       vm-forks:
         type: boolean
         default: false
+      profile-large:
+        type: boolean
+        default: false
       upload-logs:
         type: boolean
         default: false
@@ -160,7 +163,8 @@ jobs:
         if: inputs.baseline == ''
         run: |
           if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
-          pnpm -s benchmark "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
+          pnpm -s benchmark "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} \
+            ${{ !inputs.profile-large && '--skip-deferred-profiles' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
 
       - name: Project results

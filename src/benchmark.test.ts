@@ -93,6 +93,24 @@ describe("suite schedule", () => {
     expect(schedule("reka-ui-core").sides).toHaveLength(5);
   });
 
+  it.each(["reka-ui-core", "ariakit", "directus", "element-web", "mattermost"])(
+    "defers only the profiling passes for %s",
+    (name) => {
+      const full = schedule(name);
+      expect(full.sides.some(({ ownCostRuns }) => ownCostRuns > 0)).toBe(true);
+      expect(schedule(name, "--skip-deferred-profiles")).toEqual({
+        ...full,
+        sides: full.sides.map((side) => ({ ...side, ownCostRuns: 0 }))
+      });
+    }
+  );
+
+  it("leaves the smaller suites' profiles and n8n's timing-only plan alone", () => {
+    for (const name of ["tanstack-react-query", "n8n"]) {
+      expect(schedule(name, "--skip-deferred-profiles")).toEqual(schedule(name));
+    }
+  });
+
   it("does not add Vitest pools to Jest or unsupported DOMs to a suite", () => {
     const jest = schedule("mattermost", "--vm-forks");
     expect(jest.sides.map((item) => item.side)).toEqual(["main", "jsdom", "aa"]);
@@ -295,6 +313,49 @@ describe("benchmark-summary", () => {
     write("vm-happy-dom", 2, { workload: { digest: "abc", count: 10, pools: ["forks"] } });
     expect(row("vmForks")).toContain("pool mismatch");
     expect(row("vmForks")).not.toContain("2.00x");
+  });
+
+  it("omits deferred CPU metrics without changing timing or its historical match", () => {
+    const { dir, path } = fixture();
+    const planFile = path("plan");
+    const plan = JSON.parse(readFileSync(planFile, "utf8"));
+    plan.environment = "linux-runner";
+    const matrix = [
+      {
+        id: "suite-tanstack-react-query",
+        name: "tanstack-react-query",
+        kind: "suite" as const,
+        setupKey: "pin"
+      }
+    ];
+    const meta = {
+      id: 1,
+      number: 1,
+      attempt: 1,
+      full: false,
+      nativeCommit: "build",
+      publishedAt: "2026-12-15T00:00:00Z"
+    };
+    const writePlan = () => writeFileSync(planFile, JSON.stringify(plan));
+    writePlan();
+    const full = dashboardRun(summarize(dir), matrix, meta).rows.find(
+      ({ group }) => group === "main"
+    )!;
+    for (const side of plan.sides) side.ownCostRuns = 0;
+    writePlan();
+    const light = dashboardRun(summarize(dir), matrix, meta).rows.find(
+      ({ group }) => group === "main"
+    )!;
+    expect(full.native?.ownCostMs).toBe(300);
+    expect(full.history?.key).toBeDefined();
+    expect(light.native).toMatchObject({
+      wallMs: full.native?.wallMs,
+      peakPssMB: full.native?.peakPssMB
+    });
+    expect(light.history).toEqual(full.history);
+    expect(light.native?.ownCostMs).toBeUndefined();
+    expect(light.invalidProfile).toBe(false);
+    expect(light.reasons).toEqual([]);
   });
 
   it("discards a failed profile without losing the independent wall comparison", () => {
