@@ -88,31 +88,44 @@ suite; native-dom will send it on pushes to `main` once it has a credential for 
 
 ## Comparing in Actions
 
-The [Compare](.github/workflows/compare.yml) workflow measures native-dom against happy-dom and
-jsdom, and browser mode against Chromium, the way native-dom's README tables are measured. It takes
-the same inputs as Run:
+The [Compare](.github/workflows/compare.yml) workflow measures native-dom against happy-dom,
+jsdom and Chromium. For example:
 
 ```sh
 gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/compare.yml/dispatches \
   -f ref=main -f 'inputs[ref]=main' -f 'inputs[suites]=all'
 ```
 
-Each suite or browser-mode project gets its own runner. The runner installs the packed build twice;
-the second install is the A/A control. `pnpm compare` warms up each side, then rotates their order
-for the rounds in [compare-plan.json](benchmarks/compare-plan.json). Suites record wall time, peak
-PSS and own cost for every DOM. Browser projects compare native-dom on `threads` with Chromium.
+Each suite or browser project gets its own runner and two installs of the same packed build.
+The summary separates four questions:
 
-Every Vitest comparison also runs native-dom with the installed package's `realmPool()`, even when
-the project specifies another pool. This side has its own module cache and uses the same test
-filters as the baseline. Jest has no Vitest pool. `pnpm compare:summary` shows a separate
-`realmPool` row against the same reference runs. The A/A column compares only the two baseline
-installs, not different pools: a gap smaller than that column is a tie.
-Shared runners are noisier than a quiet machine, and the A/A column shows by how much.
+- **Project pool:** how do the DOMs compare with the suite's worker settings? The baseline
+  does not force a Vitest pool, worker count or isolation mode. It is not an untouched upstream
+  command. We select the environment, test subset, exclusions, reporters and module cache. Some
+  [suite configs](benchmarks/realworld-configs) also select one project or disable non-test work
+  such as type checking. Jest suites appear here without a Vitest pool.
+- **Matched reuse:** set the optional `vm-forks` workflow input to `true` (`--vm-forks` locally)
+  to run each available DOM with Vitest `vmForks`. This adds up to three warmups and three timed
+  runs per round of a Vitest suite, without CPU profiles. Some suites cannot run in VM contexts.
+  Use selected suites rather than `all` to avoid the job time limit.
+- **End-to-end:** every Vitest suite also runs native-dom with `realmPool()` against the
+  project-pool reference runs. This measures the DOM and worker strategy together, not just DOM speed.
+- **Browser mode:** native-dom on `threads` and `realmPool()` each run against the project's
+  Chromium configuration with [project-specific adaptations](src/browser-mode.ts) and common exclusions.
 
-Before adding the realm side, a full run took about 21 runner-hours on 4-vCPU runners and about
-4 hours of wall time, bounded by n8n. It runs one round without own cost to stay under GitHub's
-6-hour job limit. Runners are free for public repositories. On private 2-vCPU, 7 GB runners n8n
-and Mattermost run out of memory.
+`pnpm compare` uses a separate module or Jest cache for each side and the same suite-wide
+known-failure filters for warmup and measurement. It rotates individual environments, not groups.
+Round zero warms each side once and is not timed in the summary. The [plan](benchmarks/compare-plan.json)
+uses five measured rounds for smaller suites and browser projects. Expensive suites run one or two;
+n8n runs once without warmup or CPU profiles to stay within the six-hour job limit.
+
+`pnpm compare:summary` reports wall medians and ranges, median peak PSS where available and
+separately profiled own cost. A/A compares only the two baseline installs; treat gaps comparable
+to this noise as ties. A single round cannot establish a repeatable speedup.
+Ratios require complete, passing runs and matching test counts. Vitest also compares a digest of
+test files, full names and outcomes, independent of execution order. Jest checks counts only.
+Failed or incomplete CPU profiles do not contribute an own-cost ratio. Reports without the
+per-entry plan retain raw metrics but no ratios. Use a fresh output directory for each comparison.
 
 While native-dom is private, both workflows need a `NATIVE_DOM_TOKEN` secret: a fine-grained token
 with read access to native-dom's contents. The packed build passes between jobs through the cache,

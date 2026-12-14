@@ -1,11 +1,11 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { readPlan, rotated, suitePlan } from "./compare.js";
+import { parse, readPlan, rotated, suitePlan, suiteSides } from "./compare.js";
 import { withRealmPool } from "./compare-pool.js";
 import { markdown, median, summarize } from "./compare-summary.js";
-import { suites } from "./realworld-suites.js";
+import { jsdomVmVitestEnvironment, suites } from "./realworld-suites.js";
 
 describe("compare", () => {
   it("overrides a browser project's threads pool and rejects a later override", async () => {
@@ -58,85 +58,162 @@ describe("compare", () => {
   });
 });
 
-describe("compare-summary", () => {
-  it("keeps realm timings, pass counts and failures separate from the threads control", () => {
-    const dir = mkdtempSync(join(tmpdir(), "compare-"));
-    for (const [side, wallMs, passed, exitCode] of [
-      ["main", 2000, 10, 0],
-      ["aa", 2200, 10, 0],
-      ["chromium", 1500, 11, 0],
-      ["realm", 1000, 9, 1]
-    ] as const) {
-      const mode = side === "chromium" ? "chromium" : "native-dom";
-      writeFileSync(
-        join(dir, `browser-preact-${side}-1.json`),
-        JSON.stringify({ runs: [{ mode, wallMs, exitCode, tests: { passed } }] })
-      );
+describe("suite schedule", () => {
+  const schedule = (suite: string, ...extra: string[]) =>
+    suiteSides(parse([`--suite=${suite}`, "--main=/main", "--aa=/aa", "--out=/out", ...extra]));
+
+  it("rotates individual environments with common filters and separate caches", () => {
+    const { sides, rounds, warmup } = schedule("reka-ui-core", "--vm-forks");
+    expect(rounds).toBe(5);
+    expect(warmup).toBe(true);
+    expect(sides.map((item) => item.side)).toEqual([
+      "main",
+      "happy-dom",
+      "jsdom",
+      "aa",
+      "realm",
+      "vm-native-dom",
+      "vm-happy-dom",
+      "vm-jsdom"
+    ]);
+    const caches = new Set<string>();
+    for (const { side, dom, args } of sides) {
+      expect(args).toContain(`--dom=${dom}`);
+      expect(args).toContain("--known-failures-for=native-dom,happy-dom,jsdom");
+      expect(args.includes("--pool=vmForks")).toBe(side.startsWith("vm-"));
+      expect(args.includes("--env=ND_COMPARE_POOL=realm")).toBe(side === "realm");
+      const cache = args.find((arg) => arg.startsWith("--runner-arg=--fsModuleCachePath="));
+      expect(cache).toBeDefined();
+      caches.add(cache!);
     }
-    const table = markdown(summarize(dir));
-    expect(table).toContain(
-      "| preact (threads) | 10 / 11 | 2.0 s | 1.5 s | 0.75x | – / – | 10.0%, – | 0 |"
-    );
-    expect(table).toContain(
-      "| preact (realmPool) | 9 / 11 | 1.0 s | 1.5 s | 1.50x | – / – | – | 1 |"
-    );
+    expect(caches.size).toBe(sides.length);
+    expect(existsSync(jsdomVmVitestEnvironment)).toBe(true);
+    expect(schedule("reka-ui-core").sides).toHaveLength(5);
   });
 
-  it("takes medians over the timed rounds and leaves the warmup out", () => {
+  it("does not add Vitest pools to Jest or unsupported DOMs to a suite", () => {
+    const jest = schedule("mattermost", "--vm-forks");
+    expect(jest.sides.map((item) => item.side)).toEqual(["main", "jsdom", "aa"]);
+    expect(schedule("n8n").warmup).toBe(false);
+    expect(() => schedule("vueuse", "--rounds=0")).toThrow(/rounds/);
+  });
+});
+
+describe("compare-summary", () => {
+  function fixture(browser = false) {
     const dir = mkdtempSync(join(tmpdir(), "compare-"));
-    const report = (wall: number, pss: number, env: number, dom: number) => ({
-      nativeBinding: { commit: "abc", md5: "m" },
-      results: [
-        {
-          dom: "native-dom",
-          wallMs: wall,
-          exitCode: 0,
-          peakPssMB: pss,
-          environmentMs: env,
-          tests: { passed: 10, total: 10 }
-        },
-        {
-          dom: "happy-dom",
-          wallMs: wall * 2,
-          exitCode: 0,
-          peakPssMB: pss * 2,
-          environmentMs: env * 2
-        }
-      ],
-      ownCost: {
-        runs: [
-          { dom: "native-dom", domCpuMs: dom },
-          { dom: "happy-dom", domCpuMs: dom * 3 }
-        ]
-      }
-    });
-    writeFileSync(join(dir, "suite-vueuse-main-0.json"), JSON.stringify(report(99_000, 9, 9, 9)));
-    writeFileSync(
-      join(dir, "suite-vueuse-main-1.json"),
-      JSON.stringify(report(1000, 100, 100, 50))
-    );
-    writeFileSync(
-      join(dir, "suite-vueuse-main-2.json"),
-      JSON.stringify(report(3000, 300, 300, 150))
-    );
-    writeFileSync(
-      join(dir, "suite-vueuse-aa-1.json"),
-      JSON.stringify({
-        results: [{ dom: "native-dom", wallMs: 2200, exitCode: 0, peakPssMB: 200 }]
-      })
-    );
-    const [entry] = summarize(dir);
-    expect(entry!.sides.main!["native-dom"]).toMatchObject({
+    const entry = browser ? "browser-preact" : "suite-tanstack-react-query";
+    const sides = (
+      browser
+        ? ["main", "aa", "realm", "chromium"]
+        : ["main", "aa", "realm", "happy-dom", "vm-native-dom", "vm-happy-dom"]
+    ).map((side) => ({
+      side,
+      dom: side === "chromium" ? side : side.endsWith("happy-dom") ? "happy-dom" : "native-dom",
+      ownCostRuns: browser ? 0 : 1
+    }));
+    const save = (file: string, data: unknown) =>
+      writeFileSync(join(dir, `${entry}-${file}.json`), JSON.stringify(data));
+    const plan = (rounds: number) =>
+      save("plan", { runner: "vitest", rounds, warmup: true, sides });
+    const write = (side: string, round: number, overrides = {}, profile = {}) => {
+      const { dom } = sides.find((item) => item.side === side)!;
+      const pool =
+        side === "realm"
+          ? "managed"
+          : side.startsWith("vm-")
+            ? "vmForks"
+            : browser
+              ? "threads"
+              : "forks";
+      const scale = dom !== "native-dom" ? 2 : side === "aa" ? 1.1 : side === "realm" ? 0.5 : 1;
+      const wallMs = [99000, 1000, 3000][round] * scale;
+      const run = {
+        wallMs,
+        exitCode: 0,
+        tests: { passed: 10, total: 10, failed: 0, skipped: 0, todo: 0 },
+        workload: { digest: "abc", count: 10, pools: [pool] },
+        peakPssMB: wallMs / 10,
+        ...overrides
+      };
+      save(
+        `${side}-${round}`,
+        browser
+          ? { runs: [{ mode: dom, ...run }] }
+          : {
+              results: [{ dom, environmentMs: wallMs / 10, ...run }],
+              ownCost: {
+                runs: [{ dom, workload: run.workload, domCpuMs: wallMs / 20, ...profile }]
+              }
+            }
+      );
+    };
+    plan(2);
+    for (const { side } of sides) for (const round of [0, 1, 2]) write(side, round);
+    const row = (label: string) =>
+      markdown(summarize(dir))
+        .split("\n")
+        .find((line) => line.includes(`(${label}) |`))!;
+    return { dir, plan, write, row };
+  }
+
+  it("reports medians, spread, profile costs and baseline-only A/A without warmups", () => {
+    const { dir, row } = fixture();
+    expect(summarize(dir)[0].sides.main["native-dom"]).toMatchObject({
       wallMs: 2000,
+      wallRangeMs: [1000, 3000],
       peakPssMB: 200,
       ownCostMs: 300,
       rounds: 2
     });
-    expect(entry!.sides.main!["happy-dom"]).toMatchObject({ wallMs: 4000, ownCostMs: 700 });
-    const table = markdown([entry!], "0123456789");
-    expect(table).toContain(
-      "| vueuse | 0.3 s | 2.33x | – | 2.0 s | 2.00x | – | 200 / 400 / – | 10.0%, 0.0% | 0 |"
-    );
+    expect(row("forks")).toContain("2.00 s [1.00–3.00] | 4.00 s [2.00–6.00] | 2.00x");
+    expect(row("forks")).toContain("10.0%, 10.0% | OK");
+    expect(row("realmPool")).toContain("4.00x");
+    expect(row("realmPool")).not.toContain("10.0%");
+  });
+
+  it("withholds speedups when both sides lack the final round", () => {
+    const { plan, row } = fixture();
+    plan(3);
+    expect(row("forks")).toContain("incomplete rounds");
+    expect(row("forks")).not.toMatch(/\d\.\d\dx/);
+  });
+
+  it("rejects failures and different test identities despite identical pass counts", () => {
+    const { write, row } = fixture(true);
+    write("realm", 2, { exitCode: 1 });
+    expect(row("threads")).toContain("2.00x");
+    expect(row("realmPool")).not.toContain("4.00x");
+    for (const round of [0, 1, 2])
+      write("chromium", round, { workload: { digest: "other", count: 10, pools: ["forks"] } });
+    expect(row("threads")).toContain("different tests");
+    expect(row("threads")).not.toContain("2.00x");
+  });
+
+  it("compares vmForks to vmForks only, rejecting wrong pools and failed warmups", () => {
+    const { write, row } = fixture();
+    write("happy-dom", 0, { exitCode: 1 });
+    expect(row("vmForks")).toContain("2.00x");
+    expect(row("forks")).toContain("warmup failed");
+    write("vm-happy-dom", 2, { workload: { digest: "abc", count: 10, pools: ["forks"] } });
+    expect(row("vmForks")).toContain("pool mismatch");
+    expect(row("vmForks")).not.toContain("2.00x");
+  });
+
+  it("discards a failed profile without losing the independent wall comparison", () => {
+    const { write, row } = fixture();
+    write("main", 1, {}, { failed: true });
+    expect(row("forks")).toContain("2.00x | – / 0.60 s | –");
+    expect(row("forks")).toContain("invalid CPU profile");
+  });
+
+  it("does not report a ratio if the workload digest is missing or a test was skipped", () => {
+    const { write, row } = fixture();
+    write("main", 1, { workload: undefined });
+    expect(row("forks")).toContain("unverified tests");
+    write("happy-dom", 2, { tests: { passed: 9, failed: 0, total: 10, skipped: 1, todo: 0 } });
+    expect(row("realmPool")).toContain("tests changed");
+    expect(row("realmPool")).not.toContain("4.00x");
   });
 
   it("takes the middle of an even count as the mean of the two", () => {

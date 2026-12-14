@@ -1,12 +1,5 @@
 name: Compare
 
-# Measures native-dom against happy-dom and jsdom (real-world suites) and against
-# Chromium (browser-mode projects) on one native-dom commit, the way native-dom's README
-# tables are measured: rounds interleaved on one runner per entry, with a second install
-# of the same build as the A/A control (src/compare.ts, benchmarks/compare-plan.json).
-# The summary job prints the tables; read any gap smaller than an entry's A/A column as a
-# tie. Shared runners are noisier than a quiet machine, which the A/A column shows.
-
 on:
   workflow_dispatch:
     inputs:
@@ -18,13 +11,17 @@ on:
         description: "Comma-separated suites and browser-mode projects (prefix with suite: or browser: to pick one kind), or all"
         required: true
         default: all
+      vm-forks:
+        description: Also compare all available DOMs on vmForks (Vitest suites only; adds up to three runs per round)
+        type: boolean
+        default: false
       upload-logs:
         description: Upload the run logs as artifacts (they hold test output, native-dom stack traces included)
         type: boolean
         default: false
 
 concurrency:
-  group: compare-${{ inputs.ref }}-${{ inputs.suites }}
+  group: compare-${{ inputs.ref }}-${{ inputs.suites }}-${{ inputs.vm-forks }}
   cancel-in-progress: false
 
 permissions:
@@ -221,7 +218,7 @@ jobs:
       - name: Compare
         run: |
           if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
-          pnpm -s compare "$entry" --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
+          pnpm -s compare "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
 
       - name: Upload the reports

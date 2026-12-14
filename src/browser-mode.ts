@@ -33,7 +33,7 @@ import {
   projectRoot,
   realworldRoot
 } from "./realworld-native-dom.js";
-import { parseTestCounts, type TestCounts } from "./realworld-output.js";
+import { parseTestCounts, parseWorkload, type TestCounts } from "./realworld-output.js";
 import { type NativeBinding, checkNativeBinding } from "./realworld-install-check.js";
 import { parseEnv, threadEnv } from "./realworld-env.js";
 import { type PeakMemory, pssIntervalMs, startPeakMemorySampler } from "./realworld-memory.js";
@@ -132,7 +132,7 @@ const projects: BrowserProject[] = [
   baseUiSolid
 ];
 
-interface BrowserRun extends Partial<PeakMemory> {
+export interface BrowserRun extends Partial<PeakMemory> {
   project: string;
   mode: Mode;
   pool?: string;
@@ -142,6 +142,7 @@ interface BrowserRun extends Partial<PeakMemory> {
   /** --shard's "i/n": the run covers only that part of the project's files. */
   shard?: string;
   tests?: TestCounts;
+  workload?: ReturnType<typeof parseWorkload>;
   outputFile?: string;
 }
 
@@ -252,6 +253,16 @@ function runProject(
     ...project.env,
     ...options.env
   };
+  if (pool) {
+    args.push(
+      "--reporter=default",
+      `--reporter=${join(projectRoot, "src", "compare-reporter.ts")}`
+    );
+    if (mode === "chromium")
+      args.push(
+        `--fsModuleCachePath=${join(nativeDomInstallRoot, "fs-cache", `chromium-${project.name}`)}`
+      );
+  }
   if (mode === "native-dom") {
     env.ND_BROWSER_PACKAGE = browserPackage;
     // One module cache per install: Vitest 5's shared default mixes install copies.
@@ -294,6 +305,7 @@ function runProject(
     ...peakMemory,
     ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
+    workload: parseWorkload(output),
     outputFile
   };
 }

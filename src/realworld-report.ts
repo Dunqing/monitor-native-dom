@@ -13,6 +13,7 @@ import { type RunResult } from "./realworld-runner.js";
 /** One CPU-profiled run of an --own-cost pass. */
 export interface OwnCostRun extends OwnCostProfile {
   suite: string;
+  workload?: RunResult["workload"];
   dom: DomEnvironment;
   index: number;
   wallMs: number;

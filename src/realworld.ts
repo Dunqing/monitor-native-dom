@@ -50,7 +50,10 @@ if (options.list) {
   process.exit(0);
 }
 const selectedSuites = selectSuites(options.suiteNames);
-if (options.domEnvironments.includes("native-dom")) {
+if (
+  options.domEnvironments.includes("native-dom") ||
+  options.knownFailureDoms?.includes("native-dom")
+) {
   loadNativeBinding(options.allowDebugBinding, layoutEnabled());
 }
 if (options.layout && !nativeBinding?.features.includes("layout")) {
@@ -273,6 +276,7 @@ for (const suite of selectedSuites) {
       if (profile.workerProfiles > 0) {
         ownCostRuns.push({
           suite: suite.name,
+          workload: result.workload,
           dom,
           index: round + 1,
           wallMs: result.wallMs,

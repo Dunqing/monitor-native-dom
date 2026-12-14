@@ -129,13 +129,7 @@ export const happyDomVitestEnvironment = join(
   "happy-dom-vitest-environment.ts"
 );
 
-export const jsdomVmVitestEnvironment = join(
-  projectRoot,
-  "packages",
-  "bench",
-  "src",
-  "jsdom-vm-vitest-environment.ts"
-);
+export const jsdomVmVitestEnvironment = join(projectRoot, "src", "jsdom-vm-vitest-environment.ts");
 
 // Mantine test files left out of every environment, as path regexps under
 // packages/; see the mantine suite's excludedFiles.

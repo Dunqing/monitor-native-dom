@@ -1,26 +1,26 @@
 {
   "notes": [
-    "How many rounds src/compare.ts runs per entry, from native-dom's t520a run at 2ea2d75 (2026-12-09), which the README's tables come from.",
+    "Use five rounds for the smaller comparisons and cap expensive jobs. Warm each participating side once except for n8n.",
     "rounds: timed rounds after the warmup. ownCostRuns: profiled runs per environment and round on the comparison side; 0 leaves own cost out. aaOwnCost: the A/A side runs the profiled runs too.",
     "n8n leaves own cost out so its job fits GitHub's 6-hour limit; t520a measured only native-dom's. Suites with one DOM (tanstack-query-core) aren't compared."
   ],
-  "defaults": { "rounds": 2, "ownCostRuns": 1, "aaOwnCost": false },
+  "defaults": { "rounds": 2, "ownCostRuns": 1, "aaOwnCost": false, "warmup": true },
   "suites": {
-    "tanstack-solid-query": { "rounds": 3, "ownCostRuns": 2, "aaOwnCost": true },
-    "tanstack-react-query": { "rounds": 3, "ownCostRuns": 2, "aaOwnCost": true },
-    "tldraw-editor": { "rounds": 3, "ownCostRuns": 2, "aaOwnCost": true },
-    "vueuse": { "rounds": 3, "aaOwnCost": true },
-    "gitbutler": { "rounds": 3, "aaOwnCost": true },
-    "tanstack-lit-query": { "rounds": 3, "aaOwnCost": true },
-    "react-hook-form": { "rounds": 3, "aaOwnCost": true },
-    "radix-ui": { "aaOwnCost": true },
+    "tanstack-solid-query": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
+    "tanstack-react-query": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
+    "tldraw-editor": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
+    "vueuse": { "rounds": 5, "aaOwnCost": true },
+    "gitbutler": { "rounds": 5, "aaOwnCost": true },
+    "tanstack-lit-query": { "rounds": 5, "aaOwnCost": true },
+    "react-hook-form": { "rounds": 5, "aaOwnCost": true },
+    "radix-ui": { "rounds": 5, "aaOwnCost": true },
     "tldraw-ui": { "aaOwnCost": true },
     "element-plus": { "aaOwnCost": true },
     "mui-material": { "aaOwnCost": true },
     "nuxt-ui": { "aaOwnCost": true },
     "mantine": { "aaOwnCost": true },
     "tiptap": { "aaOwnCost": true },
-    "reka-ui-core": { "aaOwnCost": true },
+    "reka-ui-core": { "rounds": 5, "aaOwnCost": true },
     "lexical": { "aaOwnCost": true },
     "svelte": { "aaOwnCost": true },
     "directus": { "rounds": 1 },
@@ -28,7 +28,7 @@
     "ariakit": { "rounds": 1 },
     "element-web": { "rounds": 1 },
     "mattermost": { "rounds": 1 },
-    "n8n": { "rounds": 1, "ownCostRuns": 0 }
+    "n8n": { "rounds": 1, "ownCostRuns": 0, "warmup": false }
   },
-  "browser": { "rounds": 5, "warmup": 1 }
+  "browser": { "rounds": 5, "warmup": true }
 }
