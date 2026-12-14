@@ -48,7 +48,9 @@ jobs:
       - name: Resolve the native-dom commit
         id: sha
         env:
-          GH_TOKEN: ${{ github.token }}
+          # While native-dom is private, a fine-grained token with read access to its
+          # contents; once it is public, the workflow's own token is enough.
+          GH_TOKEN: ${{ secrets.NATIVE_DOM_TOKEN || github.token }}
           REF: ${{ github.event.client_payload.sha || inputs.ref }}
         run: |
           sha=$(gh api "repos/$NATIVE_DOM_REPOSITORY/commits/$REF" --jq .sha)
@@ -79,6 +81,9 @@ jobs:
     env:
       SHA: ${{ needs.plan.outputs.sha }}
     steps:
+      # The packed build goes through the cache, not an artifact: artifacts of a public
+      # repository can be downloaded by anyone, which would publish native-dom's build
+      # while it is private.
       - name: Cache the packed packages
         id: packed
         uses: actions/cache@v5
@@ -95,6 +100,7 @@ jobs:
           repository: ${{ env.NATIVE_DOM_REPOSITORY }}
           ref: ${{ needs.plan.outputs.sha }}
           path: native-dom
+          token: ${{ secrets.NATIVE_DOM_TOKEN || github.token }}
 
       - uses: pnpm/action-setup@v4
         if: steps.packed.outputs.cache-hit != 'true'
@@ -130,12 +136,6 @@ jobs:
       - name: Build and pack
         if: steps.packed.outputs.cache-hit != 'true'
         run: bash scripts/build-native-dom.sh native-dom packed
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: native-dom-packed
-          path: packed
-          retention-days: 7
 
   run:
     name: ${{ matrix.entry.kind }} ${{ matrix.entry.name }}
@@ -189,10 +189,12 @@ jobs:
             ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ matrix.entry.checkout }}.json
           key: checkout-${{ matrix.entry.checkout }}-${{ matrix.entry.setupKey }}-node${{ env.NODE_VERSION }}
 
-      - uses: actions/download-artifact@v5
+      - name: Restore the packed packages
+        uses: actions/cache/restore@v5
         with:
-          name: native-dom-packed
           path: packed
+          key: native-dom-packed-${{ needs.plan.outputs.sha }}
+          fail-on-cache-miss: true
 
       - name: Install native-dom
         run: pnpm bench:real:install --tarballs=packed

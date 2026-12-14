@@ -1,0 +1,271 @@
+name: Compare
+
+# Measures native-dom against happy-dom and jsdom (real-world suites) and against
+# Chromium (browser-mode projects) on one native-dom commit, the way native-dom's README
+# tables are measured: rounds interleaved on one runner per entry, with a second install
+# of the same build as the A/A control (src/compare.ts, benchmarks/compare-plan.json).
+# The summary job prints the tables; read any gap smaller than an entry's A/A column as a
+# tie. Shared runners are noisier than a quiet machine, which the A/A column shows.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: native-dom branch, tag or commit
+        required: true
+        default: main
+      suites:
+        description: "Comma-separated suites and browser-mode projects (prefix with suite: or browser: to pick one kind), or all"
+        required: true
+        default: all
+      upload-logs:
+        description: Upload the run logs as artifacts (they hold test output, native-dom stack traces included)
+        type: boolean
+        default: false
+
+concurrency:
+  group: compare-${{ inputs.ref }}-${{ inputs.suites }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  NATIVE_DOM_REPOSITORY: Dunqing/native-dom
+  NATIVE_DOM_REALWORLD_ROOT: /home/runner/realworld
+  NODE_VERSION: 24
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  npm_config_enable_global_virtual_store: "false"
+  pnpm_config_enable_global_virtual_store: "false"
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Resolve the native-dom commit
+        id: sha
+        env:
+          # While native-dom is private, a fine-grained token with read access to its
+          # contents; once it is public, the workflow's own token is enough.
+          GH_TOKEN: ${{ secrets.NATIVE_DOM_TOKEN || github.token }}
+          REF: ${{ inputs.ref }}
+        run: |
+          sha=$(gh api "repos/$NATIVE_DOM_REPOSITORY/commits/$REF" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "native-dom \`$REF\` is \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Matrix
+        id: matrix
+        env:
+          SUITES: ${{ inputs.suites }}
+        run: echo "matrix=$(pnpm -s compare:matrix "$SUITES")" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build native-dom
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      # The packed build goes through the cache, not an artifact: artifacts of a public
+      # repository can be downloaded by anyone, which would publish native-dom's build
+      # while it is private.
+      - name: Cache the packed packages
+        id: packed
+        uses: actions/cache@v5
+        with:
+          path: packed
+          key: native-dom-packed-${{ needs.plan.outputs.sha }}
+
+      - uses: actions/checkout@v6
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - uses: actions/checkout@v6
+        if: steps.packed.outputs.cache-hit != 'true'
+        with:
+          repository: ${{ env.NATIVE_DOM_REPOSITORY }}
+          ref: ${{ needs.plan.outputs.sha }}
+          path: native-dom
+          token: ${{ secrets.NATIVE_DOM_TOKEN || github.token }}
+
+      - uses: pnpm/action-setup@v4
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - uses: actions/setup-node@v5
+        if: steps.packed.outputs.cache-hit != 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            native-dom/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.packed.outputs.cache-hit != 'true'
+
+      - name: Cache cargo
+        if: steps.packed.outputs.cache-hit != 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            native-dom/target/
+          key: cargo-${{ hashFiles('native-dom/Cargo.lock') }}
+          restore-keys: cargo-
+
+      - name: Install
+        if: steps.packed.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and pack
+        if: steps.packed.outputs.cache-hit != 'true'
+        run: bash scripts/build-native-dom.sh native-dom packed
+
+  compare:
+    name: ${{ matrix.entry.kind }} ${{ matrix.entry.name }}
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    # GitHub stops a hosted job after 6 hours; n8n, the longest, plans about 4.
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      # One entry per runner, so no two entries share a machine.
+      matrix:
+        entry: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      ENTRY_KIND: ${{ matrix.entry.kind }}
+      ENTRY_NAME: ${{ matrix.entry.name }}
+      CHECKOUT: ${{ matrix.entry.checkout }}
+    steps:
+      - name: Free disk space
+        if: matrix.entry.tier == 'apps'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Restore the checkout
+        id: checkout-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/${{ matrix.entry.checkout }}
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/deps
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ matrix.entry.checkout }}.json
+          key: checkout-${{ matrix.entry.checkout }}-${{ matrix.entry.setupKey }}-node${{ env.NODE_VERSION }}
+
+      - name: Set up the checkout
+        run: pnpm bench:real:setup "$CHECKOUT"
+
+      - name: Save the checkout
+        if: steps.checkout-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/${{ matrix.entry.checkout }}
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/deps
+            ${{ env.NATIVE_DOM_REALWORLD_ROOT }}/.setup/${{ matrix.entry.checkout }}.json
+          key: checkout-${{ matrix.entry.checkout }}-${{ matrix.entry.setupKey }}-node${{ env.NODE_VERSION }}
+
+      - name: Restore the packed packages
+        uses: actions/cache/restore@v5
+        with:
+          path: packed
+          key: native-dom-packed-${{ needs.plan.outputs.sha }}
+          fail-on-cache-miss: true
+
+      - name: Install native-dom twice (the second is the A/A control)
+        run: |
+          NATIVE_DOM_REALWORLD_INSTALL="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" pnpm bench:real:install --tarballs=packed
+          NATIVE_DOM_REALWORLD_INSTALL="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" pnpm bench:real:install --tarballs=packed
+
+      - name: Install the project's Chromium
+        if: matrix.entry.kind == 'browser'
+        run: |
+          playwright=$(find "$NATIVE_DOM_REALWORLD_ROOT/$CHECKOUT" -path '*/node_modules/.bin/playwright' -not -path '*/node_modules/*/node_modules/*' | head -1)
+          "$playwright" install --with-deps chromium
+
+      - name: Compare
+        run: |
+          if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
+          pnpm -s compare "$entry" --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
+            --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: compare-${{ matrix.entry.id }}
+          path: results/*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload the logs
+        if: always() && inputs.upload-logs
+        uses: actions/upload-artifact@v5
+        with:
+          name: logs-${{ matrix.entry.id }}
+          path: |
+            tmp/realworld/*.log
+            tmp/browser-mode
+          if-no-files-found: ignore
+          retention-days: 7
+
+  summary:
+    name: Summary
+    needs: [plan, compare]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: compare-*
+          path: all
+          merge-multiple: true
+
+      - name: Summarize
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          mkdir -p all
+          pnpm -s compare:summary all "$SHA" --json=summary.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: compare-summary
+          path: summary.json
+          retention-days: 90

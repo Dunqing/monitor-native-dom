@@ -413,7 +413,8 @@ function environmentCheck(
 // without them, such as the default native-dom-only run that checks
 // correctness, runs the tests another environment fails.
 export function appliesToRun(suite: Suite, doms: DomEnvironment[] | undefined): boolean {
-  return !doms || options.domEnvironments.some((dom) => doms.includes(dom) && suite.commands[dom]);
+  const scope = options.knownFailureDoms ?? options.domEnvironments;
+  return !doms || scope.some((dom) => doms.includes(dom) && suite.commands[dom]);
 }
 
 export function applicableExcludedFiles(suite: Suite): ExcludedFile[] {

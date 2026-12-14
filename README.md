@@ -86,6 +86,36 @@ not in CI.
 A `repository_dispatch` of type `native-dom-push` with the payload `{"sha": "<commit>"}` runs every
 suite; native-dom will send it on pushes to `main` once it has a credential for it.
 
+## Comparing in Actions
+
+The [Compare](.github/workflows/compare.yml) workflow measures native-dom against happy-dom and
+jsdom, and browser mode against Chromium, the way native-dom's README tables are measured. It takes
+the same inputs as Run:
+
+```sh
+gh api -X POST repos/Dunqing/monitor-native-dom/actions/workflows/compare.yml/dispatches \
+  -f ref=main -f 'inputs[ref]=main' -f 'inputs[suites]=all'
+```
+
+Each suite or browser-mode project gets its own runner. The runner installs the packed build twice;
+the second install is the A/A control. It then runs rounds that rotate between the two installs, as
+[compare-plan.json](benchmarks/compare-plan.json) sets, with a warmup per install
+(`pnpm compare`). Suites record wall time, peak PSS and own cost for every DOM, and browser-mode
+projects record native-dom against the project's Chromium. The summary job prints the tables
+(`pnpm compare:summary`) with an A/A column for each entry: a gap smaller than that column is a tie.
+Shared runners are noisier than a quiet machine, and the A/A column shows by how much.
+
+A full run is about 21 runner-hours on 4-vCPU runners, and about 4 hours of wall time, bounded by
+n8n, which runs one round without own cost to stay under GitHub's 6-hour job limit. Runners are
+free for public repositories. On private 2-vCPU, 7 GB runners n8n and Mattermost run out of memory.
+
+While native-dom is private, both workflows need a `NATIVE_DOM_TOKEN` secret: a fine-grained token
+with read access to native-dom's contents. The packed build passes between jobs through the cache,
+not an artifact, and logs are uploaded only when `upload-logs` is set, since anyone can download a
+public repository's artifacts. That only lowers the exposure: job logs are public and hold
+native-dom's test output, and a workflow in a pull request from a fork can read the cache once a
+maintainer approves it to run. Once native-dom is public, the secret can go.
+
 ## Checks
 
 ```sh
