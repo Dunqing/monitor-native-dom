@@ -16,12 +16,15 @@ export interface PeakMemory {
   peakPssMB: number;
   /** The largest PSS of a single process of the run, in MB. */
   peakProcessPssMB: number;
+  /** Sum of AnonHugePages at the tree PSS peak. Shared pages can be counted more than once. */
+  anonHugePagesAtPeakPssMB?: number;
   pssSamples: number;
 }
 
 interface SamplerOutput {
   peakTreePssKB: number;
   peakProcessPssKB: number;
+  anonHugePagesAtPeakPssKB?: number;
   samples: number;
   final: boolean;
 }
@@ -63,6 +66,10 @@ export function startPeakMemorySampler(): () => PeakMemory | undefined {
     return {
       peakPssMB: toMB(output.peakTreePssKB),
       peakProcessPssMB: toMB(output.peakProcessPssKB),
+      anonHugePagesAtPeakPssMB:
+        output.anonHugePagesAtPeakPssKB === undefined
+          ? undefined
+          : toMB(output.anonHugePagesAtPeakPssKB),
       pssSamples: output.samples
     };
   };
@@ -93,6 +100,8 @@ export function maxPeakMemory(
   }
   return {
     peakPssMB: Math.max(left.peakPssMB, right.peakPssMB),
+    anonHugePagesAtPeakPssMB: (left.peakPssMB >= right.peakPssMB ? left : right)
+      .anonHugePagesAtPeakPssMB,
     peakProcessPssMB: Math.max(left.peakProcessPssMB ?? 0, right.peakProcessPssMB ?? 0),
     pssSamples: (left.pssSamples ?? 0) + (right.pssSamples ?? 0)
   };

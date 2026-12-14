@@ -7,7 +7,7 @@
 //
 //   bench:browser -- [--project=vuetify,preact] [--mode=native-dom,chromium]
 //                    [--runs=N] [--json[=<path>]] [--shard=i/n] [--allow-debug-binding]
-//                    [--playwright-browsers=/opt/pw-browsers]
+//                    [--env=KEY=VALUE] [--memory] [--playwright-browsers=/opt/pw-browsers]
 //
 // Set the checkouts up with bench:real:setup (their dirs are the project names,
 // and vueuse-browser for VueUse) and install native-dom with a binding built
@@ -35,6 +35,8 @@ import {
 } from "./realworld-native-dom.js";
 import { parseTestCounts, type TestCounts } from "./realworld-output.js";
 import { type NativeBinding, checkNativeBinding } from "./realworld-install-check.js";
+import { parseEnv, threadEnv } from "./realworld-env.js";
+import { type PeakMemory, pssIntervalMs, startPeakMemorySampler } from "./realworld-memory.js";
 import { splitOption } from "./cli.js";
 import { type Shard, parseShard, shardArgument } from "./realworld-shard.js";
 import { readRealworldRepos, suiteCheckout } from "./realworld-repos.js";
@@ -129,7 +131,7 @@ const projects: BrowserProject[] = [
   baseUiSolid
 ];
 
-interface BrowserRun {
+interface BrowserRun extends Partial<PeakMemory> {
   project: string;
   mode: Mode;
   index: number;
@@ -191,8 +193,9 @@ for (const project of options.projects) {
       const counts = run.tests
         ? `${run.tests.passed}/${run.tests.total} passed, ${run.tests.failed} failed, ${run.tests.skipped} skipped`
         : "no test summary";
+      const memory = run.peakPssMB === undefined ? "" : ` peakPss=${run.peakPssMB}MB`;
       console.log(
-        `  [${mode}] run ${index}: exit=${run.exitCode ?? "signal"} ${counts} wall=${(run.wallMs / 1000).toFixed(1)}s${run.outputFile ? ` log=${run.outputFile}` : ""}`
+        `  [${mode}] run ${index}: exit=${run.exitCode ?? "signal"} ${counts} wall=${(run.wallMs / 1000).toFixed(1)}s${memory}${run.outputFile ? ` log=${run.outputFile}` : ""}`
       );
     }
   }
@@ -200,7 +203,14 @@ for (const project of options.projects) {
 
 if (options.json) {
   const report = JSON.stringify(
-    { nativeBinding: binding, checkouts, ...(options.shard ? { shard: options.shard } : {}), runs },
+    {
+      nativeBinding: binding,
+      checkouts,
+      threadEnv: threadEnv(options.env),
+      pssIntervalMs: options.memory ? pssIntervalMs : undefined,
+      ...(options.shard ? { shard: options.shard } : {}),
+      runs
+    },
     null,
     2
   );
@@ -234,7 +244,11 @@ function runProject(
     ...(project.excludedFiles ?? []).flatMap((file) => ["--exclude", file.glob]),
     ...[shardArgument(options.shard)].filter((arg) => arg !== undefined)
   ];
-  const env: Record<string, string | undefined> = { ...process.env, ...project.env };
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    ...project.env,
+    ...options.env
+  };
   if (mode === "native-dom") {
     env.ND_BROWSER_PACKAGE = browserPackage;
     // One module cache per install: Vitest 5's shared default mixes install copies.
@@ -242,6 +256,7 @@ function runProject(
   } else if (options.playwrightBrowsers) {
     env.PLAYWRIGHT_BROWSERS_PATH = linkPlaywrightBrowsers(cwd, options.playwrightBrowsers);
   }
+  const stopSampler = options.memory ? startPeakMemorySampler() : undefined;
   const start = performance.now();
   const result = spawnSync(process.execPath, args, {
     cwd,
@@ -251,6 +266,7 @@ function runProject(
     maxBuffer: 256 * 1024 * 1024
   });
   const wallMs = performance.now() - start;
+  const peakMemory = stopSampler?.();
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   const directory = join(projectRoot, "tmp", "browser-mode");
   mkdirSync(directory, { recursive: true });
@@ -262,6 +278,7 @@ function runProject(
     index,
     exitCode: result.status,
     wallMs,
+    ...peakMemory,
     ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
     outputFile
@@ -324,6 +341,8 @@ function parseArguments(args: string[]) {
   let allowDebugBinding = false;
   let playwrightBrowsers: string | undefined;
   let timeoutMinutes = 40;
+  let memory = false;
+  const env: Record<string, string> = {};
   for (const arg of args) {
     if (arg === "--") {
       continue;
@@ -343,6 +362,11 @@ function parseArguments(args: string[]) {
       if (modes.some((mode) => mode !== "native-dom" && mode !== "chromium")) {
         throw new Error(`--mode takes native-dom and chromium, not ${value}`);
       }
+    } else if (name === "--env") {
+      const [key, setting] = parseEnv(value);
+      env[key] = setting;
+    } else if (arg === "--memory") {
+      memory = true;
     } else if (name === "--runs") {
       runs = Number(value);
     } else if (name === "--timeout-minutes") {
@@ -376,6 +400,8 @@ function parseArguments(args: string[]) {
     shard,
     allowDebugBinding,
     playwrightBrowsers,
+    env,
+    memory,
     timeoutMinutes
   };
 }

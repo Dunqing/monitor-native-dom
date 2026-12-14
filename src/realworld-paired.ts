@@ -32,6 +32,7 @@ export interface PairedRun {
   exitCode: number | null;
   wallMs?: number;
   peakPssMB?: number;
+  anonHugePagesAtPeakPssMB?: number;
   passed?: number;
 }
 
@@ -183,6 +184,7 @@ function runOnce(
             exitCode: number | null;
             wallMs: number;
             peakPssMB?: number;
+            anonHugePagesAtPeakPssMB?: number;
             tests?: { passed: number };
           }[];
         }
@@ -196,6 +198,9 @@ function runOnce(
     exitCode: result?.exitCode ?? child.status,
     ...(result ? { wallMs: result.wallMs } : {}),
     ...(result?.peakPssMB !== undefined ? { peakPssMB: result.peakPssMB } : {}),
+    ...(result?.anonHugePagesAtPeakPssMB !== undefined
+      ? { anonHugePagesAtPeakPssMB: result.anonHugePagesAtPeakPssMB }
+      : {}),
     ...(result?.tests ? { passed: result.tests.passed } : {})
   };
   if (!result || run.exitCode !== 0) {

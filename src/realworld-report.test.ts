@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatRun,
   type OwnCostRun,
   ownCostSkipReason,
   summarizeOwnCost,
@@ -12,6 +13,21 @@ const run = (dom: RunResult["dom"], exitCode: number | null, wallMs: number) =>
 
 const profiled = (dom: OwnCostRun["dom"], failed?: true) =>
   ({ suite: "s", dom, index: 1, wallMs: 1, domCpuMs: 5, failed }) as OwnCostRun;
+
+describe("formatRun", () => {
+  it("distinguishes zero huge pages at peak PSS from unavailable data", () => {
+    const result = {
+      ...run("native-dom", 0, 100),
+      failedTests: [],
+      acceptedFailures: [],
+      peakPssMB: 100
+    };
+    expect(formatRun("run", result)).not.toContain("anonHugeAtPeak=");
+    expect(formatRun("run", { ...result, anonHugePagesAtPeakPssMB: 0 })).toContain(
+      "anonHugeAtPeak=0MB"
+    );
+  });
+});
 
 describe("failing DOMs in a comparison", () => {
   it("marks the summaries of a DOM with a failing timed run", () => {

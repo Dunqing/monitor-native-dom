@@ -475,6 +475,9 @@ export function formatRun(label: string, result: RunResult): string {
     `wall=${formatMs(result.wallMs)}`,
     `peakPss=${formatMB(result.peakPssMB)}`,
     `peakProcPss=${formatMB(result.peakProcessPssMB)}`,
+    ...(result.anonHugePagesAtPeakPssMB === undefined
+      ? []
+      : [`anonHugeAtPeak=${formatMB(result.anonHugePagesAtPeakPssMB)}`]),
     `duration=${formatMs(result.durationMs)}`,
     `env=${formatMs(result.environmentMs)}`,
     `transform=${formatMs(result.transformMs)}`,
