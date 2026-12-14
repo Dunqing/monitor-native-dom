@@ -14,6 +14,7 @@ import type { TestCounts } from "./realworld-output.js";
 type Run = Record<string, unknown> & {
   exitCode?: number | null;
   wallMs?: number;
+  pssSamples?: number;
   shard?: string;
   tests?: TestCounts;
 };
@@ -67,10 +68,16 @@ export function mergeReports(reports: Report[]): Report {
       `merge: expected shards 1..${count} once each, got ${indexes.join(", ")}${missing.length ? `; missing ${missing.join(", ")}` : ""}`
     );
   }
-  const field = reports[0]!.results ? "results" : "runs";
+  const field = first.results ? "results" : "runs";
+  const other = field === "results" ? "runs" : "results";
+  if (reports.some((report) => !Array.isArray(report[field]) || report[other] !== undefined)) {
+    throw new Error(
+      "merge: all shards must come from the same harness (bench:real or bench:browser)"
+    );
+  }
   const merged = new Map<string, Run>();
   for (const report of reports) {
-    for (const run of report[field] ?? []) {
+    for (const run of report[field]!) {
       const key = runKey(run);
       const previous = merged.get(key);
       merged.set(key, previous ? mergeRun(previous, run) : { ...run });
@@ -90,6 +97,9 @@ function mergeRun(a: Run, b: Run): Run {
   const run: Run = { ...a };
   run.exitCode = a.exitCode === 0 ? b.exitCode : a.exitCode;
   run.wallMs = (a.wallMs ?? 0) + (b.wallMs ?? 0);
+  if (a.pssSamples !== undefined || b.pssSamples !== undefined) {
+    run.pssSamples = (a.pssSamples ?? 0) + (b.pssSamples ?? 0);
+  }
   if (a.tests || b.tests) {
     const tests = { passed: 0, failed: 0, skipped: 0, todo: 0, total: 0 };
     for (const key of summedCounts) {
