@@ -43,14 +43,17 @@ export function renderDashboard(root, feed) {
   const option = (value, text) => Object.assign(create("option", text), { value });
   const runSelect = get("#run");
   const groupSelect = get("#group");
-  const metricSelect = get("#metric");
+  const metrics = get(".metrics");
   const filter = get("#project");
   const tbody = get("tbody");
   const ticks = get(".ticks");
   const runs = feed.runs;
   if (!runs.length) {
-    get("#message").textContent =
-      "No benchmark has published results yet. Check Benchmark runs for progress.";
+    get("#message").replaceChildren(
+      "No results published yet. ",
+      link("Check the current run", `${repo}/actions/workflows/benchmark.yml`),
+      "."
+    );
     return;
   }
   runSelect.replaceChildren(
@@ -65,7 +68,7 @@ export function renderDashboard(root, feed) {
 
   function renderRows() {
     const group = groupSelect.value;
-    const metric = metricSelect.value;
+    const metric = metrics.querySelector(":checked").value;
     const query = filter.value.trim().toLowerCase();
     const rows = run.rows.filter(
       (row) => row.group === group && row.project.toLowerCase().includes(query)
@@ -91,8 +94,14 @@ export function renderDashboard(root, feed) {
           })
         : [])
     );
-    get("#method").textContent =
-      groups[group]?.[1] ?? "This run did not publish any comparison rows.";
+    const descriptions = {
+      wallMs: "Median elapsed time; ranges show the fastest and slowest timed rounds.",
+      peakPssMB: "Peak proportional memory across the process tree, in MB.",
+      ownCostMs: "Environment setup plus DOM CPU time, not total runner CPU."
+    };
+    get("#method").textContent = groups[group]
+      ? `${groups[group][1]} ${descriptions[metric]}`
+      : "This run did not publish any comparison rows.";
     tbody.replaceChildren(
       ...rows.map((row, index) => {
         const tr = create("tr");
@@ -110,7 +119,7 @@ export function renderDashboard(root, feed) {
           return td;
         };
         const ratio = ratios[index];
-        const relative = create("td", ratio === undefined ? "–" : ratioText(ratio));
+        const relative = create("td", ratio === undefined ? "–" : ratioText(ratio), "readout");
         if (ratio !== undefined) {
           const track = create("div", undefined, "track");
           track.setAttribute("aria-hidden", "true");
@@ -160,7 +169,7 @@ export function renderDashboard(root, feed) {
     const got = run.projects.length - missing.length;
     const revision = encodeURIComponent(run.nativeCommit);
     get("#coverage").replaceChildren(
-      `${got} of ${run.projects.length} entries reported · native-dom `,
+      `${got} / ${run.projects.length} reported · native-dom `,
       link(
         run.nativeCommit.slice(0, 8),
         `https://github.com/Dunqing/native-dom/commit/${revision}`
@@ -187,7 +196,8 @@ export function renderDashboard(root, feed) {
 
   runSelect.addEventListener("change", renderRun);
   groupSelect.addEventListener("change", renderRows);
-  metricSelect.addEventListener("change", renderRows);
+  metrics.addEventListener("change", renderRows);
+  get(".directory").open = false;
   filter.addEventListener("input", renderRows);
   renderRun();
   get("#message").hidden = true;

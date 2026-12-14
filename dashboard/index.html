@@ -5,49 +5,95 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Real-world test performance of native-dom, happy-dom, jsdom, and Chromium."
+      content="Wall time, peak memory, and DOM cost across native-dom's real-world test suites."
     />
     <meta name="color-scheme" content="light dark" />
-    <title>native-dom benchmarks</title>
+    <title>Benchmarks · native-dom</title>
     <link rel="stylesheet" href="./dashboard.css" />
     <script type="module" src="./dashboard.js"></script>
   </head>
   <body>
-    <main id="dashboard">
-      <header>
-        <div>
-          <h1>native-dom benchmarks</h1>
-          <p>Real project test suites, run with native-dom and other DOM environments.</p>
-        </div>
-        <a href="https://github.com/Dunqing/monitor-native-dom/actions/workflows/benchmark.yml"
-          >Benchmark runs</a
+    <header class="mast">
+      <div class="wrap mast-inner">
+        <a class="brand" href="./" aria-label="native-dom benchmark home"
+          ><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="2.25">
+              <path d="M7 7v14h14M7 14h10" />
+              <path d="M4.5 4.5h5v5h-5zM15 11.5h5v5h-5zM19 18.5h5v5h-5z" fill="var(--surface)" />
+            </g></svg
+          >native-dom</a
         >
+        <span class="mast-path" aria-hidden="true">/</span><span class="mast-page">Monitor</span>
+        <nav aria-label="Resources">
+          <a href="https://github.com/Dunqing/monitor-native-dom#benchmarking-in-actions"
+            >Methodology</a
+          ><a href="https://github.com/Dunqing/monitor-native-dom/actions/workflows/benchmark.yml"
+            >GitHub Actions <span aria-hidden="true">↗</span></a
+          >
+        </nav>
+      </div>
+    </header>
+    <main id="dashboard" class="wrap">
+      <header class="intro">
+        <div>
+          <h1>Benchmarks</h1>
+          <p>How long real test suites take, and how much memory they use.</p>
+        </div>
+        <div class="schedule">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="10" cy="10" r="7" />
+              <path d="M10 5.5v4.7l3 1.8" />
+            </g></svg
+          >Daily at <strong>04:00 SGT</strong>
+        </div>
       </header>
-      <p id="message" role="status">Loading benchmark results…</p>
+      <p id="message" role="status">Loading the latest report…</p>
       <noscript
-        >Enable JavaScript to load benchmark results, or open the benchmark runs above.</noscript
+        >Enable JavaScript to view measurements, or read the run summary in GitHub
+        Actions.</noscript
       >
       <section id="results" aria-label="Benchmark results" hidden>
-        <div class="run">
-          <label for="run">Benchmark run<select id="run"></select></label>
+        <div class="report-meta">
+          <label for="run"
+            >Run
+            <select id="run"></select
+          ></label>
           <p id="coverage"></p>
         </div>
         <details id="missing" hidden>
           <summary>Projects without measurements</summary>
           <p id="missing-projects"></p>
         </details>
-        <div class="filters">
-          <label for="group">Comparison<select id="group"></select></label>
-          <label for="metric"
-            >Metric<select id="metric">
-              <option value="wallMs">Wall time</option>
-              <option value="peakPssMB">Peak memory (PSS)</option>
-              <option value="ownCostMs">DOM CPU + setup</option>
-            </select></label
-          >
-          <label for="project"
-            >Filter projects<input id="project" type="search" placeholder="Project name"
-          /></label>
+        <div class="toolbar">
+          <fieldset class="metrics">
+            <legend class="sr-only">Measurement</legend>
+            <label
+              ><input type="radio" name="metric" value="wallMs" checked /><span
+                >Wall time</span
+              ></label
+            >
+            <label
+              ><input type="radio" name="metric" value="peakPssMB" /><span>Peak memory</span></label
+            >
+            <label
+              ><input type="radio" name="metric" value="ownCostMs" /><span>DOM + setup</span></label
+            >
+          </fieldset>
+          <div class="controls">
+            <label
+              ><span class="sr-only">Comparison</span
+              ><select id="group"></select></label
+            ><label class="search"
+              ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <g fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="6.7" cy="6.7" r="4.5" />
+                  <path d="m10 10 3.8 3.8" />
+                </g></svg
+              ><span class="sr-only">Filter projects</span
+              ><input id="project" type="search" placeholder="Find project…"
+            /></label>
+          </div>
         </div>
         <p id="method"></p>
         <div class="scroller" tabindex="0" role="region" aria-label="Comparison table">
@@ -59,10 +105,10 @@
               <tr>
                 <th scope="col">Project / pool</th>
                 <th scope="col">Reference</th>
-                <th scope="col">native-dom</th>
-                <th scope="col">Reference value</th>
+                <th scope="col" class="numeric">native-dom</th>
+                <th scope="col" class="numeric">Reference value</th>
                 <th scope="col" class="relative">
-                  Relative to reference
+                  Ratio
                   <div class="ticks" aria-hidden="true"></div>
                 </th>
                 <th scope="col">Validation</th>
@@ -71,13 +117,19 @@
             <tbody></tbody>
           </table>
         </div>
-        <p id="no-rows" role="status" hidden>No comparisons match this run and filter.</p>
+        <p id="no-rows" role="status" hidden>No comparisons match this filter.</p>
         <p class="notes">
-          <strong>How to read this:</strong> Each ratio is reference ÷ native-dom, where 1× means
-          equal. Farther right means native-dom used less time or memory. Invalid comparisons show
-          no ratio. CPU includes setup and DOM CPU only; it is not total runner CPU.
+          Ratio = reference ÷ native-dom. <strong>1× is parity.</strong> Higher values mean
+          native-dom used less. A dash means the comparison is unavailable.
         </p>
       </section>
+      <details class="directory" open>
+        <summary>
+          Suite index <span class="count"><!--ENTRY_COUNT--></span>
+        </summary>
+        <p>The current benchmark plan. Each suite links to the upstream revision it tests.</p>
+        <div class="catalog"><!--SUITE_INDEX--></div>
+      </details>
     </main>
   </body>
 </html>
