@@ -84,7 +84,7 @@ export function dashboardRun(
                     entry.kind,
                     entry.name,
                     setup,
-                    plan,
+                    { ...plan, sides: plan.sides.map(({ side, dom }) => ({ side, dom })) },
                     group,
                     pool,
                     ref,

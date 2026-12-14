@@ -12,6 +12,8 @@ import { suites } from "./realworld-suites.js";
 export interface PlanEntry {
   rounds: number;
   ownCostRuns: number;
+  /** Keep CPU profiling for explicit requests in Actions. */
+  profileOnDemand?: boolean;
   aaOwnCost: boolean;
   warmup: boolean;
 }
@@ -50,6 +52,7 @@ export function parse(args: string[]) {
     out?: string;
     rounds?: number;
     ownCostRuns?: number;
+    skipDeferredProfiles?: boolean;
     aaOwnCost?: boolean;
     vmForks?: boolean;
   } = {};
@@ -61,6 +64,10 @@ export function parse(args: string[]) {
     }
     if (arg === "--aa-own-cost") {
       parsed.aaOwnCost = true;
+      continue;
+    }
+    if (arg === "--skip-deferred-profiles") {
+      parsed.skipDeferredProfiles = true;
       continue;
     }
     const [name, value] = splitOption(arg);
@@ -139,7 +146,9 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   if (!suite) throw new Error(`benchmark: no suite ${name}`);
   const planned = suitePlan(readPlan(), name);
   const rounds = options.rounds ?? planned?.rounds ?? 1;
-  const ownCostRuns = options.ownCostRuns ?? planned?.ownCostRuns ?? 0;
+  const ownCostRuns =
+    options.ownCostRuns ??
+    (options.skipDeferredProfiles && planned?.profileOnDemand ? 0 : (planned?.ownCostRuns ?? 0));
   const aaOwnCost = options.aaOwnCost ?? planned?.aaOwnCost ?? false;
   const doms = comparedDoms.filter((dom) => suite.commands[dom]);
   if (doms.length < 2) throw new Error(`benchmark: ${name} runs on ${doms.join(", ")} only`);

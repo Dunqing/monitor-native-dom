@@ -19,6 +19,11 @@ gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
 `--ref` selects the monitor workflow branch; `-f ref=` selects the native-dom revision. Omit
 `suites` for the full matrix. Use `suite:` or `browser:` to disambiguate names such as `vueuse`.
 
+Reka UI, Ariakit, Directus, Element Web, and Mattermost still measure wall time and peak memory
+by default, but skip the separate CPU profiling passes. To collect CPU profiles, dispatch a run
+with `-f profile-large=true` and select the suites you need. n8n is unchanged: one timed round,
+without warmup or CPU profiles.
+
 For native-dom `main` runs from monitor `main`, each project publishes to the dashboard when its
 job finishes. The page refreshes about once a minute during an active run; earlier runs remain
 selectable. The final Actions summary archives the matrix. Runs against another branch, tag, or

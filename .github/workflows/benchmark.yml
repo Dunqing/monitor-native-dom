@@ -20,13 +20,17 @@ on:
         description: Also compare all available DOMs on vmForks (Vitest suites only; adds up to three runs per round)
         type: boolean
         default: false
+      profile-large:
+        description: Collect CPU profiles for the five large suites that skip profiling by default
+        type: boolean
+        default: false
       upload-logs:
         description: Upload the run logs as artifacts (they hold test output, native-dom stack traces included)
         type: boolean
         default: false
 
 concurrency:
-  group: benchmark-${{ inputs.ref || 'main' }}-${{ inputs.suites || 'all' }}-${{ inputs.vm-forks || false }}-${{ inputs.baseline || 'doms' }}
+  group: benchmark-${{ inputs.ref || 'main' }}-${{ inputs.suites || 'all' }}-${{ inputs.vm-forks || false }}-${{ inputs.baseline || 'doms' }}-${{ inputs.profile-large || false }}
   cancel-in-progress: false
 
 permissions:
@@ -191,6 +195,7 @@ jobs:
       head: ${{ needs.plan.outputs.sha }}
       baseline: ${{ needs.plan.outputs.base }}
       vm-forks: ${{ inputs.vm-forks || false }}
+      profile-large: ${{ inputs.profile-large || false }}
       upload-logs: ${{ inputs.upload-logs || false }}
       publish: ${{ !inputs.ref || inputs.ref == 'main' }}
       full-matrix: ${{ !inputs.suites || inputs.suites == 'all' }}
