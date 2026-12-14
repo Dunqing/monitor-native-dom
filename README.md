@@ -105,6 +105,17 @@ projects. Its `benchmark-<kind>-<name>` artifact includes Markdown and raw JSON.
 job reports partial measurements when available. The final **Summary** combines all projects.
 Expand the details below each table for pass counts, timing ranges, own cost, peak memory and A/A.
 
+The [benchmark dashboard](https://monitor-native-dom.void.app/) shows completed runs and separates
+project-pool, `realmPool`, Chromium, and optional `vmForks` comparisons. It opens on the latest full
+matrix when one is available. For results from individual projects before the matrix finishes, open
+that project's Actions job. The dashboard links back to the run and the measured revision.
+
+Void builds the static `dashboard/` site on pushes to `main` via the GitHub App, without a deploy
+secret. After the summary job, the workflow uses its built-in GitHub token to publish only derived
+benchmark measurements to `benchmark-data/results.json`. The feed keeps 14 full and 5 targeted runs;
+it refreshes independently of site deploys. Branch and tag benchmarks other than native-dom `main`
+are available in Actions but aren't published to this feed.
+
 The summary separates four questions:
 
 - **Project pool:** how do the DOMs compare with the suite's worker settings? The baseline
