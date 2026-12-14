@@ -26,6 +26,36 @@ export function ratioFor(row, metric) {
     return reference / actual;
 }
 
+export function historicalChange(row, metric, run, runs) {
+  const current = row.native?.[metric];
+  const noise = row.history?.[metric];
+  if (!row.history?.key || !positive(current) || !Number.isFinite(noise)) return;
+  let baseline;
+  for (const previous of runs) {
+    if (
+      previous.number >= run.number ||
+      previous.nativeCommit === run.nativeCommit ||
+      (baseline && previous.number <= baseline.number)
+    )
+      continue;
+    const match = previous.rows.find(
+      (candidate) =>
+        candidate.history?.key === row.history.key &&
+        Number.isFinite(candidate.history[metric]) &&
+        positive(candidate.native?.[metric])
+    );
+    if (match)
+      baseline = {
+        number: previous.number,
+        value: match.native[metric],
+        noise: match.history[metric]
+      };
+  }
+  if (!baseline || Math.abs(Math.log(current / baseline.value)) <= Math.max(noise, baseline.noise))
+    return;
+  return { number: baseline.number, percent: (current / baseline.value - 1) * 100 };
+}
+
 function format(value, metric) {
   if (!Number.isFinite(value)) return "–";
   return metric === "peakPssMB" ? `${value.toFixed(0)} MB` : `${(value / 1000).toFixed(2)} s`;
@@ -149,14 +179,13 @@ export function renderDashboard(root, feed) {
             )
           );
         }
-        tr.append(
-          name,
-          create("td", row.reference),
-          cell(row.native),
-          cell(row.other),
-          relative,
-          status
-        );
+        const nativeCell = cell(row.native);
+        const change = historicalChange(row, metric, run, runs);
+        if (change) {
+          const delta = `${change.percent > 0 ? "+" : ""}${change.percent.toFixed(1)}%`;
+          nativeCell.append(create("span", `${delta} vs run #${change.number}`, "secondary"));
+        }
+        tr.append(name, create("td", row.reference), nativeCell, cell(row.other), relative, status);
         return tr;
       })
     );
@@ -174,7 +203,9 @@ export function renderDashboard(root, feed) {
         run.nativeCommit.slice(0, 8),
         `https://github.com/Dunqing/native-dom/commit/${revision}`
       ),
-      " · ",
+      run.nodeVersions?.length
+        ? ` · Node ${run.nodeVersions.map((version) => version.replace(/^v/, "")).join(", ")} · `
+        : " · ",
       link(
         "Actions run",
         `${repo}/actions/runs/${encodeURIComponent(run.id)}/attempts/${encodeURIComponent(run.attempt)}`

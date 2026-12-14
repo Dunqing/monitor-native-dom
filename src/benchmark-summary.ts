@@ -23,6 +23,7 @@ export interface Measure {
   passed?: number;
   failedRuns: number;
   rounds: number;
+  timedSamples?: { wall: number[]; memory?: number[] };
   workload?: string;
   pools?: string;
   checkout?: string;
@@ -130,7 +131,7 @@ function profileCost(timed: Sample[], name: string, side: string, plan?: Benchma
 }
 
 function measure(samples: Sample[], side: string, { name, plan }: EntrySummary): Measure {
-  const timed = samples.filter((sample) => sample.round > 0);
+  const timed = samples.filter((sample) => sample.round > 0).sort((a, b) => a.round - b.round);
   const issues = new Set<string>();
   const participant = plan?.sides.find((item) => item.side === side);
   if (!plan || !participant) issues.add("no plan");
@@ -211,6 +212,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     passed: median(timed.flatMap(({ run }) => run.tests?.passed ?? [])),
     failedRuns,
     rounds: timed.length,
+    timedSamples: { wall, memory: pss.length === wall.length ? pss : undefined },
     issues: [...issues],
     pools: pool,
     workload: [...workloads][0],

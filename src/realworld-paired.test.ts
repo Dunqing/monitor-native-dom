@@ -16,6 +16,7 @@ describe("summarizePaired", () => {
         round: i + 1,
         warmup: false,
         exitCode: 0,
+        workload: "same tests",
         wallMs
       }))
     );
@@ -32,6 +33,17 @@ describe("summarizePaired", () => {
     );
     expect(summary.verdict).toBe("slower");
     expect(summary.ratio.median).toBeCloseTo(1.14, 2);
+  });
+
+  it("rejects a persuasive-looking result if a sample is missing or tests differ", () => {
+    const timed = runs([
+      [100, 140, 140],
+      [100, 140, 141]
+    ]);
+    expect(summarizePaired("s", timed.slice(0, -1), 10, 2, 0).verdict).toBe("failed");
+    expect(summarizePaired("s", timed, 10, 2, 1).verdict).toBe("failed");
+    timed[1].workload = "different tests";
+    expect(summarizePaired("s", timed, 10, 2, 0).verdict).toBe("failed");
   });
 
   it("calls a ratio noise when the A/A moves as much or a round disagrees", () => {

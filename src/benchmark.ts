@@ -1,4 +1,6 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { cpus } from "node:os";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -200,6 +202,9 @@ function browserSides(options: ReturnType<typeof parse>) {
 export type BenchmarkPlan = {
   runner: "vitest" | "jest";
   separateProfiles?: boolean;
+  /** Opaque runner and harness identity for cross-run comparisons. */
+  environment?: string;
+  nodeVersion?: string;
   rounds: number;
   warmup: boolean;
   sides: { side: string; dom: string; ownCostRuns: number }[];
@@ -218,6 +223,22 @@ function benchmark(options: ReturnType<typeof parse>) {
   const plan: BenchmarkPlan = {
     runner,
     separateProfiles: true,
+    nodeVersion: process.version,
+    environment: createHash("sha256")
+      .update(
+        JSON.stringify([
+          process.version,
+          process.platform,
+          process.arch,
+          process.env.ImageOS,
+          process.env.ImageVersion,
+          cpus()[0]?.model,
+          cpus().length
+        ])
+      )
+      .update(readFileSync(join(projectRoot, "pnpm-lock.yaml")))
+      .update(readFileSync(join(projectRoot, "src", "benchmark.ts")))
+      .digest("hex"),
     rounds,
     warmup,
     sides: sides.map(({ side, dom, ownCostRuns }) => ({ side, dom, ownCostRuns }))

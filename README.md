@@ -89,7 +89,7 @@ suite; native-dom will send it on pushes to `main` once it has a credential for 
 ## Benchmarking in Actions
 
 The [Benchmark](.github/workflows/benchmark.yml) workflow measures native-dom against happy-dom,
-jsdom and Chromium. It runs daily at **04:00 Singapore time** (20:00 UTC the previous day)
+jsdom and Chromium on **Node 26**. It runs daily at **04:00 Singapore time** (20:00 UTC the previous day)
 on native-dom's `main`, with all planned suites and browser projects, including `realmPool()`
 for Vitest. The optional matched `vmForks` runs and log uploads are off by default.
 GitHub may queue scheduled runs. To start a run manually:
@@ -115,6 +115,31 @@ secret. After the summary job, the workflow uses its built-in GitHub token to pu
 benchmark measurements to `benchmark-data/results.json`. The feed keeps 14 full and 5 targeted runs;
 it refreshes independently of site deploys. Branch and tag benchmarks other than native-dom `main`
 are available in Actions but aren't published to this feed.
+
+The dashboard shows changes in wall time and peak memory against the latest earlier report from a
+matched run of a different native-dom revision. It requires the same project pin, setup, runner
+identity (including exact Node version), workload, comparison, and round plan, and at least two
+valid timing rounds and matching A/A measurements in each run. A delta is shown only outside both
+A/A controls. Old reports and comparisons without their own control have no delta. These are
+historical signals, not regression verdicts: separate runners can still vary.
+
+### Paired regression reports
+
+Set the Benchmark workflow's optional `baseline` input to a native-dom ref to compare it against
+`ref` on the same runner. `suites: all` selects only TanStack React Query and Lexical in this mode;
+for another selection, use regular suites, not browser projects or `vmForks`:
+
+```sh
+gh workflow run benchmark.yml --repo Dunqing/monitor-native-dom --ref main \
+  -f ref=main -f baseline=<base-sha> -f suites=suite:tanstack-react-query
+```
+
+Each selected suite uses one warmup and five measured rounds, rotating base, head, and a second
+head install (A/A). The job summary marks a **possible regression** only when head is slower in
+every measured round and the median slowdown exceeds both 10% and the largest A/A swing. Failed or
+mismatched runs yield no verdict. Possible regressions are informational, not job failures; paired
+results are in Actions and do not replace the ordinary dashboard feed. A cold run builds both
+revisions and costs 18 suite executions per selected entry. There is no additional schedule.
 
 The summary separates four questions:
 

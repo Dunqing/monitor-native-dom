@@ -19,6 +19,7 @@ import { projectRoot } from "./realworld-native-dom.js";
 import { splitOption } from "./cli.js";
 import { suites } from "./realworld-suites.js";
 import { suiteRunner } from "./realworld-runners.js";
+import type { RunResult } from "./realworld-runner.js";
 import { checkedBindingVariable } from "./realworld-install-check.js";
 
 type Variant = "base" | "head" | "aa";
@@ -34,6 +35,7 @@ export interface PairedRun {
   peakPssMB?: number;
   anonHugePagesAtPeakPssMB?: number;
   passed?: number;
+  workload?: string;
 }
 
 export interface PairedSuite {
@@ -52,9 +54,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 export function summarizePaired(
   suite: string,
   runs: PairedRun[],
-  thresholdPercent: number
+  thresholdPercent: number,
+  expectedRounds?: number,
+  expectedWarmups?: number
 ): PairedSuite {
-  const timed = runs.filter((run) => run.suite === suite && !run.warmup);
+  const suiteRuns = runs.filter((run) => run.suite === suite);
+  const timed = suiteRuns.filter((run) => !run.warmup);
   const rounds = [...new Set(timed.map((run) => run.round))].sort((a, b) => a - b);
   const wall = (variant: Variant, round: number) =>
     timed.find((run) => run.variant === variant && run.round === round)?.wallMs;
@@ -65,7 +70,33 @@ export function summarizePaired(
     if (base && head) ratios.push(head / base);
     if (head && again) aa.push(again / head);
   }
-  const failed = timed.some((run) => run.exitCode !== 0) || ratios.length === 0 || aa.length === 0;
+  const schedule =
+    expectedRounds === undefined
+      ? [...new Set(suiteRuns.map((run) => run.round))]
+      : Array.from(
+          { length: expectedRounds + (expectedWarmups ?? 0) },
+          (_, i) => i + 1 - (expectedWarmups ?? 0)
+        );
+  const workload = suiteRuns[0]?.workload;
+  const failed =
+    !workload ||
+    ratios.length === 0 ||
+    aa.length === 0 ||
+    suiteRuns.length !== schedule.length * variants.length ||
+    schedule.some((round) =>
+      variants.some(
+        (variant) =>
+          suiteRuns.filter((run) => run.round === round && run.variant === variant).length !== 1
+      )
+    ) ||
+    suiteRuns.some(
+      (run) =>
+        run.exitCode !== 0 ||
+        run.warmup !== run.round < 1 ||
+        !Number.isFinite(run.wallMs) ||
+        run.wallMs! <= 0 ||
+        run.workload !== workload
+    );
   const ratio = stats(ratios);
   const control = stats(aa);
   const effect = Math.abs(ratio.median - 1);
@@ -147,9 +178,13 @@ function runOnce(
   scratch: string
 ): PairedRun {
   const runner = suiteRunner(suites.find((candidate) => candidate.name === suite) ?? {});
-  // One module cache per install: Vitest 5's shared default mixes install copies. The A/A
-  // run shares the head's, as a second run of the same build would.
-  const cacheArgs = [`--runner-arg=${runner.moduleCacheArg(install, suite)}`];
+  const cacheArgs = [`--runner-arg=${runner.moduleCacheArg(install, `${suite}-${variant}`)}`];
+  if (runner.name === "vitest") {
+    cacheArgs.push(
+      "--runner-arg=--no-cache",
+      `--runner-arg=--reporter=${join(here, "benchmark-reporter.ts")}`
+    );
+  }
   const json = join(scratch, `${suite}-${variant}-${round}.json`);
   rmSync(json, { force: true });
   const child = spawnSync(
@@ -178,24 +213,39 @@ function runOnce(
     }
   );
   const result = existsSync(json)
-    ? (
-        JSON.parse(readFileSync(json, "utf8")) as {
-          results?: {
-            exitCode: number | null;
-            wallMs: number;
-            peakPssMB?: number;
-            anonHugePagesAtPeakPssMB?: number;
-            tests?: { passed: number };
-          }[];
-        }
-      ).results?.[0]
+    ? (JSON.parse(readFileSync(json, "utf8")) as { results?: RunResult[] }).results?.[0]
     : undefined;
+  const counts = result?.tests;
+  const fingerprint = result?.workload;
+  const valid =
+    child.status === 0 &&
+    result?.exitCode === 0 &&
+    counts?.passed &&
+    counts.total &&
+    !counts.failed &&
+    !result.unhandledErrors &&
+    !result.environmentError &&
+    !result.failedTests?.length &&
+    !result.acceptedFailures?.length &&
+    !result.timeouts &&
+    (runner.name !== "vitest" ||
+      (fingerprint?.digest && fingerprint.pools?.length && fingerprint.count === counts.total));
   const run: PairedRun = {
     suite,
     variant,
     round,
     warmup,
-    exitCode: result?.exitCode ?? child.status,
+    exitCode: valid ? 0 : child.status || result?.exitCode || 1,
+    workload: valid
+      ? JSON.stringify([
+          counts.passed,
+          counts.total,
+          counts.skipped,
+          counts.todo,
+          fingerprint?.digest,
+          fingerprint?.pools
+        ])
+      : undefined,
     ...(result ? { wallMs: result.wallMs } : {}),
     ...(result?.peakPssMB !== undefined ? { peakPssMB: result.peakPssMB } : {}),
     ...(result?.anonHugePagesAtPeakPssMB !== undefined
@@ -221,7 +271,7 @@ function main(): void {
   const installs: Record<Variant, string> = {
     base: options.base,
     head: options.head,
-    aa: options.head
+    aa: options.aa || options.head
   };
   const bindings = new Map<string, string>();
   for (const install of new Set(Object.values(installs))) {
@@ -250,7 +300,7 @@ function main(): void {
         );
       }
     }
-    const summary = summarizePaired(suite, runs, options.threshold);
+    const summary = summarizePaired(suite, runs, options.threshold, options.rounds, options.warmup);
     summaries.push(summary);
     console.log(
       `${suite}: head/base ${format(summary.ratio.median)} [${format(summary.ratio.min)}, ${format(summary.ratio.max)}], A/A ${format(summary.aa.median)} [${format(summary.aa.min)}, ${format(summary.aa.max)}]: ${summary.verdict}`
@@ -273,7 +323,12 @@ function main(): void {
       ) + "\n"
     );
   }
-  if (summaries.some((summary) => summary.verdict !== "within noise")) process.exitCode = 1;
+  if (
+    summaries.some(
+      ({ verdict }) => verdict === "failed" || (!options.reportOnly && verdict !== "within noise")
+    )
+  )
+    process.exitCode = 1;
 }
 
 function parseArguments(args: string[]) {
@@ -282,6 +337,8 @@ function parseArguments(args: string[]) {
     suites: [] as string[],
     base: "",
     head: "",
+    aa: "",
+    reportOnly: false,
     rounds: 5,
     warmup: 1,
     threshold: 10,
@@ -289,10 +346,15 @@ function parseArguments(args: string[]) {
   };
   for (const arg of args) {
     if (arg === "--") continue;
+    if (arg === "--report-only") {
+      options.reportOnly = true;
+      continue;
+    }
     const [key, value] = splitOption(arg);
     if (key === "--suite") options.suites.push(...value.split(",").filter(Boolean));
     else if (key === "--base") options.base = resolve(cwd, value);
     else if (key === "--head") options.head = resolve(cwd, value);
+    else if (key === "--aa") options.aa = resolve(cwd, value);
     else if (key === "--rounds") options.rounds = Number(value);
     else if (key === "--warmup") options.warmup = Number(value);
     else if (key === "--threshold") options.threshold = Number(value);
@@ -308,6 +370,12 @@ function parseArguments(args: string[]) {
   }
   if (!Number.isInteger(options.rounds) || options.rounds < 1) {
     throw new Error("paired: --rounds takes a positive integer");
+  }
+  if (!Number.isInteger(options.warmup) || options.warmup < 0) {
+    throw new Error("paired: --warmup takes a nonnegative integer");
+  }
+  if (!Number.isFinite(options.threshold) || options.threshold < 0) {
+    throw new Error("paired: --threshold takes a nonnegative number");
   }
   return options;
 }
