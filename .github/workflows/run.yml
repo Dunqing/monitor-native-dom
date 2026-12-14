@@ -52,8 +52,18 @@ jobs:
           # contents; once it is public, the workflow's own token is enough.
           GH_TOKEN: ${{ secrets.NATIVE_DOM_TOKEN || github.token }}
           REF: ${{ github.event.client_payload.sha || inputs.ref }}
+          # Says only whether the secret is set, never its value.
+          HAS_NATIVE_DOM_TOKEN: ${{ secrets.NATIVE_DOM_TOKEN != '' }}
         run: |
-          sha=$(gh api "repos/$NATIVE_DOM_REPOSITORY/commits/$REF" --jq .sha)
+          if [ "$HAS_NATIVE_DOM_TOKEN" = true ]; then
+            echo "Using the NATIVE_DOM_TOKEN secret"
+          else
+            echo "NATIVE_DOM_TOKEN is not set: using the workflow's own token, which can't read a private native-dom"
+          fi
+          if ! sha=$(gh api "repos/$NATIVE_DOM_REPOSITORY/commits/$REF" --jq .sha); then
+            echo "::error::Can't read $REF of $NATIVE_DOM_REPOSITORY. A fine-grained NATIVE_DOM_TOKEN needs $NATIVE_DOM_REPOSITORY among its repositories and Contents: Read-only."
+            exit 1
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "native-dom \`$REF\` is \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
 
