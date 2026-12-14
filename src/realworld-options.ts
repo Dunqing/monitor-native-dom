@@ -55,6 +55,12 @@ export function parseArguments(args: string[]): {
   suiteNames: string[];
   ecosystems: Ecosystem[];
   domEnvironments: DomEnvironment[];
+  /**
+   * --known-failures-for: the environments whose scoped known failures and excluded files
+   * apply, when they differ from the run's own; an A/A run on native-dom alone sets the
+   * comparison's environments, so it runs the same tests as the comparison does.
+   */
+  knownFailureDoms: DomEnvironment[] | undefined;
   includeExtended: boolean;
   includeApps: boolean;
   json: boolean;
@@ -85,6 +91,7 @@ export function parseArguments(args: string[]): {
     suiteNames: [] as string[],
     ecosystems: [] as Ecosystem[],
     domEnvironments: ["native-dom"] as DomEnvironment[],
+    knownFailureDoms: undefined as DomEnvironment[] | undefined,
     includeExtended: false,
     includeApps: false,
     json: false,
@@ -170,6 +177,9 @@ export function parseArguments(args: string[]): {
         break;
       case "--dom":
         parsed.domEnvironments = parseDomEnvironments(value);
+        break;
+      case "--known-failures-for":
+        parsed.knownFailureDoms = parseDomEnvironments(value);
         break;
       case "--json":
         if (!value) {

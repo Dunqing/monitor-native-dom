@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { projectRoot, realworldRoot } from "./realworld-native-dom.js";
 import { readRealworldRepos, type RealworldRepo } from "./realworld-repos.js";
+import { readPlan, suitePlan } from "./compare.js";
 import { suites } from "./realworld-suites.js";
 
 export interface MatrixEntry {
@@ -38,7 +39,11 @@ export function setupKey(repo: RealworldRepo, script: string): string {
   return createHash("sha256").update(JSON.stringify(repo)).update(script).digest("hex");
 }
 
-export function matrix(selection: string): MatrixEntry[] {
+/**
+ * The entries of `selection`; with `compare`, only those compare.ts measures: the suites
+ * benchmarks/compare-plan.json plans and every browser-mode project.
+ */
+export function matrix(selection: string, compare = false): MatrixEntry[] {
   const repos = readRealworldRepos();
   const keyOf = (checkout: string) => {
     const repo = repos.find((candidate) => candidate.dir === checkout);
@@ -77,8 +82,11 @@ export function matrix(selection: string): MatrixEntry[] {
     .split(",")
     .map((name) => name.trim())
     .filter(Boolean);
+  const plan = compare ? readPlan() : undefined;
+  const measured = (entry: MatrixEntry) =>
+    !plan || entry.kind === "browser" || suitePlan(plan, entry.name) !== undefined;
   if (names.length === 0 || names.includes("all")) {
-    return all;
+    return all.filter(measured);
   }
   const selected = all.filter((entry) =>
     names.some((name) => name === entry.name || name === `${entry.kind}:${entry.name}`)
@@ -91,9 +99,11 @@ export function matrix(selection: string): MatrixEntry[] {
       `Unknown suite(s) ${unknown.join(", ")}; known: ${all.map((entry) => `${entry.kind}:${entry.name}`).join(", ")}`
     );
   }
-  return selected;
+  return selected.filter(measured);
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(sep).pop()!)) {
-  console.log(JSON.stringify(matrix(process.argv[2] ?? "all")));
+  const args = process.argv.slice(2).filter((arg) => arg !== "--");
+  const compare = args.includes("--compare");
+  console.log(JSON.stringify(matrix(args.find((arg) => arg !== "--compare") ?? "all", compare)));
 }

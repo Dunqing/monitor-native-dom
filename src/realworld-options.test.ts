@@ -49,4 +49,14 @@ describe("parseArguments", () => {
     expect(parseArguments(["--pool=vmThreads"]).runnerArgs).toEqual(["--pool=vmThreads"]);
     expect(() => parseArguments(["--pool=vm"])).toThrow(/--pool expects/);
   });
+
+  it("scopes known failures to --known-failures-for, apart from the run's environments", () => {
+    const parsed = parseArguments([
+      "--dom=native-dom",
+      "--known-failures-for=native-dom,happy-dom,jsdom"
+    ]);
+    expect(parsed.domEnvironments).toEqual(["native-dom"]);
+    expect(parsed.knownFailureDoms).toEqual(["native-dom", "happy-dom", "jsdom"]);
+    expect(parseArguments([]).knownFailureDoms).toBeUndefined();
+  });
 });
