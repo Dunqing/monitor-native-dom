@@ -16,6 +16,11 @@
       "tests": ["not corrupt parent state when remove is called with values prop"]
     },
     {
+      "reason": "Chromium-correct: pointercancel resets dragging and the click opens the panel. Chromium and native-dom both report opacity 0 at the start of the 250 ms transition; the component's toBeVisible() passes on native-dom after waiting.",
+      "doms": ["native-dom"],
+      "tests": ["DevTool > should reset drag state on pointer cancel"]
+    },
+    {
       "reason": "fails on happy-dom 20.9.0 (harness happy-dom; the project uses jest-fixed-jsdom): multiple and disabled <select>/<optgroup> option state, checkbox duplication, input type=color value case, and deepEqual of empty non-plain objects, which jsdom and native-dom handle as Chromium does",
       "doms": ["happy-dom"],
       "tests": [

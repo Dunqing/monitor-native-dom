@@ -121,9 +121,10 @@ for (const suite of selectedSuites) {
     console.log(`  excluded in every environment: ${file.glob} (${file.reason})`);
   }
   const knownFailures = applicableKnownFailures(suite);
-  if (knownFailures.length > 0) {
-    console.log(`  ${knownFailures.length} known failures, skipped in every environment`);
-  }
+  const runInPlace = knownFailures.filter((failure) => failure.runInPlace).length;
+  const skipped = knownFailures.length - runInPlace;
+  if (skipped) console.log(`  ${skipped} known failure entries skipped in every environment`);
+  if (runInPlace) console.log(`  ${runInPlace} known failure entries run in place`);
 
   // Warmups run first for every environment. Measured runs then alternate
   // between environments, rotating the order each round, so drift in machine
