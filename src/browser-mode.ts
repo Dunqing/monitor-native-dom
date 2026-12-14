@@ -255,6 +255,7 @@ function runProject(
   };
   if (pool) {
     args.push(
+      "--no-cache",
       "--reporter=default",
       `--reporter=${join(projectRoot, "src", "compare-reporter.ts")}`
     );
