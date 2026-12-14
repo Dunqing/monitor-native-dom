@@ -117,9 +117,9 @@ try {
       "--package-lock=false",
       // vitest is a peer dependency; each suite brings its own.
       "--legacy-peer-deps",
-      // The prebuilt platform packages are not published for this version;
-      // the packed binding is copied in below.
-      "--omit=optional",
+      // Keep the runtime's optional canvas backend, as in a consumer install.
+      // The local native-core binding copied below takes precedence over a prebuild.
+      "--include=optional",
       ...tarballs
     ],
     nativeDomInstallRoot
