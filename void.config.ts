@@ -1,7 +1,7 @@
 export default {
   inference: {
     appType: "static",
-    build: "node --check dashboard/dashboard.js",
-    outputDir: "dashboard"
+    build: "tsx scripts/build-dashboard.ts",
+    outputDir: "tmp/dashboard-site"
   }
 };
