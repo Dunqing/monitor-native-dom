@@ -6,7 +6,7 @@
 // processes only, not threads (/proc/<pid>/task holds those), and smaps_rollup
 // covers a whole address space, so a process's threads are counted once. After
 // each sample that raises a peak, and on SIGTERM, it writes
-// { peakTreePssKB, peakProcessPssKB, samples, final } to the out file through a
+// the totals and the sample count to the out file through a
 // rename, so a reader never sees a partial write. It exits when the root does.
 
 import { readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -16,6 +16,7 @@ const root = Number(rootArg);
 const intervalMs = Number(intervalArg) || 500;
 let peakTreePssKB = 0;
 let peakProcessPssKB = 0;
+let anonHugePagesAtPeakPssKB;
 let samples = 0;
 
 function parentOf(pid) {
@@ -28,13 +29,16 @@ function parentOf(pid) {
   }
 }
 
-function pssKB(pid) {
+function memoryKB(pid) {
   try {
-    const match = /^Pss:\s+(\d+) kB/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, "utf8"));
-    return match ? Number(match[1]) : 0;
+    const text = readFileSync(`/proc/${pid}/smaps_rollup`, "utf8");
+    const pss = /^Pss:\s+(\d+) kB/m.exec(text);
+    if (!pss) return undefined;
+    const huge = /^AnonHugePages:\s+(\d+) kB/m.exec(text);
+    return { pss: Number(pss[1]), huge: huge ? Number(huge[1]) : undefined };
   } catch {
     // The process exited between listing and reading.
-    return 0;
+    return undefined;
   }
 }
 
@@ -67,7 +71,14 @@ function write(final) {
   const temporary = `${outFile}.tmp`;
   writeFileSync(
     temporary,
-    JSON.stringify({ peakTreePssKB, peakProcessPssKB, samples, intervalMs, final })
+    JSON.stringify({
+      peakTreePssKB,
+      peakProcessPssKB,
+      anonHugePagesAtPeakPssKB,
+      samples,
+      intervalMs,
+      final
+    })
   );
   renameSync(temporary, outFile);
 }
@@ -75,14 +86,22 @@ function write(final) {
 function sample() {
   let tree = 0;
   let largest = 0;
+  let huge = 0;
   for (const pid of descendants()) {
-    const value = pssKB(pid);
-    tree += value;
-    largest = Math.max(largest, value);
+    const value = memoryKB(pid);
+    if (!value) continue;
+    tree += value.pss;
+    largest = Math.max(largest, value.pss);
+    // Report unknown if any process contributing to the peak lacks this field.
+    if (value.huge === undefined) huge = undefined;
+    else if (huge !== undefined) huge += value.huge;
   }
   samples++;
   const raised = tree > peakTreePssKB || largest > peakProcessPssKB;
-  peakTreePssKB = Math.max(peakTreePssKB, tree);
+  if (tree > peakTreePssKB) {
+    peakTreePssKB = tree;
+    anonHugePagesAtPeakPssKB = huge;
+  }
   peakProcessPssKB = Math.max(peakProcessPssKB, largest);
   if (raised || samples === 1) {
     write(false);

@@ -23,6 +23,8 @@ interface Report {
   results?: Run[];
   runs?: Run[];
   checkouts?: Record<string, unknown>;
+  threadEnv?: { RAYON_NUM_THREADS?: string; TOKIO_WORKER_THREADS?: string };
+  pssIntervalMs?: number;
   [key: string]: unknown;
 }
 
@@ -38,6 +40,18 @@ function runKey(run: Run): string {
 export function mergeReports(reports: Report[]): Report {
   if (reports.length === 0) {
     throw new Error("merge: no reports");
+  }
+  const first = reports[0]!;
+  for (const report of reports) {
+    if (
+      report.threadEnv?.RAYON_NUM_THREADS !== first.threadEnv?.RAYON_NUM_THREADS ||
+      report.threadEnv?.TOKIO_WORKER_THREADS !== first.threadEnv?.TOKIO_WORKER_THREADS
+    ) {
+      throw new Error("merge: shards have different native thread settings");
+    }
+    if (report.pssIntervalMs !== first.pssIntervalMs) {
+      throw new Error("merge: shards have different memory sampling settings");
+    }
   }
   const counts = new Set(reports.map((report) => report.shard?.count));
   if (counts.size !== 1 || counts.has(undefined)) {
@@ -88,6 +102,18 @@ function mergeRun(a: Run, b: Run): Run {
   for (const key of listed) {
     const values = [a[key], b[key]].filter(Array.isArray).flat();
     if (values.length > 0 || key in a || key in b) run[key] = values;
+  }
+  // Huge pages describe the tree peak, even if a different shard used more of them.
+  for (const [peak, huge] of [
+    ["peakPssMB", "anonHugePagesAtPeakPssMB"],
+    ["peakTreePssKB", "anonHugePagesAtPeakPssKB"]
+  ] as const) {
+    const left = a[peak];
+    const right = b[peak];
+    if (typeof right === "number" && (typeof left !== "number" || right > left)) {
+      if (b[huge] === undefined) delete run[huge];
+      else run[huge] = b[huge];
+    }
   }
   for (const key of largest) {
     const values = [a[key], b[key]].filter((value): value is number => typeof value === "number");

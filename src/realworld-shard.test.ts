@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { maxPeakMemory } from "./realworld-memory.js";
 import { mergeReports } from "./realworld-merge.js";
 import { parseShard, shardArgument } from "./realworld-shard.js";
 
@@ -52,12 +53,79 @@ describe("mergeReports", () => {
     expect(merged.results![0]).not.toHaveProperty("shard");
   });
 
+  it("keeps the huge-page reading from the tree peak even if another process peaked higher", () => {
+    const small = { peakPssMB: 80, peakProcessPssMB: 70, anonHugePagesAtPeakPssMB: 40 };
+    const large = { peakPssMB: 90, peakProcessPssMB: 60, anonHugePagesAtPeakPssMB: 0 };
+    for (const [a, b] of [
+      [small, large],
+      [large, small]
+    ] as const) {
+      const expected = { peakPssMB: 90, peakProcessPssMB: 70, anonHugePagesAtPeakPssMB: 0 };
+      expect(maxPeakMemory(a, b)).toMatchObject(expected);
+      const report = mergeReports([
+        { shard: { index: 1, count: 2 }, results: [run("1/2", 10, a)] },
+        { shard: { index: 2, count: 2 }, results: [run("2/2", 10, b)] }
+      ]);
+      expect(report.results?.[0]).toMatchObject(expected);
+    }
+  });
+
+  it("keeps the browser sampler's raw reading with the highest tree PSS", () => {
+    const sample = (peakTreePssKB: number, anonHugePagesAtPeakPssKB: number) => ({
+      project: "preact",
+      mode: "native-dom",
+      index: 1,
+      exitCode: 0,
+      peakTreePssKB,
+      anonHugePagesAtPeakPssKB
+    });
+    const report = mergeReports([
+      { shard: { index: 1, count: 2 }, runs: [sample(8192, 4096)] },
+      { shard: { index: 2, count: 2 }, runs: [sample(10240, 2048)] }
+    ]);
+    expect(report.runs?.[0]).toMatchObject(sample(10240, 2048));
+  });
+
+  it("does not substitute a smaller shard's reading for a missing peak reading", () => {
+    const a = { peakPssMB: 20, anonHugePagesAtPeakPssMB: 10 };
+    const b = { peakPssMB: 30 };
+    expect(maxPeakMemory(a, b).anonHugePagesAtPeakPssMB).toBeUndefined();
+    const report = mergeReports([
+      { shard: { index: 1, count: 2 }, results: [run("1/2", 10, a)] },
+      { shard: { index: 2, count: 2 }, results: [run("2/2", 10, b)] }
+    ]);
+    expect(report.results?.[0]).not.toHaveProperty("anonHugePagesAtPeakPssMB");
+  });
+
   it("keeps a failing shard's exit code and drops counts a shard didn't print", () => {
     const merged = mergeReports([
       { shard: { index: 1, count: 2 }, results: [run("1/2", 50, { tests: undefined })] },
       { shard: { index: 2, count: 2 }, results: [run("2/2", 30, { exitCode: 1 })] }
     ]);
     expect(merged.results![0]).toMatchObject({ exitCode: 1, tests: undefined });
+  });
+
+  it("rejects shards measured with different thread or memory settings", () => {
+    const a = { shard: { index: 1, count: 2 }, runs: [], pssIntervalMs: 500 };
+    const b = { ...a, shard: { index: 2, count: 2 } };
+    const threadEnv = { RAYON_NUM_THREADS: "1", TOKIO_WORKER_THREADS: "1" };
+    expect(() => mergeReports([a, { ...b, threadEnv }])).toThrow(/thread settings/);
+    expect(() =>
+      mergeReports([
+        { ...a, threadEnv },
+        { ...b, threadEnv: { ...threadEnv, TOKIO_WORKER_THREADS: "2" } }
+      ])
+    ).toThrow(/thread settings/);
+    expect(() => mergeReports([a, { ...b, pssIntervalMs: undefined }])).toThrow(/memory sampling/);
+    expect(
+      mergeReports([
+        { ...a, threadEnv },
+        { ...b, threadEnv }
+      ])
+    ).toMatchObject({
+      threadEnv,
+      pssIntervalMs: 500
+    });
   });
 
   it("refuses a missing or repeated shard", () => {

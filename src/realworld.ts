@@ -3,6 +3,7 @@
 // realworld-options, realworld-install-check, realworld-runner and realworld-report.
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { threadEnv } from "./realworld-env.js";
 import { pssIntervalMs } from "./realworld-memory.js";
 import { join } from "node:path";
 import { analyzeOwnCost } from "./realworld-own-cost.js";
@@ -317,6 +318,7 @@ if (results.length > 0) {
         checkouts,
         ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
         ...(options.shard ? { shard: options.shard } : {}),
+        threadEnv: threadEnv(options.env),
         pssIntervalMs,
         results,
         summaries: summarizeSuites(results),

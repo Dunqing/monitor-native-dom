@@ -154,7 +154,7 @@ When a process loads `@native-dom/runtime`, a module load hook hands the runtime
 
 ### Browser-mode suites
 
-`bench:browser` runs projects' own Vitest browser-mode tests on native-dom, through `@native-dom/vitest/browser` installed by `bench:real:install`, as users run it, or on Chromium through each project's own browser project (`--mode=native-dom,chromium`). It reports pass counts and the wall time of single runs; it doesn't gate on failures or time anything. The rotating timing scripts (Chromium, native-dom and an A/A copy of the same build, on the files that pass on both sides, with tree peak PSS) are on the research branch (`research/browser-mode/scripts/perf/`), and the latest numbers are in the [shared baseline](#shared-baselines) of 134257f and the root README.
+`bench:browser` runs projects' own Vitest browser-mode tests on native-dom, through `@native-dom/vitest/browser` installed by `bench:real:install`, as users run it, or on Chromium through each project's own browser project (`--mode=native-dom,chromium`). It reports pass counts and wall time for reference. Check the results for test failures even if the command succeeds. The rotating timing scripts (Chromium, native-dom and an A/A copy of the same build, on the files that pass on both sides, with tree peak PSS) are on the research branch (`research/browser-mode/scripts/perf/`), and the latest numbers are in the [shared baseline](#shared-baselines) of 134257f and the root README.
 
 | Project         | Repository and commit            | Runs                                                     |
 | --------------- | -------------------------------- | -------------------------------------------------------- |
@@ -177,6 +177,37 @@ pnpm --filter @native-dom/bench bench:browser -- --project=preact,vueuse --mode=
 The binding needs the `layout` feature, and the install and binding pass the same checks as `bench:real`'s (a stale install or binding, a debug build); the JSON's `nativeBinding` has the same fields. Each project gets its own copy of the install, with links to its `vitest`, `@vitest/browser-playwright` and `@vitest/browser`, and its own `fsModuleCachePath`. The native-dom configs, `benchmarks/browser-mode-configs/<project>/`, are copied into the checkout before its runs. In Chromium mode each project's Playwright needs its own headless shell revision; `--playwright-browsers=/opt/pw-browsers` links every revision the projects expect to the newest headless shell there, as in a cloud container. Run logs are in `tmp/browser-mode/`.
 
 Vuetify is on Vitest 4.1 at its pin, so its setup script moves it to Vitest 5.1.2 and drops its `@vitest/browser` patch, and its custom commands need the in-process versions in `vuetify-commands.ts`, or every test is skipped. Bootstrap's `collapse.spec.js` recurses until the stack overflows on native-dom, and the whole run never ends, so it is left out in both modes.
+
+#### Comparing native thread limits
+
+If a CI runner is short on memory, try limiting the Rayon and Tokio
+thread pools used by Vite's Rolldown binding. Start with both variables
+unset in the shell. After the browser setup above, compare these commands
+on the same machine.
+
+```sh
+pnpm --filter @native-dom/bench bench:browser -- --project=preact --mode=native-dom \
+  --memory --json=preact-default.json
+pnpm --filter @native-dom/bench bench:browser -- --project=preact --mode=native-dom \
+  --memory --env=RAYON_NUM_THREADS=1 --env=TOKIO_WORKER_THREADS=1 --json=preact-limited.json
+```
+
+Each `--env=KEY=VALUE` applies to the runner and its descendants in every
+selected mode. The harness leaves the calling shell unchanged. Use separate
+reports for native-dom's browser plugin, Chromium and ordinary DOM mode.
+For ordinary DOM suites, `bench:real` and `bench:real:raw` accept the same
+`--env` arguments and already sample memory.
+
+On Linux, `--memory` enables the [peak memory sampler](#peak-memory) for
+`bench:browser`. Compare `peakPssMB` and `wallMs` across several alternating
+runs. Keep worker counts and cache conditions the same. Check the exit code,
+test outcomes, retries and unhandled errors before comparing performance.
+Save the logs before repeating the same project, mode and run index.
+
+When either variable is set, the JSON report records the effective
+`RAYON_NUM_THREADS` and `TOKIO_WORKER_THREADS` values in `threadEnv`,
+including inherited settings. The shard merger rejects reports with
+different thread settings or sampling intervals.
 
 When wiring up another project:
 
@@ -362,6 +393,16 @@ pnpm --filter @native-dom/bench bench:real:paired -- --suite=tanstack-react-quer
 ### Peak memory
 
 Each run records `peakPssMB`, the largest sum of PSS over its process tree (the runner and every worker process it starts), and `peakProcessPssMB`, the largest PSS of one process; the run line prints them as `peakPss=` and `peakProcPss=`, and the summary table the largest over the runs. A separate sampler process (`src/realworld-pss-sampler.mjs`) reads `/proc/<pid>/smaps_rollup` of the harness's descendants every 500 ms (`pssIntervalMs` in the report), from outside the measured processes. It walks `/proc`, which lists processes and not threads, so a process's threads are counted once. Peaks shorter than the interval can be missed. Off Linux the fields are absent.
+
+On Linux, `anonHugePagesAtPeakPssMB` (printed as `anonHugeAtPeak=`) sums
+`AnonHugePages` across the processes in the sample with the highest tree
+PSS. It can help explain why two runs with similar JavaScript heap usage
+have different memory peaks. The kernel reports anonymous transparent
+huge pages in full for each mapping, so shared pages may count more than
+once. Do not add this figure to PSS or subtract it to estimate savings.
+A missing field means the kernel did not report it for every sampled
+process. When combining shards, the value comes from the shard with
+the highest tree PSS.
 
 ### Regression guard
 

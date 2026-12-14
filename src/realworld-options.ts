@@ -10,6 +10,7 @@ import {
   suites
 } from "./realworld-suites.js";
 import { type Shard, parseShard } from "./realworld-shard.js";
+import { parseEnv } from "./realworld-env.js";
 import { splitOption } from "./cli.js";
 import { type NativeBinding } from "./realworld-install-check.js";
 
@@ -200,11 +201,8 @@ export function parseArguments(args: string[]): {
         parsed.skipTests = resolve(value);
         break;
       case "--env": {
-        const separator = value.indexOf("=");
-        if (separator === -1) {
-          throw new Error("--env expects KEY=VALUE");
-        }
-        parsed.env[value.slice(0, separator)] = value.slice(separator + 1);
+        const [key, setting] = parseEnv(value);
+        parsed.env[key] = setting;
         break;
       }
       default:
