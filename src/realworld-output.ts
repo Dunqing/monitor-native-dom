@@ -120,7 +120,12 @@ export function failedVitestTests(output: string): string[] {
     const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
     if (match) {
       failed.add(stripFailureSuffix(match[1].trim()));
+      continue;
     }
+    // A file that failed to load, or whose top-level code threw, runs no
+    // tests: Vitest names it alone, as "path [ path ]".
+    const file = /^ FAIL +(?:\|[^|]+\| )?(\S+) \[ \S+ \]$/.exec(line);
+    if (file) failed.add(file[1]);
   }
   return [...failed];
 }
