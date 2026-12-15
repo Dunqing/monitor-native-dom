@@ -6,21 +6,22 @@ const source =
   "https://raw.githubusercontent.com/Dunqing/monitor-native-dom/benchmark-data/results.json";
 // Browser rows mix two native-dom pools against one Chromium run, so each pool gets its own view
 // and every table row stays one project.
+// realmPool is native-dom's default pool, so its like-for-like comparison leads.
 const views = {
+  "realm-matched": {
+    group: "realm-matched",
+    label: "realmPool (default)",
+    description:
+      "native-dom runs on realmPool, its default pool; happy-dom and jsdom run with Vitest's isolation off on the same job. This is the like-for-like realmPool comparison, though realmPool still starts each file in a fresh realm."
+  },
   main: {
     group: "main",
     label: "Project pool / Jest",
     description: "Every DOM uses the project's own worker settings or Jest runner."
   },
-  "realm-matched": {
-    group: "realm-matched",
-    label: "realmPool · matched",
-    description:
-      "native-dom runs on realmPool; happy-dom and jsdom run with Vitest's isolation off on the same job. This is the like-for-like realmPool comparison, though realmPool still starts each file in a fresh realm."
-  },
   realm: {
     group: "realm",
-    label: "realmPool · end-to-end",
+    label: "realmPool (default) · end-to-end",
     endToEnd: true,
     description:
       "native-dom runs on realmPool; happy-dom and jsdom keep the project's worker settings, so these rows include realmPool's own speedup. Not a DOM comparison."
@@ -33,7 +34,7 @@ const views = {
   },
   "browser-realm": {
     group: "browser",
-    label: "Browser mode · realmPool (end-to-end)",
+    label: "Browser mode · realmPool (default, end-to-end)",
     endToEnd: true,
     description:
       "native-dom's simulated browser on realmPool, against real Chromium on the project's pool, so these rows include realmPool's own speedup.",
@@ -364,17 +365,25 @@ export function matrixGroups(rows, kind) {
     return [
       ...group("browser", "wallMs", "Wall time"),
       ...group("browser", "peakPssMB", "Peak memory"),
-      ...group("browser-realm", "wallMs", "realmPool wall time"),
-      ...group("browser-realm", "peakPssMB", "realmPool memory")
+      ...group("browser-realm", "wallMs", "realmPool (default) wall time"),
+      ...group("browser-realm", "peakPssMB", "realmPool (default) memory")
     ];
-  const realm = has("realm-matched") ? "realm-matched" : "realm";
-  return [
-    ...group("main", "wallMs", "Wall time"),
-    ...group("main", "peakPssMB", "Peak memory"),
-    ...group("main", "ownCostMs", "DOM + setup"),
-    ...group(realm, "wallMs", "realmPool wall time"),
-    ...group("vm", "wallMs", "vmForks wall time")
+  // realmPool leads when the run has its like-for-like baseline. End-to-end rows include the
+  // pool's own speedup, so without that baseline the project pool leads and realmPool follows.
+  const pool = [
+    ...group("main", "wallMs", "Project pool · wall time"),
+    ...group("main", "peakPssMB", "Project pool · memory"),
+    ...group("main", "ownCostMs", "Project pool · DOM + setup")
   ];
+  const vm = group("vm", "wallMs", "vmForks wall time");
+  if (has("realm-matched"))
+    return [
+      ...group("realm-matched", "wallMs", "realmPool (default) · wall time"),
+      ...group("realm-matched", "peakPssMB", "realmPool (default) · memory"),
+      ...pool,
+      ...vm
+    ];
+  return [...pool, ...group("realm", "wallMs", "realmPool (default) wall time"), ...vm];
 }
 
 /** How strongly to tint a cell: 1 (under 1.25×) to 5 (3× or more). */
@@ -467,10 +476,10 @@ export function renderDashboard(root, feed) {
 
   function renderScorecard() {
     const lines = [
-      ["Project pool", "main", "happy-dom"],
-      ["Project pool", "main", "jsdom"],
-      ["realmPool, matched", "realm-matched", "happy-dom"],
-      ["realmPool, matched", "realm-matched", "jsdom"],
+      ["realmPool (default)", "realm-matched", "happy-dom"],
+      ["realmPool (default)", "realm-matched", "jsdom"],
+      ["Project pool / Jest", "main", "happy-dom"],
+      ["Project pool / Jest", "main", "jsdom"],
       ["Browser mode", "browser", "chromium"],
       ["vmForks", "vm", "happy-dom"],
       ["vmForks", "vm", "jsdom"]
@@ -673,7 +682,10 @@ export function renderDashboard(root, feed) {
     top.append(corner);
     const sub = create("tr");
     groups.forEach((group) => {
-      const th = create("th", group.title, `group${group.endToEnd ? " is-e2e" : ""}`);
+      // "Pool · metric" titles put the metric on a second line to keep the columns narrow.
+      const [pool, metric] = group.title.split(" · ");
+      const th = create("th", pool, `group${group.endToEnd ? " is-e2e" : ""}`);
+      if (metric) th.append(create("span", metric, "metric"));
       th.colSpan = group.references.length;
       th.scope = "colgroup";
       if (group.endToEnd) {

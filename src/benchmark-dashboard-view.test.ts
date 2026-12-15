@@ -200,26 +200,33 @@ it("links a project's CPU profiles only from its own run's downloads", async () 
   expect(profilesLink(elsewhere, { project: "svelte" }, "main")).toBeUndefined();
 });
 
-it("lays every comparison out as column groups, preferring the matched realmPool baseline", async () => {
+it("leads with realmPool when it has its matched baseline, and the project pool otherwise", async () => {
   const { matrixGroups, cellStep } = await import(
     new URL("../dashboard/dashboard.js", import.meta.url).href
   );
   const e2e = { ...rows[0], group: "realm", pool: "realmPool" };
   const titles = (groups: { title: string; endToEnd: boolean }[]) =>
     groups.map(({ title, endToEnd }) => `${title}${endToEnd ? " (e2e)" : ""}`);
+  // End-to-end rows include realmPool's own speedup, so they never lead.
   expect(titles(matrixGroups([...rows, e2e], "suite"))).toEqual([
-    "Wall time",
-    "Peak memory",
-    "DOM + setup",
-    "realmPool wall time (e2e)"
+    "Project pool · wall time",
+    "Project pool · memory",
+    "Project pool · DOM + setup",
+    "realmPool (default) wall time (e2e)"
   ]);
   const matched = { ...rows[0], group: "realm-matched", pool: "realmPool" };
-  expect(titles(matrixGroups([...rows, e2e, matched], "suite"))[3]).toBe("realmPool wall time");
+  expect(titles(matrixGroups([...rows, e2e, matched], "suite"))).toEqual([
+    "realmPool (default) · wall time",
+    "realmPool (default) · memory",
+    "Project pool · wall time",
+    "Project pool · memory",
+    "Project pool · DOM + setup"
+  ]);
   expect(titles(matrixGroups(rows, "browser"))).toEqual([
     "Wall time",
     "Peak memory",
-    "realmPool wall time (e2e)",
-    "realmPool memory (e2e)"
+    "realmPool (default) wall time (e2e)",
+    "realmPool (default) memory (e2e)"
   ]);
   expect([1.1, 1 / 1.3, 1.6, 2.5, 1 / 4].map(cellStep)).toEqual([1, 2, 3, 4, 5]);
 });

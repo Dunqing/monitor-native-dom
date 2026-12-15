@@ -152,13 +152,15 @@
         </section>
         <p id="no-rows" role="status" hidden>No projects match this filter.</p>
         <p class="notes">
-          A ratio inside the job's A/A noise (two installs of the same native-dom build) is a tie.
-          Where a job has no A/A estimate, and for DOM + setup, differences under 5%, and wall times
-          whose fastest–slowest rounds overlap, count as even. Darker cells mean a bigger difference
-          (1.25×, 1.5×, 2×, 3×). A pair is not comparable when either side failed, or the two sides
-          ran different tests; the scorecard leaves it out, and its reason is in the cell's tooltip
-          and the project's details. realmPool columns use the matched baseline (happy-dom and jsdom
-          with isolation off) when the run has one; otherwise they are end-to-end and include
+          realmPool is native-dom's default pool, so its columns come first, against happy-dom and
+          jsdom with isolation off; Jest suites have no realmPool and show the project pool only. A
+          ratio inside the job's A/A noise (two installs of the same native-dom build, on the same
+          pool) is a tie. Where a job has no A/A estimate, and for DOM + setup, differences under
+          5%, and wall times whose fastest–slowest rounds overlap, count as even. Darker cells mean
+          a bigger difference (1.25×, 1.5×, 2×, 3×). A pair is not comparable when either side
+          failed, or the two sides ran different tests; the scorecard leaves it out, and its reason
+          is in the cell's tooltip and the project's details. A run without the isolation-off
+          baseline shows realmPool end-to-end, after the project pool: those rows include
           realmPool's own speedup. DOM + setup is environment setup plus DOM CPU time, not total
           runner CPU. Changes since the previous run are leads, not verdicts: a paired run compares
           the two native-dom builds on one machine.

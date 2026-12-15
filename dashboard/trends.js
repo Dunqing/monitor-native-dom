@@ -16,11 +16,31 @@ export const changeWords = {
 };
 const positive = (value) => Number.isFinite(value) && value > 0;
 
-/** Rows of the project-pool comparison for one kind of project. */
-export const viewOf = (kind) =>
-  kind === "browser"
+/**
+ * The comparison a project's trend follows. realmPool is native-dom's default pool, so a suite
+ * follows its like-for-like realmPool rows when the run has them, and otherwise the project pool
+ * (Jest suites have no realmPool). Browser projects follow the project pool: their realmPool rows
+ * are end-to-end, not a DOM comparison.
+ */
+export function leadGroup(rows, kind, project) {
+  if (kind === "browser") return "browser";
+  return rows.some((row) => row.group === "realm-matched" && row.project === project)
+    ? "realm-matched"
+    : "main";
+}
+
+/** How the changes table names the comparison a project follows. */
+export const poolNames = {
+  "realm-matched": "realmPool (default)",
+  main: "project pool",
+  browser: "browser"
+};
+
+/** Rows of one comparison group. */
+export const viewOf = (kind, group = kind === "browser" ? "browser" : "main") =>
+  group === "browser"
     ? (row) => row.group === "browser" && row.pool !== "realmPool"
-    : (row) => row.group === "main";
+    : (row) => row.group === group;
 
 export function ratioOf(row, metric) {
   if (!row || row.reasons?.length) return;
@@ -89,15 +109,24 @@ export function projectChange(beforeRows, afterRows, metric) {
 
 /** Every project's change since the previous full run, for wall time and peak memory. */
 export function runChanges(run, previous, kind) {
-  const inView = viewOf(kind);
-  const projects = [...new Set(run.rows.filter(inView).map((row) => row.project))].sort();
+  const leads = kind === "browser" ? ["browser"] : ["realm-matched", "main"];
+  const projects = [
+    ...new Set(
+      run.rows
+        .filter((row) => leads.some((group) => viewOf(kind, group)(row)))
+        .map((row) => row.project)
+    )
+  ].sort();
   return projects.map((project) => {
+    const group = leadGroup(run.rows, kind, project);
+    const inView = viewOf(kind, group);
     const pick = (source) => source.rows.filter((row) => inView(row) && row.project === project);
     const after = pick(run);
     const before = previous ? pick(previous) : [];
     return {
       project,
       kind,
+      group,
       metrics: Object.fromEntries(
         metrics.map(([metric]) => [metric, projectChange(before, after, metric)])
       )
@@ -105,9 +134,12 @@ export function runChanges(run, previous, kind) {
   });
 }
 
-/** One reference's ratio over runs, oldest first, with a break wherever runs can't compare. */
+/**
+ * One reference's ratio over runs, oldest first, with a break wherever runs can't compare. It
+ * follows the comparison the newest run leads with for the project.
+ */
 export function series(runsNewestFirst, kind, project, reference, metric) {
-  const inView = viewOf(kind);
+  const inView = viewOf(kind, leadGroup(runsNewestFirst[0]?.rows ?? [], kind, project));
   const points = [];
   let previous;
   for (const run of [...runsNewestFirst].reverse()) {
@@ -315,12 +347,11 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
   table.tHead.append(head);
   const tbody = create("tbody");
   const history = trendRuns(runs, run);
-  for (const { project, kind, metric, label, result } of flagged) {
+  for (const { project, kind, group, metric, label, result } of flagged) {
     const tr = create("tr", undefined, `change-${result.kind}`);
     const name = create("th", project);
     name.scope = "row";
-    name.append(create("span", kind === "browser" ? "browser" : label, "secondary"));
-    if (kind === "browser") name.lastChild.textContent = `browser · ${label}`;
+    name.append(create("span", `${poolNames[group]} · ${label}`, "secondary"));
     tr.append(name);
     const compared = result.changes.filter((c) => c.change !== undefined);
     const worst = compared.reduce((a, b) => (Math.abs(b.change) > Math.abs(a.change) ? b : a));
@@ -384,6 +415,8 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
         }
       });
       confirm.append(copy, " or ", link("run it in Actions", actions));
+      if (group === "realm-matched")
+        confirm.append(create("span", "Paired runs time the project pool.", "secondary"));
     }
     tr.append(confirm);
     tbody.append(tr);

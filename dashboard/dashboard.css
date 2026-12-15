@@ -617,6 +617,11 @@ tbody th {
   border-left: 1px solid var(--line);
   border-bottom: 0;
 }
+.matrix thead th.group .metric {
+  display: block;
+  font-weight: 500;
+  color: var(--muted);
+}
 .matrix thead th.group.is-e2e {
   color: var(--warn-ink);
 }
@@ -625,7 +630,12 @@ tbody th {
   color: var(--warn-ink);
 }
 .matrix thead th.ref {
+  padding-inline: 2px;
   font-weight: 500;
+}
+.matrix thead th.ref .sort {
+  padding-inline: 2px;
+  font-size: 11.5px;
 }
 .matrix th.ref.first,
 .matrix td.cell.first {
@@ -659,7 +669,7 @@ tbody th {
   background: var(--surface);
   text-align: left;
   padding: 6px 14px 6px 12px;
-  min-width: 11rem;
+  min-width: 10rem;
   border-right: 1px solid var(--line);
 }
 .matrix thead .sticky {
@@ -696,7 +706,7 @@ tbody th {
   filter: brightness(0.97);
 }
 .cell {
-  min-width: 5.6rem;
+  min-width: 4.9rem;
   text-align: center;
   font: 600 12px var(--mono);
   background: var(--surface);

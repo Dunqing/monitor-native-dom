@@ -4,6 +4,7 @@ const {
   projectChange,
   referenceChange,
   runChanges,
+  leadGroup,
   series,
   trendRuns,
   incomparable,
@@ -112,5 +113,41 @@ describe("day-to-day change", () => {
     expect(pairedCommand("query", "aaa", "bbb")).toBe(
       "gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main -f ref=bbb -f baseline=aaa -f suites=suite:query"
     );
+  });
+
+  it("follows realmPool, the default pool, where a suite has it, and the project pool otherwise", () => {
+    const realm = (r: ReturnType<typeof row>) => ({
+      ...r,
+      group: "realm-matched",
+      pool: "realmPool"
+    });
+    const jest = (r: ReturnType<typeof row>) => ({ ...r, project: "mantine", pool: "jest" });
+    // realmPool moved 15% slower; the project pool did not move.
+    const before = {
+      number: 1,
+      nativeCommit: "a",
+      rows: [row("jsdom", 100, 200), realm(row("jsdom", 50, 200)), jest(row("jsdom", 100, 200))]
+    };
+    const after = {
+      number: 2,
+      nativeCommit: "b",
+      rows: [row("jsdom", 100, 200), realm(row("jsdom", 57.5, 200)), jest(row("jsdom", 115, 200))]
+    };
+    expect(leadGroup(after.rows, "suite", "query")).toBe("realm-matched");
+    expect(leadGroup(after.rows, "suite", "mantine")).toBe("main");
+    expect(leadGroup(after.rows, "browser", "query")).toBe("browser");
+    const changes = runChanges(after, before, "suite");
+    expect(
+      changes.map(({ project, group }: { project: string; group: string }) => [project, group])
+    ).toEqual([
+      ["mantine", "main"],
+      ["query", "realm-matched"]
+    ]);
+    expect(
+      changes.map((change: { metrics: { wallMs: { kind: string } } }) => change.metrics.wallMs.kind)
+    ).toEqual(["slower", "slower"]);
+    // The sparkline follows the same rows: realmPool's ratio, 200 / 57.5.
+    const points = series([after, before], "suite", "query", "jsdom", "wallMs");
+    expect(points.at(-1).ratio).toBeCloseTo(200 / 57.5);
   });
 });

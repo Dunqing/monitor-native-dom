@@ -35,13 +35,17 @@ and the report artifacts carry no output either.
 
 ### Reading the results
 
-| Comparison             | What runs                                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| Project pool / Jest    | native-dom, happy-dom and/or jsdom on the project's worker settings                         |
-| `realmPool` matched    | native-dom on `realmPool` versus happy-dom and jsdom with isolation off                     |
-| `realmPool` end-to-end | native-dom with worker reuse versus the reference in its project pool; not a DOM comparison |
-| Browser mode           | native-dom on `threads` or `realmPool` versus Playwright Chromium                           |
-| Matched `vmForks`      | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites         |
+| Comparison                       | What runs                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| `realmPool` (default)            | native-dom on `realmPool` versus happy-dom and jsdom with isolation off                     |
+| Project pool / Jest              | native-dom, happy-dom and/or jsdom on the project's worker settings                         |
+| `realmPool` (default) end-to-end | native-dom with worker reuse versus the reference in its project pool; not a DOM comparison |
+| Browser mode                     | native-dom on `threads` or `realmPool` versus Playwright Chromium                           |
+| Matched `vmForks`                | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites         |
+
+`realmPool` is native-dom's default Vitest pool, so the dashboard leads with it: the scorecard,
+the tables and the day-to-day trends use the `realmPool` (default) comparison wherever a suite has
+it, and the project pool for Jest suites and runs without the isolation-off baseline.
 
 The harness adapts the upstream commands and applies the same exclusions to each side. The
 [benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
@@ -56,11 +60,11 @@ Actions job passes.
   "happy-dom 1.23× slower". A sorted chart above the table plots each reference ÷ native-dom on a
   log scale. A ratio inside the job's A/A noise is a tie; without an A/A estimate, differences
   under 5%, and wall times whose fastest and slowest rounds overlap, count as even. The
-  `realmPool` headline uses the matched baseline; end-to-end rows get none. See the
+  `realmPool` headline uses the isolation-off baseline; end-to-end rows get none. See the
   [round plan](benchmarks/benchmark-plan.json); a single round does not establish repeatability.
 - **Peak memory** is the median peak PSS of the process tree on Linux. `realmPool` can run faster
-  and use more peak memory. The A/A control compares two installs of the same build in the project
-  pool, not two native-dom revisions.
+  and use more peak memory. The A/A control compares two installs of the same build, not two
+  native-dom revisions; the project pool and `realmPool` each have their own (`aa` and `realm-aa`).
 - **DOM CPU + setup** is not total runner CPU. Profiles are collected after timing; an invalid
   profile suppresses the CPU comparison, not an otherwise valid wall-time comparison.
 
@@ -68,16 +72,15 @@ Actions job passes.
 pool's own speedup. The matched rows run happy-dom and jsdom with `--no-isolate` on the same job
 (`isolateOffBaseline` in the round plan) and check from the reporter that every side's DOM files
 ran without isolation. They are closer, not identical: realmPool still starts each file in a fresh
-realm. A failure in these extra pools (`realmPool`, isolation off, vm pools) marks their rows not
-comparable but does not fail the Actions job; a failure in the project pool, the A/A control or
-Chromium does.
+realm. Any failing side fails the Actions job, except the optional vm pools, whose failures only
+mark their rows not comparable.
 
 Every side skips the same tests, so a row covers only part of a suite. The summary's "Left out on
 every side" table and the feed's `excluded` counts split them into tests native-dom fails, tests a
 reference fails, the benchmark-only skip list, excluded files, and failures that run in place.
 
 The job's A/A spread (largest |log ratio| between two installs of one build in any round) is the
-noise band for every row of that job. A ratio inside it is a tie (`tie` in the feed, "within A/A
+noise band for the rows of that pool: `aa` for the project pool, `realm-aa` for `realmPool`. A ratio inside it is a tie (`tie` in the feed, "within A/A
 noise" in the summary). Rows with one round or no A/A estimate are `indicative`. The feed records
 happy-dom's, jsdom's and Chromium's versions (`other.domVersion`); a version that changes between
 rounds invalidates the row.

@@ -58,11 +58,21 @@ describe("benchmark", () => {
     expect(rotated(["a", "b", "c"], 3)).toEqual(["c", "a", "b"]);
   });
 
-  it("fails the job for the project pool, the A/A control and Chromium, not the extra pools", () => {
-    for (const side of ["main", "aa", "happy-dom", "jsdom", "chromium"]) {
+  it("fails the job for every side but the optional vm pools", () => {
+    for (const side of [
+      "main",
+      "aa",
+      "happy-dom",
+      "jsdom",
+      "chromium",
+      "realm",
+      "realm-aa",
+      "noisolate-happy-dom",
+      "noisolate-jsdom"
+    ]) {
       expect(failsJob(side)).toBe(true);
     }
-    for (const side of ["realm", "noisolate-happy-dom", "noisolate-jsdom", "vm-native-dom"]) {
+    for (const side of ["vm-native-dom", "vm-happy-dom", "vm-jsdom"]) {
       expect(failsJob(side)).toBe(false);
     }
   });
@@ -105,6 +115,7 @@ describe("suite schedule", () => {
       "jsdom",
       "aa",
       "realm",
+      "realm-aa",
       "noisolate-happy-dom",
       "noisolate-jsdom",
       "vm-native-dom",
@@ -120,7 +131,7 @@ describe("suite schedule", () => {
       );
       expect(args).toContain("--runner-arg=--no-cache");
       expect(args.includes("--pool=vmForks")).toBe(side.startsWith("vm-"));
-      expect(args.includes("--env=ND_COMPARE_POOL=realm")).toBe(side === "realm");
+      expect(args.includes("--env=ND_COMPARE_POOL=realm")).toBe(side.startsWith("realm"));
       expect(args.includes("--runner-arg=--no-isolate")).toBe(side.startsWith("noisolate-"));
       const cache = args.find((arg) => arg.startsWith("--runner-arg=--fsModuleCachePath="));
       expect(cache).toBeDefined();
@@ -128,7 +139,7 @@ describe("suite schedule", () => {
     }
     expect(caches.size).toBe(sides.length);
     expect(existsSync(jsdomVmVitestEnvironment)).toBe(true);
-    expect(schedule("reka-ui-core").sides).toHaveLength(7);
+    expect(schedule("reka-ui-core").sides).toHaveLength(8);
     expect(schedule("n8n").sides.map((item) => item.side)).not.toContain("noisolate-jsdom");
   });
 
@@ -166,13 +177,14 @@ describe("benchmark-summary", () => {
     const entry = `${browser ? "browser" : "suite"}-${name}`;
     const sides = (
       browser
-        ? ["main", "aa", "realm", "chromium"]
+        ? ["main", "aa", "realm", "realm-aa", "chromium"]
         : runner === "jest"
           ? ["main", "aa", "happy-dom"]
           : [
               "main",
               "aa",
               "realm",
+              "realm-aa",
               "happy-dom",
               "noisolate-happy-dom",
               "vm-native-dom",
@@ -194,15 +206,23 @@ describe("benchmark-summary", () => {
       save("plan", { runner, rounds, warmup: true, separateProfiles: true, sides });
     const write = (side: string, round: number, overrides = {}, profile = {}) => {
       const { dom } = sides.find((item) => item.side === side)!;
-      const pool =
-        side === "realm"
-          ? "native-dom-vm-forks"
-          : side.startsWith("vm-")
-            ? "vmForks"
-            : browser
-              ? "threads"
-              : "forks";
-      const scale = dom !== "native-dom" ? 2 : side === "aa" ? 1.1 : side === "realm" ? 0.5 : 1;
+      const pool = side.startsWith("realm")
+        ? "native-dom-vm-forks"
+        : side.startsWith("vm-")
+          ? "vmForks"
+          : browser
+            ? "threads"
+            : "forks";
+      const scale =
+        dom !== "native-dom"
+          ? 2
+          : side === "aa"
+            ? 1.1
+            : side === "realm"
+              ? 0.5
+              : side === "realm-aa"
+                ? 0.55
+                : 1;
       const wallMs = [99000, 1000, 3000][round] * scale;
       const run = {
         wallMs,
@@ -215,7 +235,7 @@ describe("benchmark-summary", () => {
                 digest: "abc",
                 count: 10,
                 pools: [pool],
-                domIsolate: [side !== "realm" && !side.startsWith("noisolate-")]
+                domIsolate: [!side.startsWith("realm") && !side.startsWith("noisolate-")]
               },
         domVersion: dom === "happy-dom" ? "20.9.0" : dom === "chromium" ? "143.0" : "0.1.0",
         peakPssMB: wallMs / 10,
@@ -296,7 +316,9 @@ describe("benchmark-summary", () => {
     expect(row("forks")).toContain("10 / 10 | 1.00–3.00 / 2.00–6.00");
     expect(row("forks")).toContain("10.0%, 10.0%");
     expect(row("realmPool")).toContain("4.00x");
-    expect(row("realmPool")).not.toContain("10.0%");
+    // realmPool rows use realmPool's own A/A control.
+    expect(row("realmPool")).toContain("10.0%, 10.0%");
+    expect(summarize(dir)[0].sides["realm-aa"]["native-dom"]).toMatchObject({ wallMs: 1100 });
   });
 
   it("shows each finished project independently and keeps its results in the final summary", () => {
@@ -308,7 +330,10 @@ describe("benchmark-summary", () => {
     expect(combined).toContain("## Benchmarks");
     expect(combined).toContain("preact (realmPool, end-to-end) | chromium");
     const [overview, details] = report.split("<details>");
-    expect(overview).toContain("2.00 s | 4.00 s | 2.00x | OK");
+    // realmPool, native-dom's default pool, leads.
+    expect(overview).toContain("### realmPool (default) vs references with isolation off");
+    expect(overview).toContain("1.00 s | 4.00 s | 4.00x | OK");
+    expect(report).toContain("2.00 s | 4.00 s | 2.00x | OK");
     expect(overview).not.toContain("Peak PSS");
     expect(details).toContain("Peak PSS");
     for (const line of report.split("\n").filter((line) => line.startsWith("| "))) {
@@ -542,7 +567,11 @@ describe("benchmark-summary", () => {
       { id: "suite-tanstack-react-query", name: "tanstack-react-query", kind: "suite" as const }
     ];
     const rows = (dir: string) => dashboardRun(summarize(dir), matrix, meta).rows;
-    const [main, matched, , realm] = rows(dir);
+    const all = rows(dir);
+    const [main, matched, realm] = ["main", "realm-matched", "realm"].map((group) =>
+      all.find((row) => row.group === group)!
+    );
+    expect(all[0].group).toBe("realm-matched");
     expect(main).toMatchObject({
       group: "main",
       baseline: "project pool",
@@ -565,10 +594,11 @@ describe("benchmark-summary", () => {
         wallMs: [0, 1050, 3150][round],
         peakPssMB: [0, 105, 315][round]
       });
-    expect(rows(dir)[0].tie).toEqual({ wallMs: true, peakPssMB: true });
+    const mainRow = () => rows(dir).find((row) => row.group === "main")!;
+    expect(mainRow().tie).toEqual({ wallMs: true, peakPssMB: true });
     expect(markdown(summarize(dir))).toContain("1.05x | within A/A noise");
     write("happy-dom", 2, { domVersion: "20.10.0" });
-    expect(rows(dir)[0].reasons).toContain("DOM version changed");
+    expect(mainRow().reasons).toContain("DOM version changed");
   });
 
   it("marks a single round as indicative", () => {
@@ -578,6 +608,7 @@ describe("benchmark-summary", () => {
     for (const side of [
       "aa",
       "realm",
+      "realm-aa",
       "happy-dom",
       "noisolate-happy-dom",
       "vm-native-dom",
