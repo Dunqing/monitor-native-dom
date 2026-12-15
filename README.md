@@ -5,6 +5,79 @@ Runs pinned third-party test suites on [native-dom](https://github.com/Dunqing/n
 [Benchmark runs](https://github.com/Dunqing/monitor-native-dom/actions/workflows/benchmark.yml) ·
 [Compatibility runs](https://github.com/Dunqing/monitor-native-dom/actions/workflows/compatibility.yml)
 
+## Checking a native-dom change
+
+For native-dom contributors and agents. Check a branch here in GitHub Actions rather than on your
+machine: each suite runs in its own job in parallel, the build is shared, and the run's link is
+a result anyone can open. Push the branch to `Dunqing/native-dom` first; the run resolves the ref
+to a commit when it starts and prints both in its summary. Dispatching needs `gh` signed in with
+write access to this repository.
+
+| Question                                                     | Run                                                                                 |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Does my branch break or fix tests that real suites observe?  | [Compatibility](#compatibility-in-actions) on the suites it reaches                 |
+| Is my branch faster or slower than main?                     | Benchmark with `baseline=main`: an [experiment](#experiments-a-branch-against-main) |
+| How does native-dom compare with happy-dom, jsdom, Chromium? | Benchmark without `baseline`; the daily run already covers `main`                   |
+| Does it change spec-defined behavior (WPT)?                  | native-dom's own WPT workflow, not this repository (see below)                      |
+
+```sh
+# Pass counts: one job per suite or browser-mode project, on Node 24.
+gh workflow run compatibility.yml -R Dunqing/monitor-native-dom --ref main \
+  -f ref=<branch> -f suites='suite:vueuse,browser:vueuse'
+
+# Timing: <branch> against main on the same runner, rotated over five timed rounds.
+gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
+  -f ref=<branch> -f baseline=main -f suites='suite:tanstack-react-query,suite:lexical'
+```
+
+`--ref main` is the monitor's workflow branch; leave it at `main`. `-f ref=` is the native-dom
+branch, tag or commit. Pick the suites the change can reach (`pnpm -s compatibility:matrix all`
+lists them); `suites=all` runs all 31 entries for Compatibility, including the large apps, and
+TanStack React Query and Lexical for an experiment. Changes to `requestAnimationFrame`, microtask
+checkpoints, timers, or observer and scroll steps also run `suite:element-plus`.
+
+**Watch the run.** `gh workflow run` prints no run id, so take the newest dispatch of the
+workflow:
+
+```sh
+run=$(gh run list -R Dunqing/monitor-native-dom -w compatibility.yml -e workflow_dispatch \
+  -u "$(gh api user --jq .login)" -L 1 --json databaseId --jq '.[0].databaseId')
+gh run watch "$run" -R Dunqing/monitor-native-dom --exit-status   # non-zero if a job failed
+gh run view "$run" -R Dunqing/monitor-native-dom --web            # the summary page
+```
+
+With only the REST API, as in an agent session that refuses `gh run`, poll
+`gh api 'repos/Dunqing/monitor-native-dom/actions/workflows/compatibility.yml/runs?event=workflow_dispatch&per_page=1' --jq '.workflow_runs[0] | {id, status, conclusion, html_url}'`
+about once a minute. Building native-dom comes first and takes several minutes on a cold cache.
+
+**Read the result.**
+
+- **Compatibility**: the run's summary has one row per entry: status, exit code, passed, failed,
+  skipped and total tests, and wall time. A failing job fails the run. The Summary job's log
+  prints the same table, for a reader without the web page. The failing tests' names are in each job's `results-<kind>-<name>` artifact, with its JSON report
+  and the suite's log, test output included:
+  `gh run download "$run" -R Dunqing/monitor-native-dom -p 'results-*'`.
+- **Experiment**: the run's summary gives each project's change in wall time and peak memory per
+  pool, as faster, slower or within noise, and the `benchmark-experiment` artifact holds the same
+  as JSON. A run dispatched from monitor `main` also appears on the
+  [dashboard](https://monitor-native-dom.void.app/) under Experiments, with the branch name and
+  both commits, which are public.
+- A failure that also fails on `main` isn't yours: compare with the latest daily run or the
+  [known failures](benchmarks/realworld-known-failures). A new failure is either a native-dom bug
+  or native-dom matching Chromium where the test expects jsdom; record which (see
+  [Known failures](#known-failures)).
+
+**Still run locally** when you iterate on one failing test (`pnpm compatibility
+--native-dom=/path/to/native-dom --no-build --suites=<one>`, see [Running it locally](#running-it-locally)),
+need a debugger or a profile, or change this harness itself. Use Actions for the before-push
+check and for any number you report: give the run link with the commit it measured.
+
+**WPT** runs in native-dom's private repository, not here: its source and the build's logs stay
+private there. `gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch>` runs the whole
+selection as parallel shards and checks the merged run against `tests/compat/wpt`'s
+classifications; add `-f folders=dom/nodes,dom/events` to run some folders. See native-dom's
+`tests/compat/wpt/README.md`.
+
 ## Benchmarking in Actions
 
 [Benchmark](.github/workflows/benchmark.yml) measures wall time, peak memory, and DOM CPU plus

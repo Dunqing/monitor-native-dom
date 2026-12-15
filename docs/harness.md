@@ -1,6 +1,6 @@
 # Real-world harness
 
-How the harness runs real-world suites and browser-mode projects on native-dom, and compares it with happy-dom and jsdom. The [README](../README.md) covers getting started and CI.
+How the harness runs real-world suites and browser-mode projects on native-dom, and compares it with happy-dom and jsdom. The [README](../README.md) covers getting started and CI. To check a native-dom branch before pushing it, run the workflows in Actions instead ([Checking a native-dom change](../README.md#checking-a-native-dom-change)); run locally to iterate on one suite, debug or profile, or change the harness.
 
 ## Root
 
