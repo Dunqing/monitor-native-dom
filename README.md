@@ -130,7 +130,7 @@ it, and the project pool for Jest suites and runs without the isolation-off base
 
 The harness adapts the upstream commands and applies the same exclusions to each side. The
 [benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
-happy-dom serialization (Lexical and Directus) or use `<select>` iteration that happy-dom lacks
+happy-dom serialization (Lexical) or use `<select>` iteration that happy-dom lacks
 (Svelte), and tests that fail in happy-dom or jsdom only with isolation off, the matched
 `realmPool` reference, because they depend on state from earlier files (GitButler, Svelte, Tiptap, VueUse and tldraw
 editor). TanStack Lit Query runs no isolation-off baseline: each file defines the same custom

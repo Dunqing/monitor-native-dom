@@ -147,6 +147,16 @@
         "selection state > updates when the selection changes",
         "zoomToFit prop applies a non-default scale"
       ]
+    },
+    {
+      "reason": "Chromium-correct: an inline style attribute created by a CSSOM write (el.style.*, style.cssText; Vue's patchStyle, ProseMirror/TipTap renderHTML here) serializes after the attributes set before its first read, as in Chromium 158 (Element::SynchronizeAttribute; native-dom 430af58); the snapshots/expectations assert jsdom's eager attribute order. Triaged on native-dom 83096b1 (t635)",
+      "tests": [
+        "should hide items not matching search value > object items",
+        "should hide items not matching search value > string items",
+        "keepInlineStyles on: style attribute > link survives round-trip unchanged",
+        "round-trip: div with inline content becomes a paragraph > keeps dir and alignment",
+        "legacy attributes > works together with inline styles"
+      ]
     }
   ]
 }
