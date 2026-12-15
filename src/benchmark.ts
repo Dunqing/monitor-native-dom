@@ -295,14 +295,33 @@ function browserRunOf(file: string): { exitCode?: number | null; failedTests?: s
  * own failures don't stop it; one that failed with no test named does.
  */
 export function stopsJob(failures: { side: string; dom: string; failedTests?: string[] }[]) {
+  return nativeOnlyFailures(failures) !== undefined;
+}
+
+/**
+ * The tests native-dom failed that Chromium passed in the same round, sorted;
+ * undefined when no native-dom failure stops the job. A failure with no test
+ * named counts, with nothing to list.
+ */
+export function nativeOnlyFailures(
+  failures: { side: string; dom: string; failedTests?: string[] }[]
+): string[] | undefined {
   const chromium = failures.find((failure) => failure.dom === "chromium");
   const reference = new Set(chromium?.failedTests ?? []);
-  return failures.some(
+  const stopping = failures.filter(
     (failure) =>
       failure.dom === "native-dom" &&
       failsJob(failure.side) &&
       (!failure.failedTests?.length || failure.failedTests.some((test) => !reference.has(test)))
   );
+  if (stopping.length === 0) return undefined;
+  return [
+    ...new Set(
+      stopping.flatMap((failure) =>
+        (failure.failedTests ?? []).filter((test) => !reference.has(test))
+      )
+    )
+  ].sort();
 }
 
 function benchmark(options: ReturnType<typeof parse>) {
@@ -394,10 +413,16 @@ function benchmark(options: ReturnType<typeof parse>) {
     // the rounds left out. A reference DOM's failure still fails the job but
     // doesn't stop it: it marks only that reference's rows, and the others
     // still publish.
-    if (stopsJob(failures)) {
+    const nativeOnly = nativeOnlyFailures(failures);
+    if (nativeOnly) {
       if (round < rounds)
         console.log(
           `${entry}: native-dom failed in this round; stopping before the remaining rounds`
+        );
+      // Browser runs keep their output in the log file only: name what Chromium passed.
+      if (options.project && nativeOnly.length > 0)
+        console.log(
+          `Failed on native-dom, passed on Chromium:\n${nativeOnly.map((test) => `  ${test}`).join("\n")}`
         );
       return;
     }
