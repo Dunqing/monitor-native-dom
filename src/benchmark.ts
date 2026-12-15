@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { splitOption } from "./cli.js";
+import { parseShard, type Shard } from "./realworld-shard.js";
 import { projectRoot } from "./realworld-native-dom.js";
 import { suiteRunner } from "./realworld-runners.js";
 import { suites } from "./realworld-suites.js";
@@ -21,6 +22,11 @@ export interface PlanEntry {
    * isolation off and reuses workers) has a matched reference besides the project pool.
    */
   isolateOffBaseline: boolean;
+  /**
+   * Split the suite's test files into this many parts, each measured in its own job on every
+   * side and merged afterwards (benchmark-merge.ts). Split suites leave own cost out.
+   */
+  shards?: number;
 }
 
 interface Plan {
@@ -61,6 +67,8 @@ export function parse(args: string[]) {
     saveProfiles?: string;
     aaOwnCost?: boolean;
     vmForks?: boolean;
+    /** One part of a suite the plan splits: its test files' i-th of n parts. */
+    shard?: Shard;
   } = {};
   for (const arg of args) {
     if (arg === "--") continue;
@@ -102,6 +110,9 @@ export function parse(args: string[]) {
       case "--save-profiles":
         parsed.saveProfiles = resolve(value);
         break;
+      case "--shard":
+        parsed.shard = parseShard(value);
+        break;
       default:
         throw new Error(`Unknown argument: ${arg}`);
     }
@@ -113,6 +124,7 @@ export function parse(args: string[]) {
     throw new Error("benchmark: --main, --aa and --out are required");
   }
   if (parsed.main === parsed.aa) throw new Error("benchmark: use separate main and A/A installs");
+  if (parsed.shard && !parsed.suite) throw new Error("benchmark: --shard is for suites only");
   for (const [key, minimum] of [
     ["rounds", 1],
     ["ownCostRuns", 0]
@@ -164,9 +176,11 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   if (!suite) throw new Error(`benchmark: no suite ${name}`);
   const planned = suitePlan(readPlan(), name);
   const rounds = options.rounds ?? planned?.rounds ?? 1;
-  const ownCostRuns =
-    options.ownCostRuns ??
-    (options.skipDeferredProfiles && planned?.profileOnDemand ? 0 : (planned?.ownCostRuns ?? 0));
+  // A part's profiles would cover only its files: split suites leave own cost out.
+  const ownCostRuns = options.shard
+    ? 0
+    : (options.ownCostRuns ??
+      (options.skipDeferredProfiles && planned?.profileOnDemand ? 0 : (planned?.ownCostRuns ?? 0)));
   const aaOwnCost = options.aaOwnCost ?? planned?.aaOwnCost ?? false;
   const doms = comparedDoms.filter((dom) => suite.commands[dom]);
   if (doms.length < 2) throw new Error(`benchmark: ${name} runs on ${doms.join(", ")} only`);
@@ -195,6 +209,7 @@ export function suiteSides(options: ReturnType<typeof parse>) {
         ...(vm ? ["--pool=vmForks"] : []),
         ...(isolateOff ? ["--runner-arg=--no-isolate"] : []),
         ...(side === "realm" || side === "realm-aa" ? ["--env=ND_COMPARE_POOL=realm"] : []),
+        ...(options.shard ? [`--shard=${options.shard.index}/${options.shard.count}`] : []),
         "--warmup=0"
       ]
     };
@@ -212,7 +227,13 @@ export function suiteSides(options: ReturnType<typeof parse>) {
       );
     if (options.vmForks) sides.push(...doms.map((dom) => participant(`vm-${dom}`, dom, true)));
   }
-  return { rounds, warmup: planned?.warmup ?? true, sides, runner: runner.name };
+  return {
+    rounds,
+    warmup: planned?.warmup ?? true,
+    sides,
+    runner: runner.name,
+    shard: options.shard
+  };
 }
 
 function browserSides(options: ReturnType<typeof parse>) {
@@ -246,6 +267,10 @@ export type BenchmarkPlan = {
   rounds: number;
   warmup: boolean;
   sides: { side: string; dom: string; ownCostRuns: number }[];
+  /** A part's plan: which of the suite's parts it measured. */
+  shard?: Shard;
+  /** A merged plan: how many parts it combines. */
+  shards?: number;
 };
 
 // Flamegraphs need one profiled run per DOM of the project-pool comparison: the first round's.
@@ -256,9 +281,9 @@ export function saveProfilesArgs(root: string | undefined, side: string, round: 
 
 function benchmark(options: ReturnType<typeof parse>) {
   const entry = options.suite ? `suite-${options.suite}` : `browser-${options.project}`;
-  const { rounds, warmup, sides, runner } = options.suite
+  const { rounds, warmup, sides, runner, shard } = options.suite
     ? suiteSides(options)
-    : browserSides(options);
+    : { ...browserSides(options), shard: undefined };
   if (
     readdirSync(options.out).some((file) => file.startsWith(`${entry}-`) && file.endsWith(".json"))
   ) {
@@ -285,7 +310,8 @@ function benchmark(options: ReturnType<typeof parse>) {
       .digest("hex"),
     rounds,
     warmup,
-    sides: sides.map(({ side, dom, ownCostRuns }) => ({ side, dom, ownCostRuns }))
+    sides: sides.map(({ side, dom, ownCostRuns }) => ({ side, dom, ownCostRuns })),
+    ...(shard ? { shard } : {})
   };
   writeFileSync(join(options.out, `${entry}-plan.json`), JSON.stringify(plan));
   const profiles: {
