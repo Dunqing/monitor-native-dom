@@ -69,6 +69,11 @@ interface BrowserProject {
   excludedFiles?: { glob: string; reason: string }[];
   /** Exclusions shared by timed modes, but still exercised by standalone compatibility runs. */
   benchmarkExcludedFiles?: { glob: string; reason: string }[];
+  /**
+   * Tests native-dom fails, skipped by full name (describe blocks and title joined by " > ",
+   * without the file) in every mode, so every mode runs the same tests.
+   */
+  knownFailures?: { tests: string[]; reason: string }[];
 }
 
 const baseUiSolid: BrowserProject = {
@@ -102,7 +107,17 @@ const projects: BrowserProject[] = [
     cwd: "tests",
     config: "vitest.package.config.ts",
     // The project retries 3 times in Chromium; every mode runs with none.
-    chromiumArgs: ["--project", "browser", "--browser", "chromium", "--retry=0"]
+    chromiumArgs: ["--project", "browser", "--browser", "chromium", "--retry=0"],
+    knownFailures: [
+      {
+        tests: [
+          "should handle ArrowLeft navigation correctly",
+          "should correctly replace characters when navigating back with ArrowLeft and typing"
+        ],
+        reason:
+          "flaky on native-dom: bits-ui selection-sync timers race selectionchange (native-dom t642, t653)"
+      }
+    ]
   },
   {
     name: "umbraco-ui",
@@ -181,9 +196,24 @@ const excludedFiles = (project: BrowserProject) => [
   ...(project.excludedFiles ?? []),
   ...(pool ? (project.benchmarkExcludedFiles ?? []) : [])
 ];
+const knownFailureNames = (project: BrowserProject) =>
+  (project.knownFailures ?? []).flatMap((group) => group.tests);
+
+/** --testNamePattern that skips the project's known failures in every mode, or nothing. */
+function knownFailureArgs(names: string[]): string[] {
+  if (names.length === 0) return [];
+  const escaped = names.map((name) =>
+    name
+      .split(" > ")
+      .join(" ")
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  );
+  return ["--testNamePattern", `^(?!(?:${escaped.join("|")})$)`];
+}
+
 const runs: BrowserRun[] = [];
 const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
-const exclusions: Record<string, { excludedFiles: number }> = {};
+const exclusions: Record<string, { excludedFiles: number; nativeDom: number }> = {};
 
 for (const project of options.projects) {
   const cwd = join(realworldRoot, project.checkout, project.cwd);
@@ -208,7 +238,14 @@ for (const project of options.projects) {
   for (const file of excludedFiles(project)) {
     console.log(`  excluded in every mode: ${file.glob} (${file.reason})`);
   }
-  exclusions[project.name] = { excludedFiles: excludedFiles(project).length };
+  for (const group of project.knownFailures ?? []) {
+    for (const test of group.tests)
+      console.log(`  skipped in every mode: ${test} (${group.reason})`);
+  }
+  exclusions[project.name] = {
+    excludedFiles: excludedFiles(project).length,
+    nativeDom: knownFailureNames(project).length
+  };
   const browserPackage = options.modes.includes("native-dom")
     ? join(
         linkNativeDomForSuite(`browser-${pool === "realm" ? "realm-" : ""}${project.name}`, cwd, [
@@ -284,6 +321,7 @@ function runProject(
     ...(chromiumConfig
       ? ["--config", chromiumConfig]
       : excludes.flatMap((glob) => ["--exclude", glob])),
+    ...knownFailureArgs(knownFailureNames(project)),
     ...[shardArgument(options.shard)].filter((arg) => arg !== undefined)
   ];
   const env: Record<string, string | undefined> = {

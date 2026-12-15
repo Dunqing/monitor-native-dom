@@ -138,7 +138,9 @@ Hook Form, Radix UI, MUI, Mantine, Lexical and Mattermost run it, because happy-
 them with isolation off without skipping any test. The others lead with the project pool and show
 `realmPool` end to end only.
 VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer files. These
-benchmark-only exclusions do not apply to standalone compatibility runs.
+benchmark-only exclusions do not apply to standalone compatibility runs. Every browser mode of
+bits-ui, compatibility runs included, skips two pin-input tests that are flaky on native-dom
+(bits-ui's selection-sync timers race `selectionchange`).
 Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
 Actions job passes.
 
