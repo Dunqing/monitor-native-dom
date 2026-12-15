@@ -398,7 +398,7 @@ function issues(native: Measure | undefined, other: Measure | undefined, samePoo
 // realmPool is native-dom's default pool, so its like-for-like comparison comes first.
 export const comparisonGroups = [
   ["realm-matched", "realmPool (default) vs references with isolation off"],
-  ["main", "Project pool / Jest"],
+  ["main", "Project pool"],
   ["vm", "Matched vmForks"],
   ["realm", "End-to-end: realmPool (default) vs project pool (not a DOM comparison)"],
   ["browser", "Browser mode vs Chromium"]

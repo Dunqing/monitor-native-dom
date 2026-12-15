@@ -103,11 +103,6 @@ const shortReason = (reason) =>
       : "n/c";
 // Differences under 5% are called even, as are wall times whose round ranges overlap.
 export const evenBand = 1.05;
-const date = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Singapore"
-});
 const shortDate = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
