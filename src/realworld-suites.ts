@@ -1153,6 +1153,11 @@ export const suites: Suite[] = [
           "Icon.vue's unawaited import('./node-icons') settles after the file's module runner closes on vm pools (realmPool): 2 unhandled errors, \"Vite module runner has been closed\"; excluded everywhere so every side runs the same tests"
       },
       {
+        glob: "src/experiments/workflowPreviewsAboveAssistant/components/WorkflowPreviewsAboveAssistant.test.ts",
+        reason:
+          "the same unawaited import('./node-icons') in Icon.vue: with a cold module cache it can outlast the file, and on vm pools (realmPool) each waiting icon then rejects after teardown (up to 34 unhandled errors, \"Vite module runner has been closed\"; native-dom t666); excluded everywhere so every side runs the same tests"
+      },
+      {
         glob: "src/features/ai/assistant/assistant.store.test.ts",
         reason:
           "spies on chatWithAssistant without a mock, so a real fetch to localhost:3000 is refused after the file's teardown on vm pools (realmPool), in some runs: up to 3 unhandled errors; excluded everywhere so every side runs the same tests"
