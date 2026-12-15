@@ -71,6 +71,15 @@ describe("colored test failures", () => {
     expect(failedVitestTests(line)).toEqual(["src/a.test.ts > menu > opens"]);
   });
 
+  it("names a file that failed to load", () => {
+    const output = [
+      " FAIL  |unit| src/b.test.ts [ src/b.test.ts ]",
+      "SyntaxError: Unexpected token",
+      " FAIL  src/a.test.ts > menu > opens"
+    ].join("\n");
+    expect(failedVitestTests(output)).toEqual(["src/b.test.ts", "src/a.test.ts > menu > opens"]);
+  });
+
   it("keeps the file and test name from a colored Jest failure", () => {
     const output = "\u001b[7mFAIL\u001b[27m src/a.test.ts\n  \u001b[31m●\u001b[39m menu › opens";
     expect(failedJestTests(output)).toEqual(["src/a.test.ts > menu > opens"]);
