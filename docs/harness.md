@@ -80,9 +80,9 @@ Each run sets `NATIVE_DOM_REALWORLD_DOM` (`native-dom`, `happy-dom`, or `jsdom`)
 `src/realworld-usage-hook.mjs` counts the DOM, CSSOM and HTML members a suite calls on native-dom, for research into which gaps the suites depend on. It is off unless preloaded:
 
 ```sh
-pnpm bench:real:raw -- --suite=ariakit --dom=native-dom --runs=1 --warmup=0 \
+pnpm bench:real:raw -- --suite=lexical --dom=native-dom --runs=1 --warmup=0 \
   --env=NODE_OPTIONS=--import=$PWD/src/realworld-usage-hook.mjs \
-  --env=NATIVE_DOM_USAGE_DIR=/tmp/usage/ariakit
+  --env=NATIVE_DOM_USAGE_DIR=/tmp/usage/lexical
 ```
 
 When a process loads `@native-dom/runtime`, a module load hook hands the runtime's exports to `src/realworld-usage-shim.mjs`, which wraps every method and accessor on their prototypes (and on the interfaces a window exposes) with a counter. Each worker writes `usage-<pid>-<thread>.json` to `NATIVE_DOM_USAGE_DIR` as it goes and when its window closes: calls per member, the number of windows (about one per test file) that used it, the exceptions each member threw, and the arguments of a few members (selectors, event types, tag names, style properties, `getComputedStyle` pseudo-elements, `focus` and `scrollIntoView` options). With `NATIVE_DOM_USAGE_CHROMIUM` naming a JSON list of Chromium's interfaces and members, a Proxy at the top of each runtime prototype chain also counts lookups and `in` checks of members Chromium has and native-dom lacks; it returns what `Object.prototype` would, so feature detection behaves as before. Underscored internals are left alone, and runtime code that calls public members counts too. The wrappers slow the suite down, so don't time a usage run. native-dom's research branch has the aggregation scripts and the Chromium list (`research/browser-mode/data/2026-11-30-usage-gaps/`).
@@ -212,25 +212,23 @@ pnpm bench:real:setup element-plus reka-ui
 
 Their `knownFailures` list native-dom's and happy-dom's failures at those commits; jsdom passes every test. `element-plus` also excludes the select and autocomplete test files, which pin happy-dom in a docblock and would run it under every label, and, in runs that include happy-dom, the avatar and image test files, whose image mock fails in an `afterAll` hook on happy-dom.
 
-## MUI, Lexical, VueUse, Ariakit and Mantine
+## MUI, Lexical, VueUse and Mantine
 
 These suites are in the extended tier. Each is pinned to a commit, installed with its own lockfile and `--ignore-scripts`, and runs on Vitest 5 except Mantine, which runs on Jest 30.
 
-| Suite          | Repository and commit         | Runs                                                        | Environments          |
-| -------------- | ----------------------------- | ----------------------------------------------------------- | --------------------- |
-| `mui-material` | mui/material-ui `a26374c0`    | `packages/mui-material`, with `TZ=UTC`                      | all three             |
-| `lexical`      | facebook/lexical `b753a6ad`   | the `unit` project, through a config in `realworld-configs` | all three             |
-| `vueuse`       | vueuse/vueuse `6680e578`      | the `unit` project, through a config in `realworld-configs` | all three             |
-| `ariakit`      | ariakit/ariakit `5ad09adb`    | the `dom`, `react` and `solid` projects, through a config   | native-dom, happy-dom |
-| `mantine`      | mantinedev/mantine `49e2bcbf` | every Jest test, `--testEnvironment` per environment        | all three             |
+| Suite          | Repository and commit         | Runs                                                        | Environments |
+| -------------- | ----------------------------- | ----------------------------------------------------------- | ------------ |
+| `mui-material` | mui/material-ui `a26374c0`    | `packages/mui-material`, with `TZ=UTC`                      | all three    |
+| `lexical`      | facebook/lexical `b753a6ad`   | the `unit` project, through a config in `realworld-configs` | all three    |
+| `vueuse`       | vueuse/vueuse `6680e578`      | the `unit` project, through a config in `realworld-configs` | all three    |
+| `mantine`      | mantinedev/mantine `49e2bcbf` | every Jest test, `--testEnvironment` per environment        | all three    |
 
 ```sh
-pnpm bench:real:setup mui lexical vueuse ariakit mantine
+pnpm bench:real:setup mui lexical vueuse mantine
 ```
 
 - happy-dom's failures in `mui-material`, `lexical`, `mantine`, `element-plus`, `reka-ui-core` and `tldraw-ui` are known failures in `benchmarks/realworld-known-failures`, in groups whose reason starts with "fails on happy-dom" and whose `doms` is `["happy-dom"]`, so a comparison runs the same tests in all three environments and a native-dom-only run still runs them. Lexical's happy-dom runs take about five times native-dom's wall time, and `LexicalElementNode.test.tsx` crashes happy-dom's worker with a V8 fatal error (a `WeakRef` check, Node 22) after its tests pass, so it is in lexical's `excludedFiles` for runs that include happy-dom.
 - `lexical` leaves out `packages/lexical-y`, which pins jsdom in docblocks, and `packages/lexical-devtools`, which needs the tsconfig WXT generates in a postinstall step. Vitest's `--exclude` does not reach projects, so the config sets both. Eight `DateTimeComponent.test.tsx` tests depend on the date and fail on jsdom too ("expected a day to pick"); they are known failures in every environment.
-- `ariakit` leaves out `*.jsdom.test` files the same way. Its happy-dom settings need happy-dom 21, so its happy-dom runs use Vitest's built-in environment with the suite's own happy-dom (`ownHappyDom`); 196 tests rely on happy-dom, so it has no jsdom command.
 - `mantine` is a Jest suite (`runner: "jest"`). Native-dom runs use `@native-dom/jest-environment` from the install, linked next to the suite's `jest-environment-node`, and jsdom runs use the suite's `jest-environment-jsdom`. happy-dom runs use `@happy-dom/jest-environment`, which `bench:real:install` installs into `$NATIVE_DOM_REALWORLD_ROOT/.happy-dom-jest-install` at the version of the harness's happy-dom; each Jest suite gets a hard-linked copy with links to its own Jest packages, the environment's peer dependencies. Known failures are skipped with Jest's `--testNamePattern`, whose names join describe blocks and titles with spaces, and `excludedFiles` are path regexps passed as `--testPathIgnorePatterns`. Jest prints no Vitest phases or setup profiles, so the env columns of the timed runs are empty; `--own-cost` measures environment time from the profiles instead (see [Own cost](#own-cost)).
 
 ### React Hook Form, Radix UI, TipTap and Svelte

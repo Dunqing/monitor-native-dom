@@ -33,7 +33,6 @@
     "svelte": { "aaOwnCost": true },
     "directus": { "rounds": 1, "profileOnDemand": true },
     "chatwoot": { "rounds": 1 },
-    "ariakit": { "rounds": 1, "profileOnDemand": true },
     "element-web": { "rounds": 1, "profileOnDemand": true },
     "mattermost": { "rounds": 1, "profileOnDemand": true },
     "n8n": { "rounds": 1, "ownCostRuns": 0, "warmup": false, "isolateOffBaseline": false }

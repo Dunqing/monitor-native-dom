@@ -866,19 +866,6 @@ export const suites: Suite[] = [
     commands: realworldConfigCommands()
   },
   {
-    name: "ariakit",
-    ecosystem: "react",
-    tier: "extended",
-    cwd: join(defaultRoot, "ariakit"),
-    // The config leaves out *.jsdom.test files, which pin jsdom in docblocks.
-    // Its happy-dom settings need happy-dom 21, newer than the harness's.
-    ownHappyDom: true,
-    description:
-      "Ariakit's dom, react and solid projects at 5ad09adb, overriding its default happy-dom.",
-    // No jsdom command: 196 tests rely on happy-dom, the project's default.
-    commands: realworldConfigCommands(["native-dom", "happy-dom"])
-  },
-  {
     name: "mantine",
     ecosystem: "react",
     tier: "extended",

@@ -112,7 +112,7 @@ describe("suite schedule", () => {
     expect(schedule("n8n").sides.map((item) => item.side)).not.toContain("noisolate-jsdom");
   });
 
-  it.each(["reka-ui-core", "ariakit", "directus", "element-web", "mattermost"])(
+  it.each(["reka-ui-core", "directus", "element-web", "mattermost"])(
     "defers only the profiling passes for %s",
     (name) => {
       const full = schedule(name);

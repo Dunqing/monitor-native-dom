@@ -21,7 +21,7 @@ on:
         type: boolean
         default: false
       profile-large:
-        description: Collect CPU profiles for the five large suites that skip profiling by default
+        description: Collect CPU profiles for the four large suites that skip profiling by default
         type: boolean
         default: false
       upload-logs:

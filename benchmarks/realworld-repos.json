@@ -46,11 +46,6 @@
       "commit": "6680e578f1499c2071dcbf2c8e94dd0aa235745c"
     },
     {
-      "dir": "ariakit",
-      "url": "https://github.com/ariakit/ariakit",
-      "commit": "5ad09adbacaeedf770ff40c395d2e7285b28db7c"
-    },
-    {
       "dir": "mantine",
       "url": "https://github.com/mantinedev/mantine",
       "commit": "49e2bcbfe10f2b231370cd7761d7e777dcca5f16"
