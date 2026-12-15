@@ -36,6 +36,9 @@ on:
 
 env:
   NATIVE_DOM_REALWORLD_ROOT: /home/runner/realworld
+  # The job log and report artifacts are public: keep failing runs' output (native-dom stack
+  # traces) in tmp/realworld/*.log, uploaded only with upload-logs.
+  BENCHMARK_REDACT_OUTPUT: "1"
   NODE_VERSION: ${{ inputs.node-version }}
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
   npm_config_enable_global_virtual_store: "false"

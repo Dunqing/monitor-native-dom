@@ -77,7 +77,8 @@ export interface RunResult extends Partial<PeakMemory> {
   runtimeWrapperDocumentHits?: number;
   runtimeWrapperKinds?: Record<string, number>;
   environmentError?: string;
-  outputTail: string;
+  /** The last lines of output; left out when BENCHMARK_REDACT_OUTPUT=1. */
+  outputTail?: string;
   /** Whether Vitest reported unhandled errors, which fail a run whatever its tests did. */
   unhandledErrors: boolean;
   /**
@@ -304,13 +305,18 @@ export function runSuite(
     ...nativeDomProfile,
     ...environmentCheck(suite, dom, result.status, nativeDomProfile.nativeDomSetupCount ?? 0),
     ...runtimeProfile,
-    outputTail: tail(output, 80),
+    // Public CI logs and report artifacts can't carry native-dom's stack traces.
+    ...(redactOutput() ? {} : { outputTail: tail(output, 80) }),
     unhandledErrors: hasUnhandledErrors(output),
     ...(countTimeouts(output) > 0 ? { timeouts: countTimeouts(output) } : {}),
     failedTests: failures.unexpected,
     acceptedFailures: failures.accepted,
     outputFile
   };
+}
+
+export function redactOutput() {
+  return process.env.BENCHMARK_REDACT_OUTPUT === "1";
 }
 
 // Logs a run and reports whether it passed, accepting known failures that run
@@ -337,7 +343,11 @@ export function checkRun(suite: Suite, result: RunResult, label: string): boolea
     return false;
   }
   if (result.exitCode !== 0) {
-    console.error(result.outputTail);
+    if (result.outputTail !== undefined) console.error(result.outputTail);
+    else
+      console.error(
+        `  output withheld (BENCHMARK_REDACT_OUTPUT=1); the full log is ${result.outputFile ? relative(projectRoot, result.outputFile) : "not kept"}`
+      );
     if (result.failedTests.length > 0) {
       console.error(`\n${result.failedTests.length} unexpected failing tests:`);
       for (const test of result.failedTests) {

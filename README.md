@@ -29,7 +29,9 @@ job finishes. The page refreshes about once a minute during an active run; earli
 selectable. The final Actions summary archives the matrix. Runs against another branch, tag, or
 explicit SHA are available in Actions but do not update the dashboard. Raw reports are Actions
 artifacts; set `upload-logs`
-for detailed benchmark logs, which can contain test output and stack traces.
+for detailed benchmark logs, which can contain test output and stack traces. Benchmark jobs set
+`BENCHMARK_REDACT_OUTPUT=1`, so failing runs print their failing test names but not their output,
+and the report artifacts carry no output either.
 
 ### Reading the results
 
