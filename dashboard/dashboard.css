@@ -516,12 +516,42 @@ tbody th {
   width: 100%;
 }
 .score-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  gap: 16px;
+}
+.score-pool {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--ink);
+}
+/* Same column width in every pool's row, even one with a single card. */
+.score-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: 10px;
 }
+.score-placeholder {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (min-width: 1000px) {
+  .score-placeholder {
+    grid-column: span 2;
+  }
+}
+.score-tag {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--warn-ink);
+}
 .score-card {
-  flex: 1 1 20rem;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -542,11 +572,7 @@ tbody th {
   font-weight: 620;
   white-space: nowrap;
 }
-.score-card header .secondary {
-  font-size: 12px;
-  color: var(--muted);
-  text-align: right;
-}
+
 .score-metrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -621,15 +647,6 @@ tbody th {
 .score-minor .score-extra::before {
   content: " · ";
   color: var(--muted);
-}
-.note-e2e {
-  margin: 10px 0 0;
-  border-radius: 0 6px 6px 0;
-  padding: 8px 12px;
-  border-left: 2px solid var(--warn-ink);
-  background: var(--warn-bg);
-  color: var(--warn-ink);
-  font-size: 13px;
 }
 .toolbar {
   margin-top: 28px;

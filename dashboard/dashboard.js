@@ -500,7 +500,7 @@ export function renderDashboard(root, feed) {
     const lines = [
       ["realmPool (default)", "realm-matched", "happy-dom"],
       ["realmPool (default)", "realm-matched", "jsdom"],
-      ["realmPool (default), end-to-end", "browser-realm", "chromium"],
+      ["realmPool (default)", "browser-realm", "chromium"],
       ["Project pool", "main", "happy-dom"],
       ["Project pool", "main", "jsdom"],
       ["Project pool", "browser", "chromium"],
@@ -509,12 +509,17 @@ export function renderDashboard(root, feed) {
     ].filter(([, view, reference]) =>
       projectRows(run.rows, view).some((project) => project.pairs[reference])
     );
-    const cards = lines.map(([label, view, reference]) => {
+    const card = (view, reference) => {
       const card = create("article", undefined, "score-card");
       const head = create("header");
       const title = create("h3");
       title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
-      head.append(title, create("span", label, "secondary"));
+      head.append(title);
+      if (views[view].endToEnd) {
+        const tag = create("span", "end-to-end", "score-tag");
+        tag.title = views[view].description;
+        head.append(tag);
+      }
       const metrics = create("div", undefined, "score-metrics");
       metrics.append(
         ...["wallMs", "peakPssMB"].map((metric) => scoreItem(view, reference, metric))
@@ -522,15 +527,33 @@ export function renderDashboard(root, feed) {
       card.append(head, metrics, scoreItem(view, reference, "ownCostMs"));
       card.lastChild.classList.add("score-minor");
       return card;
-    });
-    get("#scorecard .score-grid").replaceChildren(...cards);
-    const notes = [];
-    if (!projectRows(run.rows, "realm-matched").length && projectRows(run.rows, "realm").length)
-      notes.push(
-        "No realmPool score against happy-dom or jsdom: this run has no isolation-off baseline."
+    };
+    // One row of cards per pool, under the pool's name.
+    const pools = [...new Set(lines.map(([pool]) => pool))].map((pool) => {
+      const group = create("section", undefined, "score-group");
+      const row = create("div", undefined, "score-row");
+      row.append(
+        ...lines
+          .filter(([name]) => name === pool)
+          .map(([, view, reference]) => card(view, reference))
       );
-    get("#scorecard-note").textContent = notes.join(" ");
-    get("#scorecard-note").hidden = !notes.length;
+      // Without the isolation-off baseline, say why realmPool has no happy-dom or jsdom card.
+      if (
+        pool === "realmPool (default)" &&
+        !projectRows(run.rows, "realm-matched").length &&
+        projectRows(run.rows, "realm").length
+      )
+        row.append(
+          create(
+            "p",
+            "No happy-dom or jsdom score: this run has no isolation-off baseline.",
+            "score-placeholder"
+          )
+        );
+      group.append(create("h3", pool, "score-pool"), row);
+      return group;
+    });
+    get("#scorecard .score-grid").replaceChildren(...pools);
     get("#scorecard").hidden = !lines.length;
   }
 
