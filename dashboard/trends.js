@@ -145,6 +145,8 @@ export function sparkline(document, lines, { width = 132, height = 30 } = {}) {
   svg.setAttribute("width", String(width));
   svg.setAttribute("height", String(height));
   svg.setAttribute("class", "spark");
+  // The cell's title carries the values.
+  svg.setAttribute("aria-hidden", "true");
   // Each line relative to its own usual (median) level, so a 10% move reads the same whatever
   // the ratio; the dashed line is that usual level.
   const median = (values) => {

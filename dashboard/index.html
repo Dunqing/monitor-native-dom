@@ -160,7 +160,8 @@
           and the project's details. realmPool columns use the matched baseline (happy-dom and jsdom
           with isolation off) when the run has one; otherwise they are end-to-end and include
           realmPool's own speedup. DOM + setup is environment setup plus DOM CPU time, not total
-          runner CPU. Changes vs. an earlier run are not regression verdicts.
+          runner CPU. Changes since the previous run are leads, not verdicts: a paired run compares
+          the two native-dom builds on one machine.
         </p>
       </section>
       <details class="directory" open>
