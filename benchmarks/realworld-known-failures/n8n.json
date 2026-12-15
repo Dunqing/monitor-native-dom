@@ -521,6 +521,11 @@
       "patterns": [
         "useAgentChatStream.* > keeps a dismissed warning hidden until a new chat composable is created"
       ]
+    },
+    {
+      "reason": "flaky on happy-dom: failed the warmup and one timed round of benchmark run #19 and passed the others; native-dom passes",
+      "doms": ["happy-dom"],
+      "tests": ["expressionCloseBrackets > should auto-close {}"]
     }
   ]
 }
