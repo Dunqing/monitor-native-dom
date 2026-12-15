@@ -306,6 +306,10 @@ jobs:
   publish:
     name: Publish project results
     needs: [measure, merge]
+    env:
+      # Each branch is its own || operand, so a split suite whose merge left no report gets ''
+      # rather than falling through to a part's report.
+      REPORT_ID: ${{ ((fromJSON(inputs.entry).parts || fromJSON('[0]'))[0] != 0 && needs.merge.outputs.report-id) || ((fromJSON(inputs.entry).parts || fromJSON('[0]'))[0] == 0 && needs.measure.outputs.report-id) || '' }}
     if: ${{ !cancelled() && inputs.publish && inputs.baseline == '' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -322,11 +326,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # A split suite publishes only its merged report: a part's would pass for the whole suite.
       - name: Download the project report
-        if: (needs.merge.outputs.report-id || needs.measure.outputs.report-id) != ''
+        if: env.REPORT_ID != ''
         uses: actions/download-artifact@v8
         with:
-          artifact-ids: ${{ needs.merge.outputs.report-id || needs.measure.outputs.report-id }}
+          artifact-ids: ${{ env.REPORT_ID }}
           path: ${{ runner.temp }}/project-report
       - name: Prepare public results
         env:
