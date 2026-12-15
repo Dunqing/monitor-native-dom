@@ -1,25 +1,93 @@
 const repo = "https://github.com/Dunqing/monitor-native-dom";
 const source =
   "https://raw.githubusercontent.com/Dunqing/monitor-native-dom/benchmark-data/results.json";
-const groups = {
-  main: ["Project pool / Jest", "Competing DOMs use the project's worker settings or Jest runner."],
-  "realm-matched": [
-    "realmPool (matched)",
-    "native-dom uses realmPool; happy-dom and jsdom run with Vitest's isolation off."
-  ],
-  realm: [
-    "realmPool (end-to-end)",
-    "native-dom uses realmPool; the reference keeps the project's worker settings, so this includes the pool's own speedup."
-  ],
-  browser: ["Browser mode", "native-dom's simulated browser runs are compared with real Chromium."],
-  vm: ["Matched vmForks", "All DOMs use Vitest’s vmForks pool. This is an optional benchmark."]
+// Browser rows mix two native-dom pools against one Chromium run, so each pool gets its own view
+// and every table row stays one project.
+const views = {
+  main: {
+    group: "main",
+    label: "Project pool / Jest",
+    description: "Every DOM uses the project's own worker settings or Jest runner."
+  },
+  realm: {
+    group: "realm",
+    label: "realmPool",
+    description:
+      "native-dom runs on realmPool; happy-dom and jsdom keep the project's worker settings."
+  },
+  browser: {
+    group: "browser",
+    label: "Browser mode · project pool",
+    description: "native-dom's simulated browser on the project's pool, against real Chromium.",
+    pool: (pool) => pool !== "realmPool"
+  },
+  "browser-realm": {
+    group: "browser",
+    label: "Browser mode · realmPool",
+    description: "native-dom's simulated browser on realmPool, against real Chromium.",
+    pool: (pool) => pool === "realmPool"
+  },
+  vm: {
+    group: "vm",
+    label: "Matched vmForks",
+    description: "Every DOM uses Vitest's vmForks pool. This is an optional benchmark."
+  }
 };
+const referenceOrder = ["happy-dom", "jsdom", "chromium"];
+const referenceLabel = (reference) => (reference === "chromium" ? "Chromium" : reference);
+const metricText = {
+  wallMs: {
+    label: "wall time",
+    more: "slower",
+    less: "faster",
+    win: "Faster",
+    description:
+      "Median wall time of the timed rounds; small print shows the fastest–slowest round."
+  },
+  peakPssMB: {
+    label: "peak memory",
+    more: "more memory",
+    less: "less memory",
+    win: "Less memory",
+    description: "Median peak proportional memory (PSS) of the whole process tree."
+  },
+  ownCostMs: {
+    label: "DOM + setup",
+    more: "more DOM time",
+    less: "less DOM time",
+    win: "Less DOM time",
+    description: "Environment setup plus DOM CPU time. This is not total runner CPU."
+  }
+};
+const reasonText = {
+  "different tests": "sides ran different tests",
+  "tests changed": "tests changed between rounds",
+  "warmup failed": "tests failed",
+  "failed tests/run": "tests failed",
+  "missing counts": "no test counts",
+  "unverified tests": "test identities not verified",
+  "pool mismatch": "unexpected worker pool",
+  "incomplete rounds": "incomplete rounds",
+  "invalid time": "invalid time",
+  "no plan": "no benchmark plan",
+  "missing build": "native build not recorded",
+  "missing checkout": "checkout not recorded",
+  "revision changed": "revision changed between rounds",
+  "different pools": "sides used different pools",
+  "different revisions": "sides tested different revisions",
+  "wrong build": "wrong native-dom build",
+  "unexpected environment": "unexpected DOM",
+  "invalid CPU profile": "invalid CPU profile"
+};
+// Differences under 5% are called even, as are wall times whose round ranges overlap.
+export const evenBand = 1.05;
 const date = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeStyle: "short",
   timeZone: "Asia/Singapore"
 });
-const ratioText = (number) => `${number.toLocaleString("en", { maximumSignificantDigits: 3 })}×`;
+const ratioText = (number) =>
+  `${number < 10 ? number.toFixed(2) : number.toLocaleString("en", { maximumSignificantDigits: 3 })}×`;
 const positive = (value) => Number.isFinite(value) && value > 0;
 
 export function ratioFor(row, metric) {
@@ -65,6 +133,137 @@ function format(value, metric) {
   return metric === "peakPssMB" ? `${value.toFixed(0)} MB` : `${(value / 1000).toFixed(2)} s`;
 }
 
+function wallRange(measure) {
+  const range = measure?.wallRangeMs;
+  if (!range || range.length !== 2 || !range.every(positive)) return;
+  return range;
+}
+
+function rangesOverlap(left, right) {
+  return Boolean(left && right && left[0] <= right[1] && right[0] <= left[1]);
+}
+
+function describeReasons(pair, metric) {
+  const reasons = pair.reasons.map((reason) => {
+    const text = reasonText[reason] ?? reason;
+    const [nativePassed, otherPassed] = [pair.native?.passed, pair.other?.passed];
+    return reason === "different tests" &&
+      Number.isFinite(nativePassed) &&
+      Number.isFinite(otherPassed) &&
+      nativePassed !== otherPassed
+      ? `${text} (${nativePassed.toLocaleString("en")} vs ${otherPassed.toLocaleString("en")} passed)`
+      : text;
+  });
+  if (metric === "ownCostMs" && pair.invalidProfile)
+    reasons.push(reasonText["invalid CPU profile"]);
+  return [...new Set(reasons)];
+}
+
+/**
+ * Classifies one native-dom ↔ reference pair. `win` means native-dom used less of the metric.
+ * Non-comparable pairs keep their reasons so the table can flag them rather than hide them.
+ */
+export function verdict(pair, metric) {
+  if (!pair) return { kind: "missing" };
+  const reasons = describeReasons(pair, metric);
+  if (reasons.length) return { kind: "invalid", reasons };
+  const ratio = ratioFor(pair, metric);
+  if (ratio === undefined) return { kind: "missing" };
+  const overlap =
+    metric === "wallMs" &&
+    pair.rounds > 1 &&
+    rangesOverlap(wallRange(pair.native), wallRange(pair.other));
+  const within = Math.abs(Math.log(ratio)) < Math.log(evenBand);
+  const kind = overlap || within ? "even" : ratio > 1 ? "win" : "loss";
+  return { kind, ratio, overlap };
+}
+
+export function verdictText(result, reference, metric) {
+  const name = referenceLabel(reference);
+  const words = metricText[metric];
+  switch (result.kind) {
+    case "win":
+      return `${name} ${ratioText(result.ratio)} ${words.more}`;
+    case "loss":
+      return `${name} ${ratioText(1 / result.ratio)} ${words.less}`;
+    case "even":
+      return result.overlap && Math.abs(Math.log(result.ratio)) >= Math.log(evenBand)
+        ? `Even: rounds overlap (${ratioText(result.ratio)})`
+        : `About even (${ratioText(result.ratio)})`;
+    case "invalid":
+      return "Not comparable";
+    default:
+      return "Not measured";
+  }
+}
+
+/** One entry per project: native-dom once, with each reference that ran beside it. */
+export function projectRows(rows, viewKey) {
+  const view = views[viewKey];
+  if (!view) return [];
+  const projects = new Map();
+  for (const row of rows) {
+    if (row.group !== view.group || (view.pool && !view.pool(row.pool))) continue;
+    // Pairs only share a row when they share the same native-dom measurement.
+    const key = JSON.stringify([row.project, row.pool, row.native ?? null]);
+    let project = projects.get(key);
+    if (!project) {
+      project = {
+        project: row.project,
+        pool: row.pool,
+        rounds: row.rounds,
+        native: row.native,
+        pairs: {}
+      };
+      projects.set(key, project);
+    }
+    project.pairs[row.reference] ??= row;
+  }
+  return [...projects.values()];
+}
+
+export function referencesIn(projects) {
+  const present = new Set(projects.flatMap((project) => Object.keys(project.pairs)));
+  return [
+    ...referenceOrder.filter((reference) => present.has(reference)),
+    ...[...present].filter((reference) => !referenceOrder.includes(reference)).sort()
+  ];
+}
+
+function median(values) {
+  const sorted = [...values].sort((left, right) => left - right);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[middle] : Math.sqrt(sorted[middle - 1] * sorted[middle]);
+}
+
+/** Headline counts for one reference. Only comparable pairs count toward the totals. */
+export function headline(projects, reference, metric) {
+  const counts = { win: 0, loss: 0, even: 0, invalid: 0, missing: 0 };
+  const ratios = [];
+  for (const project of projects) {
+    const pair = project.pairs[reference];
+    if (!pair) continue;
+    const result = verdict(pair, metric);
+    counts[result.kind]++;
+    if (result.ratio !== undefined) ratios.push(result.ratio);
+  }
+  return {
+    ...counts,
+    comparable: ratios.length,
+    typical: ratios.length ? median(ratios) : undefined
+  };
+}
+
+export function typicalText(typical, metric) {
+  const words = metricText[metric];
+  if (typical === undefined) return "";
+  if (Math.abs(Math.log(typical)) < Math.log(evenBand))
+    return `typically about even (${ratioText(typical)})`;
+  return typical > 1
+    ? `typically ${ratioText(typical)} ${words.less}`
+    : `typically ${ratioText(1 / typical)} ${words.more}`;
+}
+
 // Scheduled jobs can take six hours. An interrupted workflow may never publish completion.
 const isLive = (run, now = Date.now()) =>
   run.inProgress && now - Date.parse(run.updatedAt ?? run.publishedAt) < 8 * 60 * 60 * 1000;
@@ -84,12 +283,17 @@ export function renderDashboard(root, feed) {
   };
   const link = (text, href) => Object.assign(create("a", text), { href });
   const option = (value, text) => Object.assign(create("option", text), { value });
+  const swatch = (side) => {
+    const mark = create("span", undefined, `swatch side-${side}`);
+    mark.setAttribute("aria-hidden", "true");
+    return mark;
+  };
   const runSelect = get("#run");
   const groupSelect = get("#group");
   const metrics = get(".metrics");
   const filter = get("#project");
+  const thead = get("thead tr");
   const tbody = get("tbody");
-  const ticks = get(".ticks");
   let runs = [];
   let run;
   let selectedRun;
@@ -123,98 +327,169 @@ export function renderDashboard(root, feed) {
     get("#results").hidden = false;
   }
 
+  function renderSummary(projects, references, metric) {
+    const words = metricText[metric];
+    const tiles = references.map((reference) => {
+      const counts = headline(projects, reference, metric);
+      const tile = create("article", undefined, "tile");
+      const title = create("h2");
+      title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
+      tile.append(title);
+      if (!counts.comparable) {
+        tile.append(create("p", `No comparable ${words.label} measurements.`, "tile-lead"));
+      } else {
+        const lead = create("p", undefined, "tile-lead");
+        lead.append(
+          create("strong", `${words.win} on ${counts.win} of ${counts.comparable}`),
+          ` suites, ${typicalText(counts.typical, metric)}`
+        );
+        tile.append(lead);
+        const parts = [
+          `${counts.win} ${words.less}`,
+          `${counts.even} even`,
+          `${counts.loss} ${words.more}`
+        ];
+        tile.append(create("p", parts.join(" · "), "tile-breakdown"));
+      }
+      if (counts.invalid || counts.missing) {
+        const excluded = [];
+        if (counts.invalid) excluded.push(`${counts.invalid} not comparable`);
+        if (counts.missing) excluded.push(`${counts.missing} not measured`);
+        tile.append(
+          create("p", `Excluded: ${excluded.join(", ")} (flagged below)`, "tile-excluded")
+        );
+      }
+      return tile;
+    });
+    get("#summary").replaceChildren(...tiles);
+    get("#summary").hidden = tiles.length === 0;
+  }
+
   function renderRows() {
-    const group = groupSelect.value;
+    const viewKey = groupSelect.value;
     const metric = metrics.querySelector(":checked").value;
     const query = filter.value.trim().toLowerCase();
-    const rows = run.rows.filter(
-      (row) => row.group === group && row.project.toLowerCase().includes(query)
-    );
-    const ratios = rows.map((row) => ratioFor(row, metric));
-    // A power-of-two scale puts reciprocal ratios equally far from parity.
-    const exponent = Math.max(
-      1,
-      Math.ceil(
-        Math.max(
-          0,
-          ...ratios.flatMap((value) => (value === undefined ? [] : [Math.abs(Math.log2(value))]))
-        )
-      )
-    );
-    const position = (value) => 50 + (Math.log2(value) / exponent) * 50;
-    ticks.replaceChildren(
-      ...(ratios.some(positive)
-        ? [1 / 2 ** exponent, 1, 2 ** exponent].map((value) => {
-            const label = create("span", ratioText(value));
-            label.style.left = `${position(value)}%`;
-            return label;
-          })
-        : [])
-    );
-    const descriptions = {
-      wallMs: "Median elapsed time; ranges show the fastest and slowest timed rounds.",
-      peakPssMB: "Peak proportional memory across the process tree, in MB.",
-      ownCostMs: "Environment setup plus DOM CPU time, not total runner CPU."
-    };
-    get("#method").textContent = groups[group]
-      ? `${groups[group][1]} ${descriptions[metric]}`
+    const all = projectRows(run.rows, viewKey);
+    const references = referencesIn(all);
+    renderSummary(all, references, metric);
+    const projects = all.filter((project) => project.project.toLowerCase().includes(query));
+
+    const nativeHeader = create("th", undefined, "numeric");
+    nativeHeader.scope = "col";
+    nativeHeader.append(swatch("native-dom"), "native-dom");
+    const headers = [Object.assign(create("th", "Project"), { scope: "col" }), nativeHeader];
+    for (const reference of references) {
+      const header = create("th", undefined, "numeric");
+      header.scope = "col";
+      header.append(swatch(reference), referenceLabel(reference));
+      headers.push(header);
+    }
+    const chartHeader = create("th", "Relative (longer = more)", "relative");
+    chartHeader.scope = "col";
+    headers.push(chartHeader);
+    thead.replaceChildren(...headers);
+
+    const view = views[viewKey];
+    get("#method").textContent = view
+      ? `${view.description} ${metricText[metric].description}`
       : "This run did not publish any comparison rows.";
+
     tbody.replaceChildren(
-      ...rows.map((row, index) => {
+      ...projects.map((project) => {
         const tr = create("tr");
-        const name = create("th", row.project);
+        const name = create("th", project.project);
         name.scope = "row";
-        name.append(create("span", row.pool, "secondary"));
-        const cell = (measure) => {
-          const td = create("td", format(measure?.[metric], metric), "numeric");
-          if (metric === "wallMs" && measure?.wallRangeMs && row.rounds > 1) {
-            const [min, max] = measure.wallRangeMs;
+        name.append(create("span", project.pool, "secondary"));
+        const results = references.map((reference) => verdict(project.pairs[reference], metric));
+        const anyValid = results.some(({ kind }) => !["invalid", "missing"].includes(kind));
+
+        const valueCell = (measure, label) => {
+          const td = create("td", undefined, "numeric value");
+          td.dataset.label = label;
+          td.append(create("span", format(measure?.[metric], metric), "figure"));
+          const range = wallRange(measure);
+          if (metric === "wallMs" && range && project.rounds > 1) {
             td.append(
-              create("span", `${(min / 1000).toFixed(2)}–${(max / 1000).toFixed(2)} s`, "secondary")
+              create(
+                "span",
+                `${(range[0] / 1000).toFixed(2)}–${(range[1] / 1000).toFixed(2)} s`,
+                "secondary"
+              )
             );
           }
           return td;
         };
-        const ratio = ratios[index];
-        const relative = create("td", ratio === undefined ? "–" : ratioText(ratio), "readout");
-        if (ratio !== undefined) {
-          const track = create("div", undefined, "track");
-          track.setAttribute("aria-hidden", "true");
-          const dot = create("span", undefined, "point");
-          dot.style.left = `${position(ratio)}%`;
-          track.title = `${row.project}: ${ratioText(ratio)} relative to ${row.reference}`;
-          track.append(dot);
-          relative.append(track);
+
+        const nativeCell = valueCell(project.native, "native-dom");
+        if (!anyValid) nativeCell.classList.add("muted");
+        for (const reference of references) {
+          const pair = project.pairs[reference];
+          const change = pair && historicalChange(pair, metric, run, runs);
+          if (change) {
+            const delta = `${change.percent > 0 ? "+" : ""}${change.percent.toFixed(1)}%`;
+            nativeCell.append(create("span", `${delta} vs run #${change.number}`, "secondary"));
+            break;
+          }
         }
-        const notices = [...row.reasons];
-        if (metric === "ownCostMs" && row.invalidProfile) notices.push("Invalid CPU profile");
-        if (ratio !== undefined && row.tie?.[metric]) notices.push("Within A/A noise (tie)");
-        if (ratio !== undefined && row.indicative) notices.push("Indicative");
-        const status = create(
-          "td",
-          notices.join(", ") || (ratio === undefined ? "Not measured" : "Comparable"),
-          "status"
+        tr.append(name, nativeCell);
+
+        references.forEach((reference, index) => {
+          const pair = project.pairs[reference];
+          const result = results[index];
+          if (!pair) {
+            const td = create("td", "–", "numeric value muted");
+            td.dataset.label = referenceLabel(reference);
+            td.append(create("span", "Not run", "secondary"));
+            tr.append(td);
+            return;
+          }
+          const td = valueCell(pair.other, referenceLabel(reference));
+          td.classList.add(`is-${result.kind}`);
+          const badge = create("span", verdictText(result, reference, metric), "verdict");
+          td.append(badge);
+          if (result.kind === "invalid") {
+            td.append(create("span", result.reasons.join("; "), "reasons"));
+          }
+          tr.append(td);
+        });
+
+        const chart = create("td", undefined, "relative");
+        const bars = [["native-dom", project.native, anyValid ? "ok" : "invalid"]].concat(
+          references.map((reference, index) => [
+            reference,
+            project.pairs[reference]?.other,
+            results[index].kind === "invalid" ? "invalid" : "ok"
+          ])
         );
-        if (
-          row.rounds &&
-          Number.isFinite(row.native?.passed) &&
-          Number.isFinite(row.other?.passed)
-        ) {
-          status.append(
-            create(
-              "span",
-              `${row.native.passed} / ${row.other.passed} passed · ${row.rounds} planned`,
-              "secondary"
-            )
+        const values = bars.map(([, measure]) => measure?.[metric]).filter(positive);
+        if (values.length > 1) {
+          const max = Math.max(...values);
+          const figure = create("div", undefined, "bars");
+          figure.setAttribute("role", "img");
+          figure.setAttribute(
+            "aria-label",
+            bars
+              .filter(([, measure]) => positive(measure?.[metric]))
+              .map(
+                ([side, measure]) => `${referenceLabel(side)} ${format(measure[metric], metric)}`
+              )
+              .join(", ")
           );
+          for (const [side, measure, state] of bars) {
+            const value = measure?.[metric];
+            if (!positive(value)) continue;
+            const bar = create(
+              "span",
+              undefined,
+              `bar side-${side}${state === "invalid" ? " is-invalid" : ""}`
+            );
+            bar.style.width = `${(value / max) * 100}%`;
+            bar.title = `${referenceLabel(side)}: ${format(value, metric)}${state === "invalid" ? " (not comparable)" : ""}`;
+            figure.append(bar);
+          }
+          chart.append(figure);
         }
-        const nativeCell = cell(row.native);
-        const change = historicalChange(row, metric, run, runs);
-        if (change) {
-          const delta = `${change.percent > 0 ? "+" : ""}${change.percent.toFixed(1)}%`;
-          nativeCell.append(create("span", `${delta} vs run #${change.number}`, "secondary"));
-        }
-        tr.append(name, create("td", row.reference), nativeCell, cell(row.other), relative, status);
+        tr.append(chart);
         return tr;
       })
     );
@@ -222,7 +497,7 @@ export function renderDashboard(root, feed) {
       run.inProgress && !run.rows.length
         ? "No project has published measurements yet."
         : "No comparisons match this filter.";
-    get("#no-rows").hidden = rows.length > 0;
+    get("#no-rows").hidden = projects.length > 0;
   }
 
   function renderRun() {
@@ -269,12 +544,12 @@ export function renderDashboard(root, feed) {
       })
       .join(", ");
     const previous = groupSelect.value;
-    const available = Object.entries(groups).filter(([group]) =>
-      run.rows.some((row) => row.group === group)
+    const available = Object.entries(views).filter(
+      ([key]) => projectRows(run.rows, key).length > 0
     );
-    groupSelect.replaceChildren(...available.map(([group, [label]]) => option(group, label)));
+    groupSelect.replaceChildren(...available.map(([key, { label }]) => option(key, label)));
     groupSelect.disabled = available.length === 0;
-    if (available.some(([group]) => group === previous)) groupSelect.value = previous;
+    if (available.some(([key]) => key === previous)) groupSelect.value = previous;
     renderRows();
   }
 

@@ -95,34 +95,30 @@
             /></label>
           </div>
         </div>
+        <section id="summary" class="summary" aria-label="Headline" aria-live="polite"></section>
         <p id="method"></p>
         <div class="scroller" tabindex="0" role="region" aria-label="Comparison table">
           <table>
             <caption class="sr-only">
-              Benchmark comparisons
+              Benchmark comparisons, one row per project
             </caption>
             <thead>
-              <tr>
-                <th scope="col">Project / pool</th>
-                <th scope="col">Reference</th>
-                <th scope="col" class="numeric">native-dom</th>
-                <th scope="col" class="numeric">Reference value</th>
-                <th scope="col" class="relative">
-                  Ratio
-                  <div class="ticks" aria-hidden="true"></div>
-                </th>
-                <th scope="col">Validation</th>
-              </tr>
+              <tr></tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
         <p id="no-rows" role="status" hidden>No comparisons match this filter.</p>
         <p class="notes">
-          Ratio = reference ÷ native-dom. <strong>1× is parity.</strong> Higher values mean
-          native-dom used less. A dash means the comparison is unavailable. Changes vs. an earlier
-          run are shown only for matching benchmarks outside both runs’ A/A noise. They are not
-          regression verdicts.
+          Each reference cell says how that DOM did against native-dom:
+          <span class="key is-win">green</span> means native-dom used less,
+          <span class="key is-loss">red</span> means it used more. Differences under 5%, and wall
+          times whose fastest–slowest rounds overlap, count as even. The headline medians include
+          only comparable pairs. A pair is <span class="key is-invalid">not comparable</span> when
+          either side failed, or the two sides ran different tests; its values stay visible but it
+          is left out of the headline. Bars are drawn to each row's largest value, with striped bars
+          for non-comparable sides. Changes vs. an earlier run are shown only for matching
+          benchmarks outside both runs’ A/A noise. They are not regression verdicts.
         </p>
       </section>
       <details class="directory" open>

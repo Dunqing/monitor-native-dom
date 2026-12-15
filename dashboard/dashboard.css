@@ -8,6 +8,16 @@
   --axis: #9da5ae;
   --point: #2462d8;
   --link: #2358b8;
+  --native-dom: #257de0;
+  --happy-dom: #f47230;
+  --jsdom: #00b894;
+  --chromium: #f2a600;
+  --win-ink: #006c10;
+  --win-bg: #e5f4e7;
+  --loss-ink: #b3261e;
+  --loss-bg: #fbe8e7;
+  --warn-ink: #7a4b00;
+  --warn-bg: #fdf1d6;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   font:
     15px/1.5 system-ui,
@@ -23,6 +33,16 @@
     --axis: #777f8a;
     --point: #618ff4;
     --link: #92b4ff;
+    --native-dom: #338ced;
+    --happy-dom: #e76624;
+    --jsdom: #00a888;
+    --chromium: #d28e05;
+    --win-ink: #53c556;
+    --win-bg: #17331b;
+    --loss-ink: #ff8a80;
+    --loss-bg: #3d1c1b;
+    --warn-ink: #f6c766;
+    --warn-bg: #3a2d10;
   }
 }
 * {
@@ -294,54 +314,161 @@ tbody th {
   text-align: right;
   white-space: nowrap;
 }
-.readout,
 .numeric:not(th) {
   font-family: var(--mono);
   font-size: 13px;
 }
-.relative {
-  width: 22%;
-  min-width: 10rem;
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 12px;
+  margin: 18px 0 4px;
 }
-.readout {
+.tile {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tile h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.tile p {
+  margin: 0;
+}
+.tile-lead {
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+.tile-lead strong {
+  font-weight: 650;
+}
+.tile-breakdown,
+.tile-excluded {
+  margin-top: 6px !important;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tile-excluded {
+  color: var(--warn-ink);
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: -1px;
+  background: var(--swatch);
+}
+.side-native-dom {
+  --swatch: var(--native-dom);
+}
+.side-happy-dom {
+  --swatch: var(--happy-dom);
+}
+.side-jsdom {
+  --swatch: var(--jsdom);
+}
+.side-chromium {
+  --swatch: var(--chromium);
+}
+th .swatch {
+  margin-right: 5px;
+}
+.value .figure {
   font-weight: 600;
 }
-.ticks,
-.track {
-  position: relative;
-  margin-inline: 11px;
+.muted .figure {
+  color: var(--muted);
+  font-weight: 400;
 }
-.ticks {
-  height: 17px;
+.verdict {
+  display: block;
+  width: fit-content;
+  margin: 5px 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font:
+    550 12px/1.6 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--subtle);
 }
-.ticks span {
-  position: absolute;
-  transform: translateX(-50%);
-  font-size: 11px;
+.is-win .verdict,
+.key.is-win {
+  color: var(--win-ink);
+  background: var(--win-bg);
 }
-.track {
-  height: 16px;
-  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+.is-win .verdict::before {
+  content: "▲ ";
+  font-size: 9px;
 }
-.track::before {
-  content: "";
-  position: absolute;
-  inset: 2px auto 2px 50%;
-  border-left: 1px solid var(--axis);
+.is-loss .verdict,
+.key.is-loss {
+  color: var(--loss-ink);
+  background: var(--loss-bg);
 }
-.point {
-  position: absolute;
-  top: 50%;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  background: var(--point);
-  box-shadow: 0 0 0 2px var(--surface);
+.is-loss .verdict::before {
+  content: "▼ ";
+  font-size: 9px;
 }
-.status {
-  max-width: 21ch;
-  font-size: 13px;
+.is-invalid .figure {
+  color: var(--muted);
+  font-weight: 400;
+}
+.is-invalid .verdict,
+.key.is-invalid {
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+}
+.is-invalid .verdict::before {
+  content: "⚠ ";
+}
+.key {
+  padding: 0 4px;
+  border-radius: 3px;
+  font-weight: 550;
+}
+.reasons {
+  display: block;
+  max-width: 24ch;
+  margin-left: auto;
+  margin-top: 3px;
+  font:
+    12px/1.4 system-ui,
+    sans-serif;
+  color: var(--muted);
+  white-space: normal;
+}
+.value .secondary {
+  white-space: nowrap;
+}
+.relative {
+  width: 26%;
+  min-width: 11rem;
+}
+.bars {
+  display: grid;
+  gap: 2px;
+}
+.bar {
+  display: block;
+  height: 7px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--swatch);
+}
+.bar.is-invalid {
+  background: repeating-linear-gradient(135deg, var(--swatch) 0 3px, transparent 3px 6px);
+  opacity: 0.75;
 }
 .notes {
   margin: 12px 0 20px;
@@ -465,8 +592,8 @@ tbody th {
   .scroller tr {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    align-items: baseline;
-    gap: 8px 16px;
+    align-items: start;
+    gap: 10px 16px;
     padding: 12px 0;
     border-block-start: 1px solid var(--line);
   }
@@ -476,64 +603,48 @@ tbody th {
     border: 0;
     text-align: left;
   }
-  .scroller tbody th {
+  .scroller tbody th,
+  .scroller td.relative {
     grid-column: 1 / -1;
+  }
+  .scroller tbody th {
     font-size: 16px;
+  }
+  .scroller td.relative {
+    width: auto;
+    min-width: 0;
   }
   tbody th .secondary {
     display: inline;
     margin-left: 7px;
   }
-  .scroller td:nth-child(2) {
-    grid-row: 2;
-    grid-column: 2;
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .scroller td:nth-child(3) {
-    grid-row: 2 / span 2;
-  }
-  .scroller td:nth-child(3)::before {
-    content: "native-dom";
+  .scroller td.value::before {
+    content: attr(data-label);
     display: block;
     font:
       12px/1.5 system-ui,
       sans-serif;
     color: var(--muted);
-    margin-bottom: 8px;
   }
-  .readout {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    gap: 8px;
+  .reasons {
+    margin-left: 0;
   }
-  .readout::before {
-    content: "Ratio";
-    font:
-      12px system-ui,
-      sans-serif;
-    color: var(--muted);
-  }
-  .track {
-    flex: 1;
-  }
-  .status {
-    max-width: none;
-    grid-column: 1 / -1;
-  }
-  .status .secondary {
-    display: inline;
-    margin-left: 6px;
+  .verdict {
+    margin-left: 0;
+    white-space: normal;
   }
 }
 @media (forced-colors: active) {
-  .track {
-    border-bottom: 1px solid GrayText;
-  }
-  .point {
-    background: CanvasText;
+  .bar,
+  .swatch {
     forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .bar.is-invalid {
+    background: repeating-linear-gradient(135deg, GrayText 0 3px, transparent 3px 6px);
+  }
+  .verdict {
+    border: 1px solid CanvasText;
   }
   .metrics input:checked + span {
     border-color: Highlight;
