@@ -32,8 +32,8 @@ export function leadGroup(rows, kind, project) {
 /** How the changes table names the comparison a project follows. */
 export const poolNames = {
   "realm-matched": "realmPool (default)",
-  main: "project pool",
-  browser: "browser"
+  main: "Project pool",
+  browser: "Browser mode"
 };
 
 /** Rows of one comparison group. */
@@ -313,8 +313,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       create("strong", `${less} less`, less ? "is-win" : ""),
       "."
     );
-  if (sameCommit)
-    lead.push(" Same native-dom build: any change here is the runner or the harness.");
+  if (sameCommit) lead.push(" Same native-dom build, so any change is runner noise.");
   heading.replaceChildren(...lead);
 
   if (!flagged.length) {
@@ -322,7 +321,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       create(
         "p",
         count("nc") === all.length
-          ? "No project can be compared with that run: its setup or harness plan differed. Trends fill in as nightly runs with the same setup accumulate."
+          ? "Nothing to compare: the previous run used a different setup."
           : "No project moved beyond its noise.",
         "changes-empty"
       )
@@ -341,7 +340,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
   );
   const table = create("table", undefined, "changes");
   const head = create("tr");
-  for (const title of ["Project", "Change", `Ratio before → now`, "Last 14 full runs", "Confirm"])
+  for (const title of ["Project", "Change", "Ratio, before → now", "Trend", "Confirm"])
     head.append(create("th", title));
   table.append(create("thead"));
   table.tHead.append(head);
@@ -355,12 +354,16 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
     tr.append(name);
     const compared = result.changes.filter((c) => c.change !== undefined);
     const worst = compared.reduce((a, b) => (Math.abs(b.change) > Math.abs(a.change) ? b : a));
-    const verdict = create(
-      "td",
-      `${result.kind === "slower" ? "▼" : "▲"} ${changeWords[metric][result.kind]} ${percentText(worst.change).replace(/^[+-]/, "")}`,
-      `change-chip is-${result.kind === "slower" ? "loss" : "win"}`
+    const verdict = create("td");
+    verdict.append(
+      create(
+        "span",
+        `${result.kind === "slower" ? "▼" : "▲"} ${percentText(worst.change).replace(/^[+-]/, "")}`,
+        `chip-key change-chip is-${result.kind === "slower" ? "loss" : "win"}`
+      ),
+      create("span", changeWords[metric][result.kind], "secondary")
     );
-    verdict.title = `Largest move in native-dom's ${label.toLowerCase()} ratio; every comparable reference moved the same way beyond its noise (at least 5%).`;
+    verdict.title = `Largest move in the ${label.toLowerCase()} ratio. Every comparable reference moved the same way, beyond noise and at least 5%.`;
     tr.append(verdict);
     const ratios = create("td", undefined, "change-ratios");
     for (const entry of result.changes) {
@@ -393,17 +396,14 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       confirm.append(
         create(
           "span",
-          kind === "browser"
-            ? "Paired runs cover library suites only."
-            : "Paired runs flag wall time only.",
+          kind === "browser" ? "Not available for browser projects" : "Wall time only",
           "secondary"
         )
       );
-    else if (sameCommit)
-      confirm.append(create("span", "Same build: nothing to pair.", "secondary"));
+    else if (sameCommit) confirm.append(create("span", "Same build", "secondary"));
     else {
       const command = pairedCommand(project, previous.nativeCommit, run.nativeCommit);
-      const copy = create("button", "Copy paired-run command", "copy");
+      const copy = create("button", "Copy command", "copy");
       copy.type = "button";
       copy.title = command;
       copy.addEventListener("click", async () => {
@@ -411,12 +411,10 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
           await navigator.clipboard.writeText(command);
           copy.textContent = "Copied";
         } catch {
-          copy.textContent = "Copy failed: hover for the command";
+          copy.textContent = "Copy failed (hover for it)";
         }
       });
-      confirm.append(copy, " or ", link("run it in Actions", actions));
-      if (group === "realm-matched")
-        confirm.append(create("span", "Paired runs time the project pool.", "secondary"));
+      confirm.append(copy, " or ", link("run in Actions", actions));
     }
     tr.append(confirm);
     tbody.append(tr);
@@ -428,7 +426,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
     scroller,
     create(
       "p",
-      "A project counts as slower or faster only when native-dom's ratio against every comparable reference moved the same way, by more than that run's A/A noise and at least 5%. A paired run compares the two native-dom builds on one machine and settles it.",
+      "Flagged only when every comparable reference moved the same way, beyond A/A noise and at least 5%. Confirm with a paired run: both native-dom builds on one machine, on the project pool.",
       "changes-note"
     )
   );

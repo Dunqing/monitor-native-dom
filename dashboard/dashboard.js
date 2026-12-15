@@ -12,38 +12,38 @@ const views = {
     group: "realm-matched",
     label: "realmPool (default)",
     description:
-      "native-dom runs on realmPool, its default pool; happy-dom and jsdom run with Vitest's isolation off on the same job. This is the like-for-like realmPool comparison, though realmPool still starts each file in a fresh realm."
+      "native-dom on realmPool; happy-dom and jsdom with Vitest isolation off, on the same job."
   },
   main: {
     group: "main",
-    label: "Project pool / Jest",
-    description: "Every DOM uses the project's own worker settings or Jest runner."
+    label: "Project pool",
+    description: "Every DOM on the project's own pool, or Jest."
   },
   realm: {
     group: "realm",
     label: "realmPool (default) · end-to-end",
     endToEnd: true,
     description:
-      "native-dom runs on realmPool; happy-dom and jsdom keep the project's worker settings, so these rows include realmPool's own speedup. Not a DOM comparison."
+      "native-dom on realmPool; happy-dom and jsdom on the project's pool. Includes realmPool's own speedup, so not a DOM comparison."
   },
   browser: {
     group: "browser",
     label: "Browser mode · project pool",
-    description: "native-dom's simulated browser on the project's pool, against real Chromium.",
+    description: "native-dom's browser mode against Chromium, both on the project's pool.",
     pool: (pool) => pool !== "realmPool"
   },
   "browser-realm": {
     group: "browser",
-    label: "Browser mode · realmPool (default, end-to-end)",
+    label: "Browser mode · realmPool (default) · end-to-end",
     endToEnd: true,
     description:
-      "native-dom's simulated browser on realmPool, against real Chromium on the project's pool, so these rows include realmPool's own speedup.",
+      "native-dom's browser mode on realmPool against Chromium on the project's pool. Includes realmPool's own speedup.",
     pool: (pool) => pool === "realmPool"
   },
   vm: {
     group: "vm",
     label: "Matched vmForks",
-    description: "Every DOM uses Vitest's vmForks pool. This is an optional benchmark."
+    description: "Every DOM on Vitest's vmForks pool. Optional."
   }
 };
 const referenceOrder = ["happy-dom", "jsdom", "chromium"];
@@ -363,10 +363,10 @@ export function matrixGroups(rows, kind) {
     has(view) ? [{ view, metric, title, endToEnd: Boolean(views[view].endToEnd), ...extra }] : [];
   if (kind === "browser")
     return [
-      ...group("browser", "wallMs", "Wall time"),
-      ...group("browser", "peakPssMB", "Peak memory"),
-      ...group("browser-realm", "wallMs", "realmPool (default) wall time"),
-      ...group("browser-realm", "peakPssMB", "realmPool (default) memory")
+      ...group("browser", "wallMs", "Project pool · wall time"),
+      ...group("browser", "peakPssMB", "Project pool · memory"),
+      ...group("browser-realm", "wallMs", "realmPool (default) · wall time"),
+      ...group("browser-realm", "peakPssMB", "realmPool (default) · memory")
     ];
   // realmPool leads when the run has its like-for-like baseline. End-to-end rows include the
   // pool's own speedup, so without that baseline the project pool leads and realmPool follows.
@@ -375,7 +375,7 @@ export function matrixGroups(rows, kind) {
     ...group("main", "peakPssMB", "Project pool · memory"),
     ...group("main", "ownCostMs", "Project pool · DOM + setup")
   ];
-  const vm = group("vm", "wallMs", "vmForks wall time");
+  const vm = group("vm", "wallMs", "vmForks · wall time");
   if (has("realm-matched"))
     return [
       ...group("realm-matched", "wallMs", "realmPool (default) · wall time"),
@@ -383,7 +383,7 @@ export function matrixGroups(rows, kind) {
       ...pool,
       ...vm
     ];
-  return [...pool, ...group("realm", "wallMs", "realmPool (default) wall time"), ...vm];
+  return [...pool, ...group("realm", "wallMs", "realmPool (default) · wall time"), ...vm];
 }
 
 /** How strongly to tint a cell: 1 (under 1.25×) to 5 (3× or more). */
@@ -482,8 +482,8 @@ export function renderDashboard(root, feed) {
     const lines = [
       ["realmPool (default)", "realm-matched", "happy-dom"],
       ["realmPool (default)", "realm-matched", "jsdom"],
-      ["Project pool / Jest", "main", "happy-dom"],
-      ["Project pool / Jest", "main", "jsdom"],
+      ["Project pool", "main", "happy-dom"],
+      ["Project pool", "main", "jsdom"],
       ["Browser mode", "browser", "chromium"],
       ["vmForks", "vm", "happy-dom"],
       ["vmForks", "vm", "jsdom"]
@@ -508,7 +508,7 @@ export function renderDashboard(root, feed) {
     const notes = [];
     if (!projectRows(run.rows, "realm-matched").length && projectRows(run.rows, "realm").length)
       notes.push(
-        "This run has no matched realmPool baseline, so realmPool has no score here. Its end-to-end column below includes realmPool's own speedup and is not a DOM comparison."
+        "No realmPool score: this run has no isolation-off baseline. Its realmPool column below is end-to-end, not a DOM comparison."
       );
     get("#scorecard-note").textContent = notes.join(" ");
     get("#scorecard-note").hidden = !notes.length;
@@ -687,7 +687,7 @@ export function renderDashboard(root, feed) {
       th.colSpan = group.references.length;
       th.scope = "colgroup";
       if (group.endToEnd) {
-        th.append(create("span", "end-to-end · not a DOM comparison", "secondary"));
+        th.append(create("span", "end-to-end", "secondary"));
         th.title =
           "native-dom on realmPool against references on the project's pool: includes realmPool's own speedup.";
       }
@@ -717,10 +717,10 @@ export function renderDashboard(root, feed) {
     const history = trendRuns(runs, run);
     const showTrend = history.length > 1;
     if (showTrend) {
-      const th = create("th", "Wall time trend", "group trend-head");
+      const th = create("th", "Trend", "group trend-head");
       th.rowSpan = 2;
       th.scope = "col";
-      th.append(create("span", `last ${history.length} full runs`, "secondary"));
+      th.append(create("span", `last ${history.length} runs`, "metric"));
       top.append(th);
     }
     table.tHead.replaceChildren(top, sub);
@@ -741,7 +741,8 @@ export function renderDashboard(root, feed) {
       });
       th.append(toggle);
       const first = groups.map((group) => group.projects.get(name)).find(Boolean);
-      const pool = groups[0].projects.get(name)?.pool ?? first?.pool;
+      const own = groups.find((group) => !group.endToEnd && group.view !== "realm-matched");
+      const pool = own?.projects.get(name)?.pool ?? first?.pool;
       if (pool) th.append(create("span", pool, "secondary"));
       // Say why at a glance when a project has comparisons that don't count.
       const reasons = new Map();
@@ -833,19 +834,30 @@ export function renderDashboard(root, feed) {
       ({ status, reported }) => !reported || status === "failure"
     );
     get("#missing").hidden = details.length === 0;
-    get("#missing-projects").textContent = details
-      .map(({ name, kind, status, reported }) => {
-        const label =
-          status === "failure"
-            ? reported
-              ? "failed; partial results shown"
-              : "failed"
-            : run.inProgress && !status
-              ? "not yet reported"
-              : "no measurements";
-        return `${name} (${kind}: ${label})`;
+    const buckets = new Map();
+    for (const { name, kind, status, reported } of details) {
+      const label =
+        status === "failure"
+          ? reported
+            ? "Failed, partial results"
+            : "Failed"
+          : run.inProgress && !status
+            ? "Pending"
+            : "No measurements";
+      buckets.set(label, [
+        ...(buckets.get(label) ?? []),
+        kind === "browser" ? `${name} (browser)` : name
+      ]);
+    }
+    get("#missing summary").textContent =
+      `${details.length} ${details.length === 1 ? "project" : "projects"} failed or missing`;
+    get("#missing-projects").replaceChildren(
+      ...[...buckets].map(([label, names]) => {
+        const line = create("li");
+        line.append(create("strong", `${label}: `), names.join(", "));
+        return line;
       })
-      .join(", ");
+    );
     renderRows();
   }
 
@@ -889,7 +901,7 @@ async function start(root) {
     } catch {
       if (!render)
         root.querySelector("#message").textContent =
-          "Could not load benchmark results. Reload this page or open Benchmark runs.";
+          "Could not load results. Reload, or check GitHub Actions.";
     } finally {
       setTimeout(refresh, live ? 60_000 : 120_000);
     }

@@ -62,13 +62,13 @@
           <p id="coverage" aria-live="polite"></p>
         </div>
         <details id="missing" hidden>
-          <summary>Pending, failed, or missing project results</summary>
-          <p id="missing-projects"></p>
+          <summary>Failed or missing projects</summary>
+          <ul id="missing-projects"></ul>
         </details>
         <section id="scorecard" aria-labelledby="scorecard-title">
           <div class="section-head">
             <h2 id="scorecard-title">Scorecard</h2>
-            <p>How many comparable projects native-dom wins, and the typical (median) ratio.</p>
+            <p>Comparable projects where native-dom wins, and the median ratio.</p>
           </div>
           <div class="score-grid"></div>
           <p id="scorecard-note" class="note-e2e" hidden></p>
@@ -105,10 +105,7 @@
         <section id="suite-matrix" aria-labelledby="suite-title">
           <div class="section-head">
             <h2 id="suite-title">Library suites and applications</h2>
-            <p>
-              Each cell is the reference ÷ native-dom. Click a column to sort, a project for its raw
-              numbers, and hover a cell for both values.
-            </p>
+            <p>Reference ÷ native-dom. Sort by a column; open a project for raw numbers.</p>
           </div>
           <div
             class="scroller matrix-scroller"
@@ -128,7 +125,7 @@
         <section id="browser-matrix" aria-labelledby="browser-title">
           <div class="section-head">
             <h2 id="browser-title">Browser projects</h2>
-            <p>native-dom's simulated browser against the project's real Chromium run.</p>
+            <p>native-dom's browser mode against the project's Chromium run.</p>
           </div>
           <div
             class="scroller matrix-scroller"
@@ -146,26 +143,34 @@
           </div>
         </section>
         <p id="no-rows" role="status" hidden>No projects match this filter.</p>
-        <p class="notes">
-          realmPool is native-dom's default pool, so its columns come first, against happy-dom and
-          jsdom with isolation off; Jest suites have no realmPool and show the project pool only. A
-          ratio inside the job's A/A noise (two installs of the same native-dom build, on the same
-          pool) is a tie. Where a job has no A/A estimate, and for DOM + setup, differences under
-          5%, and wall times whose fastest–slowest rounds overlap, count as even. Darker cells mean
-          a bigger difference (1.25×, 1.5×, 2×, 3×). A pair is not comparable when either side
-          failed, or the two sides ran different tests; the scorecard leaves it out, and its reason
-          is in the cell's tooltip and the project's details. A run without the isolation-off
-          baseline shows realmPool end-to-end, after the project pool: those rows include
-          realmPool's own speedup. DOM + setup is environment setup plus DOM CPU time, not total
-          runner CPU. Changes since the previous run are leads, not verdicts: a paired run compares
-          the two native-dom builds on one machine.
-        </p>
+        <ul class="notes">
+          <li>
+            <strong>realmPool (default)</strong> is native-dom's default pool, compared against
+            happy-dom and jsdom with isolation off. Jest suites show the project pool only.
+          </li>
+          <li>
+            <strong>End-to-end</strong> columns (no isolation-off baseline) include realmPool's own
+            speedup, so they are not a DOM comparison.
+          </li>
+          <li>
+            <strong>Even:</strong> within the job's A/A noise (two installs of the same build). With
+            no A/A estimate, and for DOM + setup: under 5%, or overlapping wall-time rounds.
+          </li>
+          <li>
+            <strong>Not comparable:</strong> a side failed or the sides ran different tests. Left
+            out of the scorecard; the reason is in the tooltip.
+          </li>
+          <li>
+            <strong>Shading</strong> steps at 1.25×, 1.5×, 2× and 3×.
+            <strong>DOM + setup</strong> is environment setup plus DOM CPU, not total runner CPU.
+          </li>
+        </ul>
       </section>
       <details class="directory" open>
         <summary>
           Suite index <span class="count"><!--ENTRY_COUNT--></span>
         </summary>
-        <p>The current benchmark plan. Each suite links to the upstream revision it tests.</p>
+        <p>The current plan. Each suite links to the upstream revision it tests.</p>
         <div class="catalog"><!--SUITE_INDEX--></div>
       </details>
     </main>
