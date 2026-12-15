@@ -96,19 +96,15 @@
       ]
     },
     {
-      "reason": "fails on happy-dom 20.9.0 in some rounds only (1 of 3 in benchmark run #11): the tab stop moves to the inserted item",
-      "doms": ["happy-dom"],
-      "tests": [
-        "@mantine/core/Toolbar > keeps the tab stop on the focused item when an item is inserted before it"
-      ]
-    },
-    {
       "reason": "flaky on happy-dom: failed one timed round in benchmark run #15 and passed the warmup; native-dom and jsdom pass",
       "tests": [
-        "@mantine/core/Toolbar > moves the tab stop to a remaining item when the active item unmounts without Toolbar re-render",
-        "@mantine/core/Toolbar > moves the tab stop to the first enabled item when the active item becomes disabled",
         "@mantine/hooks/use-mutation-observer-target > observes the new element when target changes"
       ],
+      "doms": ["happy-dom"]
+    },
+    {
+      "reason": "flaky on happy-dom 20.9.0: Toolbar's roving tab stop tests fail now and then (one each in benchmark runs #11, #15 and #18), each a different test; native-dom and jsdom pass",
+      "patterns": ["@mantine/core/Toolbar > .*tab stop.*"],
       "doms": ["happy-dom"]
     }
   ]
