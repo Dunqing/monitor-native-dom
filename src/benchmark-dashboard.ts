@@ -42,6 +42,18 @@ function measurements(side: Measure | undefined, reference = false) {
   };
 }
 
+/**
+ * The Actions download holding a project's CPU profiles. Only a download of this repository's
+ * own run is accepted: the feed is public and the dashboard turns this into a link.
+ */
+export function profilesUrl(value: string | undefined, runId: number) {
+  const match =
+    /^https:\/\/github\.com\/Dunqing\/monitor-native-dom\/actions\/runs\/(\d+)\/artifacts\/\d+$/.exec(
+      value ?? ""
+    );
+  return match && Number(match[1]) === runId ? value : undefined;
+}
+
 type DashboardEntry = Pick<MatrixEntry, "kind" | "name" | "id"> & { setupKey?: string };
 const projectStatuses = ["success", "failure", "cancelled", "skipped"] as const;
 type ProjectStatus = (typeof projectStatuses)[number];
@@ -50,7 +62,7 @@ export function dashboardRun(
   entries: EntrySummary[],
   matrix: DashboardEntry[],
   metadata: RunMetadata,
-  progress?: { id: string; status: ProjectStatus }
+  progress?: { id: string; status: ProjectStatus; profiles?: string }
 ) {
   if (progress && !matrix.some(({ id }) => progress.id === id)) {
     throw new Error(`Project ${progress.id} is not in the benchmark plan`);
@@ -151,7 +163,12 @@ export function dashboardRun(
         name,
         kind,
         reported,
-        ...(progress && progress.id === id ? { status: progress.status } : {})
+        ...(progress && progress.id === id
+          ? {
+              status: progress.status,
+              ...(progress.profiles ? { profiles: progress.profiles } : {})
+            }
+          : {})
       };
     }),
     rows
@@ -167,7 +184,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     NATIVE_COMMIT,
     FULL_MATRIX,
     ENTRY_ID,
-    ENTRY_STATUS
+    ENTRY_STATUS,
+    PROFILES_URL
   } = process.env;
   if (!NATIVE_COMMIT || !/^[0-9a-f]{40}$/.test(NATIVE_COMMIT)) {
     throw new Error("benchmark-dashboard: missing or invalid native-dom SHA");
@@ -191,7 +209,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (ENTRY_ID || ENTRY_STATUS) {
     const status = projectStatuses.find((value) => value === ENTRY_STATUS);
     if (!ENTRY_ID || !status) throw new Error("benchmark-dashboard: invalid project status");
-    progress = { id: ENTRY_ID, status };
+    progress = { id: ENTRY_ID, status, profiles: profilesUrl(PROFILES_URL, metadata.id) };
   }
   const run = dashboardRun(
     JSON.parse(readFileSync(summary, "utf8")),

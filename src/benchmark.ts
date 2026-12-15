@@ -58,6 +58,7 @@ export function parse(args: string[]) {
     rounds?: number;
     ownCostRuns?: number;
     skipDeferredProfiles?: boolean;
+    saveProfiles?: string;
     aaOwnCost?: boolean;
     vmForks?: boolean;
   } = {};
@@ -97,6 +98,9 @@ export function parse(args: string[]) {
         break;
       case "--own-cost-runs":
         parsed.ownCostRuns = Number(value);
+        break;
+      case "--save-profiles":
+        parsed.saveProfiles = resolve(value);
         break;
       default:
         throw new Error(`Unknown argument: ${arg}`);
@@ -233,6 +237,12 @@ export type BenchmarkPlan = {
   sides: { side: string; dom: string; ownCostRuns: number }[];
 };
 
+// Flamegraphs need one profiled run per DOM of the project-pool comparison: the first round's.
+const savedSides = new Set(["main", ...comparedDoms]);
+export function saveProfilesArgs(root: string | undefined, side: string, round: number) {
+  return root && round === 1 && savedSides.has(side) ? [`--save-profiles=${join(root, side)}`] : [];
+}
+
 function benchmark(options: ReturnType<typeof parse>) {
   const entry = options.suite ? `suite-${options.suite}` : `browser-${options.project}`;
   const { rounds, warmup, sides, runner } = options.suite
@@ -290,7 +300,12 @@ function benchmark(options: ReturnType<typeof parse>) {
         failed = true;
       } else if (passed && round && ownCostRuns) {
         profiles.push({
-          args: [...args, "--runs=0", `--own-cost-runs=${ownCostRuns}`],
+          args: [
+            ...args,
+            "--runs=0",
+            `--own-cost-runs=${ownCostRuns}`,
+            ...saveProfilesArgs(options.saveProfiles, side, round)
+          ],
           install,
           file: `${prefix}-profile.json`,
           label: `${label} profile`

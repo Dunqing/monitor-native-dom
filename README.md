@@ -87,6 +87,23 @@ headline counts and medians, which use only comparable pairs.
 Historical wall-time and memory changes are shown only for matched reports outside both runs' A/A
 noise. Those changes are not regression verdicts.
 
+### Flamegraphs
+
+Dispatch a run with `-f upload-profiles=true` to keep the first profiled round's CPU profiles for
+native-dom and each reference in the project pool, as a 7-day `profiles-<project>` download. It is
+opt-in because the repository is public and the profiles name native-dom's JS functions and source
+files. When a run uploads them, the dashboard's project-pool view links **CPU profiles ↓** for that
+project. Download the zip (GitHub sign-in needed), then drop a `.cpuprofile` from
+`profiles/<side>/<suite>-<dom>/` on [speedscope](https://www.speedscope.app) or load it in Chrome
+DevTools' Performance panel. Vitest writes one profile per worker; the largest files are usually
+the test workers. Profiles are collected only where the round plan profiles DOM + setup, so the
+large suites also need `profile-large`, and browser projects have none.
+
+```sh
+gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
+  -f ref=main -f suites=suite:tanstack-react-query -f upload-profiles=true
+```
+
 ### Paired regression reports
 
 Pass `baseline` to compare two native-dom revisions on the same runner. In paired mode, `suites=all`

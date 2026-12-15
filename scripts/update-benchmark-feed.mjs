@@ -18,10 +18,10 @@ function mergeAttempt(previous, run) {
     // The aggregate report is authoritative for measurements. Preserve per-job status.
     return {
       ...run,
-      projects: run.projects.map((project) => ({
-        ...project,
-        status: before.get(projectKey(project)).status
-      }))
+      projects: run.projects.map((project) => {
+        const { status, profiles } = before.get(projectKey(project));
+        return { ...project, status, ...(profiles ? { profiles } : {}) };
+      })
     };
   }
   const additions = new Set(run.projects.filter(({ status }) => status).map(projectKey));

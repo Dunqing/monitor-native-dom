@@ -51,6 +51,31 @@ describe("incremental benchmark feed", () => {
     expect(updateFeed(feed, project("browser-vueuse", "success"))).toBe(feed);
   });
 
+  it("keeps each project's CPU-profile link through the final report", () => {
+    const url = "https://github.com/Dunqing/monitor-native-dom/actions/runs/40/artifacts/9";
+    const withProfiles = dashboardRun([], [...matrix], metadata, {
+      id: "suite-vueuse",
+      status: "success",
+      profiles: url
+    });
+    const merged = updateFeed(empty, withProfiles);
+    expect(merged.runs[0].projects[0].profiles).toBe(url);
+    const archived = updateFeed(merged, dashboardRun([], [...matrix], metadata));
+    expect(archived.runs[0].projects[0]).toMatchObject({ status: "success", profiles: url });
+    expect(archived.runs[0].projects[1].profiles).toBeUndefined();
+  });
+
+  it("accepts only this repository's own run downloads as profile links", async () => {
+    const { profilesUrl } = await import("./benchmark-dashboard.js");
+    const url = "https://github.com/Dunqing/monitor-native-dom/actions/runs/40/artifacts/9";
+    expect(profilesUrl(url, 40)).toBe(url);
+    expect(profilesUrl(url, 41)).toBeUndefined();
+    expect(
+      profilesUrl("https://github.com/other/repo/actions/runs/40/artifacts/9", 40)
+    ).toBeUndefined();
+    expect(profilesUrl("", 40)).toBeUndefined();
+  });
+
   it("does not merge results from different retry attempts", () => {
     const first = { ...project("suite-vueuse", "success"), rows: [suiteRow] };
     const retried = project("browser-vueuse", "failure", 2);

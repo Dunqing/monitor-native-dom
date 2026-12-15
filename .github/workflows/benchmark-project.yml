@@ -27,6 +27,9 @@ on:
       upload-logs:
         type: boolean
         default: false
+      upload-profiles:
+        type: boolean
+        default: false
       publish:
         type: boolean
         default: false
@@ -52,6 +55,7 @@ jobs:
       contents: read
     outputs:
       report-id: ${{ steps.reports.outputs.artifact-id }}
+      profiles-url: ${{ steps.profiles.outputs.artifact-url }}
     # GitHub stops a hosted job after 6 hours; n8n, the longest, plans about 4.
     timeout-minutes: 350
     env:
@@ -167,7 +171,8 @@ jobs:
         run: |
           if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
           pnpm -s benchmark "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} \
-            ${{ !inputs.profile-large && '--skip-deferred-profiles' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
+            ${{ !inputs.profile-large && '--skip-deferred-profiles' || '' }} \
+            ${{ inputs.upload-profiles && '--save-profiles=profiles' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
 
       - name: Project results
@@ -195,6 +200,17 @@ jobs:
             results/*.md
           if-no-files-found: ignore
           retention-days: 30
+
+      # Opt-in: the repository is public, and profiles name native-dom's JS functions and files.
+      - name: Upload the CPU profiles
+        id: profiles
+        if: always() && inputs.upload-profiles && inputs.baseline == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: profiles-${{ fromJSON(inputs.entry).id }}
+          path: profiles/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload the logs
         if: always() && inputs.upload-logs
@@ -239,6 +255,7 @@ jobs:
           MATRIX: ${{ inputs.matrix }}
           ENTRY_ID: ${{ fromJSON(inputs.entry).id }}
           ENTRY_STATUS: ${{ needs.measure.result }}
+          PROFILES_URL: ${{ needs.measure.outputs.profiles-url }}
         run: |
           mkdir -p "$RUNNER_TEMP/project-report"
           pnpm -s benchmark:summary "$RUNNER_TEMP/project-report" "$NATIVE_COMMIT" --json="$RUNNER_TEMP/summary.json"

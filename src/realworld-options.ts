@@ -74,6 +74,11 @@ export function parseArguments(args: string[]): {
   /** Jest suites: runs each profiled run as N consecutive --shard runs. */
   jestShards: number;
   keepProfiles: boolean;
+  /**
+   * --save-profiles=<dir>: moves the first passing profiled run's CPU profiles per DOM into
+   * <dir>/<suite>-<dom>, for flamegraphs.
+   */
+  saveProfiles: string | undefined;
   allowDebugBinding: boolean;
   /** Lays out native-dom windows (NATIVE_DOM_LAYOUT=1); needs a layout binding. */
   layout: boolean;
@@ -102,6 +107,7 @@ export function parseArguments(args: string[]): {
     ownCostRuns: 1,
     jestShards: 1,
     keepProfiles: false,
+    saveProfiles: undefined as string | undefined,
     allowDebugBinding: false,
     layout: false,
     skipTests: undefined as string | undefined,
@@ -158,6 +164,9 @@ export function parseArguments(args: string[]): {
     switch (name) {
       case "--runs":
         parsed.runs = positiveInteger(value, "--runs");
+        break;
+      case "--save-profiles":
+        parsed.saveProfiles = resolve(value);
         break;
       case "--jest-shards":
         parsed.jestShards = positiveInteger(value, "--jest-shards");
