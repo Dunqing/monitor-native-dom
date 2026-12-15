@@ -23,7 +23,11 @@ const positive = (value) => typeof value === "number" && Number.isFinite(value) 
 export function experimentVerdict(result, metric) {
   if (!result || result.verdict === "failed" || !positive(result.ratio?.median))
     return { kind: "invalid", text: "n/c" };
-  const change = result.ratio.median - 1;
+  // The change between the medians shown beside it, so the two always agree; the verdict itself
+  // comes from the per-round ratios. Older feeds without medians fall back to those.
+  const [base, head] =
+    metric === "memory" ? [result.baseMB, result.headMB] : [result.baseMs, result.headMs];
+  const change = (positive(base) && positive(head) ? head / base : result.ratio.median) - 1;
   const noise = [result.aa?.min, result.aa?.max].filter(positive).map((value) => value - 1);
   const band = noise.length ? Math.max(...noise.map(Math.abs)) : undefined;
   const detail = band === undefined ? undefined : `noise ±${percent(band)}`;
