@@ -55,7 +55,7 @@ pnpm bench:real:install --native-dom=/path/to/native-dom --pack=/tmp/nd-packed #
 pnpm bench:real:install --tarballs=/tmp/nd-packed                              # install what --pack wrote
 ```
 
-Build the checkout first, in native-dom: `(cd packages/native-core && pnpm exec napi build --platform --release --features layout)`, then `pnpm -w build` without native-core (`pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' build`), which would otherwise replace the layout binding with one without layout.
+Build the checkout first, in native-dom: `(cd packages/native-core && pnpm exec napi build --platform --release)`, then `pnpm -w build` without native-core (`pnpm exec vp run --filter './packages/*' --filter '!@native-dom/native-core' build`), which would otherwise replace the release binding with a debug one. [`scripts/build-native-dom.sh`](../scripts/build-native-dom.sh) does both and packs the result, as the workflows do.
 
 A packed directory holds the four tarballs, the binding and `native-dom-source.json` with the commit. The install records its source, the commit and whether the checkout's tracked files were dirty, and the hashes of the files it installed in `.native-dom-install/native-dom-source.json`. Before running, the harness refuses a stale install: files changed since the install, or, for an install from a checkout, JavaScript or a release binding in that checkout that differs from the installed copy. JSON reports record the commit under `nativeBinding.commit`.
 
@@ -369,3 +369,21 @@ The file is one JSON object:
 - `rawData`: the folder with the raw reports.
 
 Record medians, as the harness reports them, and keep the raw reports next to the file, in a folder of the same name.
+
+## Pitfalls
+
+These moved here from native-dom's agent guide with the harness.
+
+- Don't run a full real-world or browser-mode run while native-dom's gate runs on the same machine: the CPU contention makes timing-sensitive tests flake. Run them one after the other.
+- A fresh machine has no suites: set them up with `bench:real:setup` and run `bench:real` once. It skips a missing suite ("skip <suite>: missing") and still exits 0, so check the log.
+- A single-DOM run stops at the first failing suite, so when several may fail, run them one at a time. A run with more than one DOM (`--compare`, `--dom=a,b`) keeps going past a failing DOM, marks it `failing`, and still exits 1; with `--own-cost` it still profiles a DOM that failed only on tests, not one that crashed or timed out.
+- `bench:real:install` wipes the per-suite install copies (`.native-dom-install/suites/<suite>`), so an ad-hoc Vitest run against one needs a harness run of that suite first.
+- A fresh native-dom worktree needs `index.js` and `index.d.ts` from a napi build in `packages/native-core` before `bench:real:install --native-dom=<worktree>`.
+- A pnpm Jest suite needs its Jest packages hoisted (`publicHoistPattern` `*jest*` in its setup), or the harness can't find `jest-environment-node` or the `@jest/*` peers.
+- vite-plus bundles its own Vitest (5.0.5 in TipTap's pin): a setup that runs such a project on plain Vitest adds that version at the root so `pnpm exec vitest` finds it.
+- The harness refuses an install that differs from the checkout it was installed from, so the base side of a local A/B needs its own native-dom worktree (built packages, copied binding). Install it with `bench:real:install --native-dom=<worktree>`, or pack it once with `--pack=<dir>` and install with `--tarballs=<dir>`.
+- `--known-failures-for` keeps an A/A or single-DOM run on the same tests as the `--compare` run it controls; without it, a run without happy-dom also runs the tests only happy-dom's known failures skip. Compare the test counts (the "known failure entries" line) before bisecting native-dom.
+- Two installs of one build can differ by tens of MB of peak PSS (38 MB on VueUse): add a second A/A install before calling a memory gap of that size real. Runs of one install vary too: Vuetify browser mode by about 350 MB, Bootstrap by about 90 MB, Directus by about 500 MB. The first run in a fresh real-world root is about 30% higher; discard it.
+- When timing a native-dom commit from before the Stylo-only switch (`411344f`), strip the `bindingFeatures: ["stylo"]` tag from known failures on that side. Its binding has no `stylo` feature, so those entries aren't skipped and the two sides run different tests.
+- Suites installed with pnpm 11 keep their packages in its global virtual store, so editing an installed file in place (a Vitest patch) changes it for every install sharing the inode: write a new file and rename it over the original. The workflows turn the global virtual store off.
+- In cloud sessions behind a proxy, codeload.github.com tarballs can return 403, so lockfiles that pull git tarballs (n8n, Element Web) can't install as is: clone the repository at the lockfile's pin and point the harness copy at it with a `file:` spec.

@@ -118,7 +118,4 @@ See [the harness guide](docs/harness.md) for local benchmarks, Playwright setup,
   [benchmark plan](benchmarks/benchmark-plan.json)
 - [Dashboard source](dashboard) and [public results feed](https://github.com/Dunqing/monitor-native-dom/blob/benchmark-data/results.json)
 
-[`NATIVE_DOM_SYNC`](NATIVE_DOM_SYNC) records the last sync point for the harness imported from
-native-dom. [`scripts/sync-from-native-dom.sh`](scripts/sync-from-native-dom.sh) can replay upstream
-harness commits with `git-filter-repo`. If the monitor has diverged, review and merge the mapped
-changes rather than assuming they apply cleanly.
+The harness lives only here: native-dom no longer keeps a copy, so change it in this repository.
