@@ -18,13 +18,15 @@ on:
         description: Upload the run logs as artifacts (they hold test output, native-dom stack traces included)
         type: boolean
         default: false
-  # The future trigger from native-dom's pushes to main: a repository_dispatch
-  # of type native-dom-push with the payload {"sha": "<commit>"}.
+  # Sent by native-dom's monitor-compatibility.yml on each push to its main, with the
+  # payload {"sha": "<commit>"}.
   repository_dispatch:
     types: [native-dom-push]
 
+# Dispatched runs share one group: while one runs, only the newest push waits (GitHub cancels
+# an older pending run), so a burst of pushes runs the first and the last.
 concurrency:
-  group: compatibility-${{ github.event.client_payload.sha || inputs.ref }}-${{ inputs.suites || 'all' }}
+  group: ${{ github.event_name == 'repository_dispatch' && 'compatibility-native-dom-push' || format('compatibility-{0}-{1}', inputs.ref, inputs.suites) }}
   cancel-in-progress: false
 
 permissions:
