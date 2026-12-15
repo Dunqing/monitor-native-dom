@@ -171,12 +171,14 @@
         <p id="no-rows" role="status" hidden>No projects match this filter.</p>
         <ul class="notes">
           <li>
-            <strong>realmPool (default)</strong> is native-dom's default pool, compared against
-            happy-dom and jsdom with isolation off. Jest suites show the project pool only.
+            <strong>realmPool (default)</strong> is native-dom's default pool. Projects with the
+            opt-in isolation-off baseline also compare it against happy-dom and jsdom with isolation
+            off. Jest suites show the project pool only.
           </li>
           <li>
-            <strong>End-to-end</strong> columns (no isolation-off baseline) include realmPool's own
-            speedup, so they are not a DOM comparison.
+            <strong>End-to-end</strong> columns compare realmPool against happy-dom and jsdom on the
+            project's own pool, for every project. They include realmPool's own speedup, so they are
+            not a DOM comparison.
           </li>
           <li>
             <strong>Even:</strong> within the job's A/A noise (two installs of the same build). With

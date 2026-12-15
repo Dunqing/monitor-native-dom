@@ -94,4 +94,21 @@ describe("incremental benchmark feed", () => {
       orderedRuns([full, targeted, active], Date.parse(metadata.publishedAt) + 9 * 3_600_000)[0]
     ).toBe(full);
   });
+
+  it("stops treating an unfinished run as live once a newer full run supersedes it", async () => {
+    const { isLive } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
+    const now = Date.parse(metadata.publishedAt);
+    const cancelled = { ...metadata, number: 18, full: true, inProgress: true };
+    const newer = { ...metadata, number: 19, full: true, inProgress: true };
+    const targeted = { ...metadata, number: 20, full: false, inProgress: false };
+    expect(isLive(cancelled, now, [cancelled])).toBe(true);
+    expect(isLive(cancelled, now, [cancelled, targeted])).toBe(true);
+    // Full runs share a concurrency group: a newer one only starts once the older one ends.
+    expect(isLive(cancelled, now, [cancelled, newer])).toBe(false);
+    expect(isLive(newer, now, [cancelled, newer])).toBe(true);
+    // A targeted run is superseded only once a newer full run has finished.
+    const check = { ...metadata, number: 18, full: false, inProgress: true };
+    expect(isLive(check, now, [check, newer])).toBe(true);
+    expect(isLive(check, now, [check, { ...newer, inProgress: false }])).toBe(false);
+  });
 });

@@ -200,7 +200,7 @@ it("links a project's CPU profiles only from its own run's downloads", async () 
   expect(profilesLink(elsewhere, { project: "svelte" }, "main")).toBeUndefined();
 });
 
-it("leads with realmPool when it has its matched baseline, and the project pool otherwise", async () => {
+it("leads with realmPool's matched baseline when some project has it, and always keeps the end-to-end column", async () => {
   const { matrixGroups, cellStep } = await import(
     new URL("../dashboard/dashboard.js", import.meta.url).href
   );
@@ -220,7 +220,8 @@ it("leads with realmPool when it has its matched baseline, and the project pool 
     "realmPool (default) · memory",
     "Project pool · wall time",
     "Project pool · memory",
-    "Project pool · DOM + setup"
+    "Project pool · DOM + setup",
+    "realmPool (default) · wall time (e2e)"
   ]);
   expect(titles(matrixGroups(rows, "browser"))).toEqual([
     "realmPool (default) · wall time (e2e)",

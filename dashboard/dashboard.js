@@ -355,19 +355,24 @@ export function typicalText(typical, metric) {
     : `typically ${ratioText(1 / typical)} ${words.more}`;
 }
 
-// Scheduled jobs can take six hours. An interrupted workflow may never publish completion.
-const isLive = (run, now = Date.now()) =>
-  run.inProgress && now - Date.parse(run.updatedAt ?? run.publishedAt) < 8 * 60 * 60 * 1000;
+// Scheduled jobs can take six hours. A cancelled workflow never publishes completion, so a run
+// also stops being live once a newer full run has finished, or, for a full run, once a newer full
+// run has started: full runs share a concurrency group, so the newer one only starts after it.
+export const isLive = (run, now = Date.now(), runs = []) =>
+  Boolean(run.inProgress) &&
+  now - Date.parse(run.updatedAt ?? run.publishedAt) < 8 * 60 * 60 * 1000 &&
+  !runs.some((other) => other.number > run.number && other.full && (run.full || !other.inProgress));
 
 export function orderedRuns(runs, now = Date.now()) {
-  const priority = (run) => (isLive(run, now) ? 2 : run.full ? 1 : 0);
+  const priority = (run) => (isLive(run, now, runs) ? 2 : run.full ? 1 : 0);
   return [...runs].sort((a, b) => priority(b) - priority(a) || b.number - a.number);
 }
 
 /**
  * Every comparison on one page. Each table column group is one comparison and metric; its
- * sub-columns are the references. realmPool uses the matched baseline when the run has one, and
- * otherwise the end-to-end rows, labelled as such.
+ * sub-columns are the references. The isolation-off baseline is opt-in per project, so the
+ * matched realmPool columns cover only those projects; the end-to-end realmPool column, labelled
+ * as such, follows the project pool so every project has a realmPool comparison.
  */
 export function matrixGroups(rows, kind) {
   const has = (view) => projectRows(rows, view).length > 0;
@@ -389,14 +394,13 @@ export function matrixGroups(rows, kind) {
     ...group("main", "ownCostMs", "Project pool · DOM + setup")
   ];
   const vm = group("vm", "wallMs", "vmForks · wall time");
-  if (has("realm-matched"))
-    return [
-      ...group("realm-matched", "wallMs", "realmPool (default) · wall time"),
-      ...group("realm-matched", "peakPssMB", "realmPool (default) · memory"),
-      ...pool,
-      ...vm
-    ];
-  return [...pool, ...group("realm", "wallMs", "realmPool (default) · wall time"), ...vm];
+  return [
+    ...group("realm-matched", "wallMs", "realmPool (default) · wall time"),
+    ...group("realm-matched", "peakPssMB", "realmPool (default) · memory"),
+    ...pool,
+    ...group("realm", "wallMs", "realmPool (default) · wall time"),
+    ...vm
+  ];
 }
 
 /** How strongly to tint a cell: 1 (under 1.25×) to 5 (3× or more). */
@@ -500,7 +504,7 @@ export function renderDashboard(root, feed) {
             `#${run.number}`,
             shortDate.format(new Date(run.publishedAt)),
             !run.full && "targeted",
-            run.inProgress && (isLive(run) ? "running" : "partial")
+            run.inProgress && (isLive(run, Date.now(), runs) ? "running" : "partial")
           ]
             .filter(Boolean)
             .join(" · ")
@@ -558,6 +562,8 @@ export function renderDashboard(root, feed) {
     const lines = [
       ["realmPool (default)", "realm-matched", "happy-dom"],
       ["realmPool (default)", "realm-matched", "jsdom"],
+      ["realmPool (default)", "realm", "happy-dom"],
+      ["realmPool (default)", "realm", "jsdom"],
       ["realmPool (default)", "browser-realm", "chromium"],
       ["Project pool", "main", "happy-dom"],
       ["Project pool", "main", "jsdom"],
@@ -573,8 +579,11 @@ export function renderDashboard(root, feed) {
       const title = create("h4");
       title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
       head.append(title);
-      if (views[view].endToEnd) {
-        const tag = create("span", "end-to-end", "score-tag");
+      const tagText = views[view].endToEnd
+        ? "end-to-end"
+        : view === "realm-matched" && "isolation off";
+      if (tagText) {
+        const tag = create("span", tagText, "score-tag");
         tag.title = views[view].description;
         head.append(tag);
       }
@@ -586,12 +595,7 @@ export function renderDashboard(root, feed) {
       card.lastChild.classList.add("score-minor");
       return card;
     };
-    // Without the isolation-off baseline, realmPool's row says why it has no happy-dom or jsdom
-    // card, even when it has no other card.
-    const noBaseline =
-      !projectRows(run.rows, "realm-matched").length && projectRows(run.rows, "realm").length > 0;
     const names = [...new Set(lines.map(([pool]) => pool))];
-    if (noBaseline && !names.includes("realmPool (default)")) names.unshift("realmPool (default)");
     // One row of cards per pool, under the pool's name.
     const pools = names.map((pool) => {
       const group = create("section", undefined, "score-group");
@@ -601,14 +605,6 @@ export function renderDashboard(root, feed) {
           .filter(([name]) => name === pool)
           .map(([, view, reference]) => card(view, reference))
       );
-      if (pool === "realmPool (default)" && noBaseline)
-        row.append(
-          create(
-            "p",
-            "No happy-dom or jsdom score: this run has no isolation-off baseline.",
-            "score-placeholder"
-          )
-        );
       group.append(create("h3", pool, "score-pool"), row);
       return group;
     });
@@ -1048,7 +1044,7 @@ async function start(root) {
         const feed = text === last ? previousFeed : JSON.parse(text);
         if (feed.version !== 1 || !Array.isArray(feed.runs))
           throw new Error("Unknown benchmark feed format");
-        const active = feed.runs.some((run) => isLive(run));
+        const active = feed.runs.some((run) => isLive(run, Date.now(), feed.runs));
         if (text !== last || active !== live) {
           if (render) render(feed);
           else render = renderDashboard(root, feed);

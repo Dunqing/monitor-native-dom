@@ -546,21 +546,6 @@ tbody th {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: 10px;
 }
-.score-placeholder {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px dashed var(--line);
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-@media (min-width: 1000px) {
-  .score-placeholder {
-    grid-column: span 2;
-  }
-}
 .score-tag {
   font-size: 12px;
   font-weight: 500;
