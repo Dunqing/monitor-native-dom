@@ -360,6 +360,14 @@ function benchmark(options: ReturnType<typeof parse>) {
       }
       if (!ok) fail(side, label);
     }
+    // A failure that fails the job ends it after this round: every side has
+    // run once more, so the log lists each side's failures, and the summary
+    // marks the rounds left out.
+    if (failed) {
+      if (round < rounds)
+        console.log(`${entry}: a side failed in this round; stopping before the remaining rounds`);
+      return;
+    }
   }
   for (const { args, install, side, file, label } of profiles) {
     const passed = run("realworld.ts", [...args, `--json=${file}`], install, label);
