@@ -1,3 +1,5 @@
+import { flamegraphPath, renderFlamegraph } from "./flamegraph.js";
+
 const repo = "https://github.com/Dunqing/monitor-native-dom";
 const source =
   "https://raw.githubusercontent.com/Dunqing/monitor-native-dom/benchmark-data/results.json";
@@ -403,6 +405,8 @@ export function renderDashboard(root, feed) {
   // Per table: the column to sort by, as "<group index>:<reference>".
   const sorting = {};
   const open = new Set();
+  // Per opened project's flamegraph: the DOM shown and the zoomed frame.
+  const flameStates = new Map();
 
   function update(nextFeed) {
     runs = orderedRuns(nextFeed.runs);
@@ -539,7 +543,7 @@ export function renderDashboard(root, feed) {
     return td;
   }
 
-  function details(project, groups, span) {
+  function details(project, groups, span, kind) {
     const tr = create("tr", undefined, "details");
     const td = create("td");
     td.colSpan = span;
@@ -605,9 +609,18 @@ export function renderDashboard(root, feed) {
     const profiles = profilesLink(run, project, "main");
     if (profiles) {
       if (bits.length) meta.append(" · ");
-      meta.append(link("CPU profiles ↓ (flamegraphs)", profiles));
+      meta.append(link("Raw CPU profiles ↓ (.cpuprofile, for speedscope or DevTools)", profiles));
     }
-    td.append(grid, meta);
+    td.append(grid);
+    const flame = flamegraphPath(run, project.project, kind);
+    if (flame) {
+      const key = `${run.id}:${kind}:${project.project}`;
+      if (!flameStates.has(key)) flameStates.set(key, { focus: [] });
+      const box = create("section", undefined, "flame");
+      renderFlamegraph(box, flame, flameStates.get(key), create);
+      td.append(box);
+    }
+    td.append(meta);
     tr.append(td);
     return tr;
   }
@@ -737,7 +750,7 @@ export function renderDashboard(root, feed) {
       }
       body.push(tr);
       if (open.has(`${kind}:${name}`))
-        body.push(details({ project: name }, groups, columns.length + 1));
+        body.push(details({ project: name }, groups, columns.length + 1, kind));
     }
     table.tBodies[0].replaceChildren(...body);
     return names.length;

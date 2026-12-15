@@ -761,8 +761,20 @@ tbody th {
   background: var(--loss-3);
 }
 .details td {
+  --view: min(1120px, 100vw - 64px);
   padding: 14px 16px 16px;
   background: var(--subtle);
+}
+/* A wide matrix scrolls sideways; keep an opened project's details in view. */
+.details td > * {
+  position: sticky;
+  left: 16px;
+  max-width: calc(var(--view) - 34px);
+}
+@media (max-width: 720px) {
+  .details td {
+    --view: calc(100vw - 32px);
+  }
 }
 .details-grid {
   display: grid;
@@ -819,4 +831,193 @@ tbody th {
   font-size: 11px;
   line-height: 1.35;
   color: var(--warn-ink);
+}
+
+/* In-page flamegraph (dashboard/flamegraph.js). Categories: 0 native-dom, 1 happy-dom, 2 jsdom,
+   3 test runner, 4 tests & app, 5 dependencies, 6 node, 7 v8 / gc. DOMs keep their colours;
+   everything else is muted so the DOM's share reads first. */
+:root {
+  --cat-3: #a89bd6;
+  --cat-4: #cdbb8f;
+  --cat-5: #b4bcc6;
+  --cat-6: #d3d7dc;
+  --cat-7: #e6e8eb;
+  --cat-ink: #17191c;
+  --flame-row: 19px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cat-3: #6f62ad;
+    --cat-4: #8a7a55;
+    --cat-5: #5d646e;
+    --cat-6: #4a4f57;
+    --cat-7: #3a3e45;
+    --cat-ink: #f4f4f5;
+  }
+}
+.cat-0 {
+  --cat: var(--native-dom);
+  --cat-text: #0d0f12;
+}
+.cat-1 {
+  --cat: var(--happy-dom);
+  --cat-text: #0d0f12;
+}
+.cat-2 {
+  --cat: var(--jsdom);
+  --cat-text: #0d0f12;
+}
+.cat-3 {
+  --cat: var(--cat-3);
+}
+.cat-4 {
+  --cat: var(--cat-4);
+}
+.cat-5 {
+  --cat: var(--cat-5);
+}
+.cat-6 {
+  --cat: var(--cat-6);
+}
+.cat-7 {
+  --cat: var(--cat-7);
+}
+.flame {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.flame h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+}
+.flame-note,
+.flame-crumbs {
+  margin: 0.25rem 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.flame-bars {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.6rem 0 0.4rem;
+}
+.flame-bar-line {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr 10rem;
+  gap: 0.6rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+.flame-bar-track {
+  display: block;
+  height: 14px;
+}
+.flame-bar-fill {
+  display: flex;
+  height: 100%;
+  gap: 1px;
+}
+.flame-part {
+  display: block;
+  min-width: 1px;
+  background: var(--cat);
+}
+.flame-part:first-child {
+  border-radius: 2px 0 0 2px;
+}
+.flame-part:last-child {
+  border-radius: 0 2px 2px 0;
+}
+.flame-bar-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.flame-bar-value strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.flame-legend {
+  margin: 0.2rem 0 0.6rem;
+}
+.flame-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  background: var(--cat);
+  vertical-align: -1px;
+}
+.flame-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+.flame-tab,
+.flame-reset {
+  font: inherit;
+  font-size: 0.82rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.flame-tab[aria-pressed="true"] {
+  border-color: var(--swatch);
+  box-shadow: inset 0 -3px 0 var(--swatch);
+  font-weight: 600;
+}
+.flame-chart {
+  max-height: 28rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--subtle);
+}
+.flame-plot {
+  position: relative;
+  min-width: 640px;
+}
+.flame-cell {
+  position: absolute;
+  height: calc(var(--flame-row) - 1px);
+  padding: 0 4px;
+  border: 0;
+  border-right: 1px solid var(--subtle);
+  background: var(--cat);
+  color: var(--cat-text, var(--cat-ink));
+  font: 11px/18px var(--mono);
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.flame-cell.narrow {
+  padding: 0;
+  border-right-width: 0;
+}
+.flame-cell span {
+  pointer-events: none;
+}
+.flame-cell.context {
+  opacity: 0.55;
+}
+.flame-cell:hover,
+.flame-cell:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  z-index: 1;
+}
+@media (max-width: 640px) {
+  .flame-bar-line {
+    grid-template-columns: 5.5rem 1fr;
+  }
+  .flame-bar-value {
+    grid-column: 2;
+  }
 }
