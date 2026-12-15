@@ -566,7 +566,7 @@ tbody th {
   justify-content: space-between;
   gap: 8px;
 }
-.score-card h3 {
+.score-card h4 {
   margin: 0;
   font-size: 14px;
   font-weight: 620;
