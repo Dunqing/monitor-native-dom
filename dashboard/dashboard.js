@@ -94,6 +94,13 @@ const reasonText = {
   "DOM version changed": "DOM version changed between rounds",
   "invalid CPU profile": "invalid CPU profile"
 };
+// One or two words for a project row; the full reasons are in its tooltip.
+const shortReason = (reason) =>
+  /failed/.test(reason)
+    ? "failed"
+    : /different tests|changed between rounds/.test(reason)
+      ? "unstable"
+      : "n/c";
 // Differences under 5% are called even, as are wall times whose round ranges overlap.
 export const evenBand = 1.05;
 const date = new Intl.DateTimeFormat("en-GB", {
@@ -758,22 +765,27 @@ export function renderDashboard(root, feed) {
       const first = groups.map((group) => group.projects.get(name)).find(Boolean);
       const own = groups.find((group) => !group.endToEnd && group.view !== "realm-matched");
       const pool = own?.projects.get(name)?.pool ?? first?.pool;
-      if (pool) th.append(create("span", pool, "secondary"));
-      // Say why at a glance when a project has comparisons that don't count.
+      // Pool and, when some comparisons don't count, the main reason, on one line.
       const reasons = new Map();
       for (const { group, reference } of columns) {
         const result = verdict(group.projects.get(name)?.pairs[reference], group.metric);
         if (result.kind === "invalid")
           for (const reason of result.reasons) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
       }
+      const meta = create("span", pool, "secondary row-meta");
       if (reasons.size) {
-        const top = [...reasons.entries()]
-          .sort((a, b) => b[1] - a[1])
-          .map(([reason]) => reason.replace(/ \(.*\)$/, ""));
-        const note = create("span", `⚠ ${[...new Set(top)].slice(0, 2).join("; ")}`, "row-warn");
+        const top = [
+          ...new Set(
+            [...reasons.entries()]
+              .sort((a, b) => b[1] - a[1])
+              .map(([reason]) => reason.replace(/ \(.*\)$/, ""))
+          )
+        ];
+        const note = create("span", `⚠ ${shortReason(top[0])}`, "row-warn");
         note.title = [...reasons.keys()].join("\n");
-        th.append(note);
+        meta.append(pool ? " · " : "", note);
       }
+      if (pool || reasons.size) th.append(meta);
       tr.append(th);
       for (const { group, reference } of columns) {
         const project = group.projects.get(name);
