@@ -133,9 +133,9 @@ The harness adapts the upstream commands and applies the same exclusions to each
 happy-dom serialization (Lexical), use `<select>` iteration that happy-dom lacks (Svelte), or
 fail in happy-dom or jsdom only with isolation off, the matched `realmPool` reference, because
 they depend on state from earlier files (GitButler, Svelte, Tiptap, VueUse and tldraw editor).
-TanStack Lit Query, tldraw UI and Directus run no isolation-off baseline: Lit Query's files each
-define the same custom element class under their own tag name, which a shared registry rejects,
-and a fifth of tldraw UI's tests and a sixth of Directus's fail with isolation off.
+TanStack Lit Query, tldraw UI, Directus and Chatwoot run no isolation-off baseline: Lit Query's
+files each define the same custom element class under their own tag name, which a shared registry
+rejects, and with isolation off a sixth to a fifth of the others' tests fail.
 VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer files. These
 benchmark-only exclusions do not apply to standalone compatibility runs.
 Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
