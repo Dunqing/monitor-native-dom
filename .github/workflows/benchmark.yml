@@ -280,3 +280,73 @@ jobs:
         run: |
           gh auth setup-git --hostname github.com
           bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/benchmark-summary/dashboard.json" "$RUNNER_TEMP/benchmark-feed"
+
+  # A paired run (baseline set) is an experiment: its build against the baseline on one runner.
+  # It is published to the feed's experiments list, apart from the runs, so a branch never
+  # reaches main's scorecard or trends.
+  experiment:
+    name: Experiment summary
+    needs: [plan, benchmark]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.base != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: paired-*
+          path: paired
+          merge-multiple: true
+
+      - name: Summarize
+        env:
+          HEAD_REF: ${{ inputs.ref || 'main' }}
+          BASE_REF: ${{ inputs.baseline }}
+          HEAD_SHA: ${{ needs.plan.outputs.sha }}
+          BASE_SHA: ${{ needs.plan.outputs.base }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: pnpm exec tsx src/benchmark-experiment.ts paired "$MATRIX" experiment.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-experiment
+          overwrite: true
+          path: experiment.json
+          retention-days: 90
+
+  publish-experiment:
+    name: Publish experiment
+    needs: experiment
+    if: ${{ !cancelled() && needs.experiment.result == 'success' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Keep this short write job separate from runners that install and run third-party suites.
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: benchmark-experiment
+          path: ${{ runner.temp }}/benchmark-experiment
+      - name: Add the experiment to the public results feed
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git --hostname github.com
+          bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/benchmark-experiment/experiment.json" "$RUNNER_TEMP/benchmark-feed"

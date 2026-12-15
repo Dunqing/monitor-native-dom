@@ -24,9 +24,13 @@ import { checkedBindingVariable } from "./realworld-install-check.js";
 
 type Variant = "base" | "head" | "aa";
 const variants: Variant[] = ["base", "head", "aa"];
+/** The project's own pool, or realmPool, native-dom's default Vitest pool. */
+export type PairedPool = "project" | "realm";
 
 export interface PairedRun {
   suite: string;
+  /** Missing in reports from before realmPool was paired: the project pool. */
+  pool?: PairedPool;
   variant: Variant;
   round: number;
   warmup: boolean;
@@ -38,8 +42,17 @@ export interface PairedRun {
   workload?: string;
 }
 
+export interface PairedVerdict {
+  /** head/base per round, median, and the smallest and largest. */
+  ratio: { median: number; min: number; max: number };
+  /** aa/head per round: what the same build shows against itself. */
+  aa: { median: number; min: number; max: number };
+  verdict: "slower" | "faster" | "within noise" | "failed";
+}
+
 export interface PairedSuite {
   suite: string;
+  pool: PairedPool;
   rounds: number;
   medianMs: Record<Variant, number>;
   /** head/base per round, median, and the smallest and largest. */
@@ -47,6 +60,8 @@ export interface PairedSuite {
   /** aa/head per round: what the same build shows against itself. */
   aa: { median: number; min: number; max: number };
   verdict: "slower" | "faster" | "within noise" | "failed";
+  /** Peak memory, judged the same way; "failed" when a run has no memory reading. */
+  memory: PairedVerdict & { medianMB: Record<Variant, number> };
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,20 +71,12 @@ export function summarizePaired(
   runs: PairedRun[],
   thresholdPercent: number,
   expectedRounds?: number,
-  expectedWarmups?: number
+  expectedWarmups?: number,
+  pool: PairedPool = "project"
 ): PairedSuite {
-  const suiteRuns = runs.filter((run) => run.suite === suite);
+  const suiteRuns = runs.filter((run) => run.suite === suite && (run.pool ?? "project") === pool);
   const timed = suiteRuns.filter((run) => !run.warmup);
   const rounds = [...new Set(timed.map((run) => run.round))].sort((a, b) => a - b);
-  const wall = (variant: Variant, round: number) =>
-    timed.find((run) => run.variant === variant && run.round === round)?.wallMs;
-  const ratios: number[] = [];
-  const aa: number[] = [];
-  for (const round of rounds) {
-    const [base, head, again] = variants.map((variant) => wall(variant, round));
-    if (base && head) ratios.push(head / base);
-    if (head && again) aa.push(again / head);
-  }
   const schedule =
     expectedRounds === undefined
       ? [...new Set(suiteRuns.map((run) => run.round))]
@@ -78,10 +85,8 @@ export function summarizePaired(
           (_, i) => i + 1 - (expectedWarmups ?? 0)
         );
   const workload = suiteRuns[0]?.workload;
-  const failed =
+  const invalid =
     !workload ||
-    ratios.length === 0 ||
-    aa.length === 0 ||
     suiteRuns.length !== schedule.length * variants.length ||
     schedule.some((round) =>
       variants.some(
@@ -97,35 +102,54 @@ export function summarizePaired(
         run.wallMs! <= 0 ||
         run.workload !== workload
     );
-  const ratio = stats(ratios);
-  const control = stats(aa);
-  const effect = Math.abs(ratio.median - 1);
-  // The largest deviation any round's A/A showed: what this job's noise can do on its own.
-  const noise = Math.max(Math.abs(control.min - 1), Math.abs(control.max - 1));
-  const sameSign = ratios.every((value) => value > 1) || ratios.every((value) => value < 1);
-  const verdict = failed
-    ? "failed"
-    : effect * 100 > thresholdPercent && effect > noise && sameSign
-      ? ratio.median > 1
-        ? "slower"
-        : "faster"
-      : "within noise";
-  return {
-    suite,
-    rounds: ratios.length,
-    medianMs: Object.fromEntries(
+  const value = (metric: "wallMs" | "peakPssMB", variant: Variant, round: number) =>
+    timed.find((run) => run.variant === variant && run.round === round)?.[metric];
+  const judge = (metric: "wallMs" | "peakPssMB"): PairedVerdict => {
+    const ratios: number[] = [];
+    const aa: number[] = [];
+    for (const round of rounds) {
+      const [base, head, again] = variants.map((variant) => value(metric, variant, round));
+      if (base && head) ratios.push(head / base);
+      if (head && again) aa.push(again / head);
+    }
+    const ratio = stats(ratios);
+    const control = stats(aa);
+    const effect = Math.abs(ratio.median - 1);
+    // The largest deviation any round's A/A showed: what this job's noise can do on its own.
+    const noise = Math.max(Math.abs(control.min - 1), Math.abs(control.max - 1));
+    const sameSign = ratios.every((value) => value > 1) || ratios.every((value) => value < 1);
+    const complete = ratios.length === rounds.length && aa.length === rounds.length;
+    const verdict =
+      invalid || !complete || ratios.length === 0
+        ? "failed"
+        : effect * 100 > thresholdPercent && effect > noise && sameSign
+          ? ratio.median > 1
+            ? "slower"
+            : "faster"
+          : "within noise";
+    return { ratio, aa: control, verdict };
+  };
+  const medians = (metric: "wallMs" | "peakPssMB") =>
+    Object.fromEntries(
       variants.map((variant) => [
         variant,
         median(
           rounds
-            .map((round) => wall(variant, round))
+            .map((round) => value(metric, variant, round))
             .filter((value): value is number => value !== undefined)
         )
       ])
-    ) as Record<Variant, number>,
-    ratio,
-    aa: control,
-    verdict
+    ) as Record<Variant, number>;
+  const wall = judge("wallMs");
+  return {
+    suite,
+    pool,
+    rounds: rounds.filter(
+      (round) => value("wallMs", "base", round) && value("wallMs", "head", round)
+    ).length,
+    medianMs: medians("wallMs"),
+    ...wall,
+    memory: { ...judge("peakPssMB"), medianMB: medians("peakPssMB") }
   };
 }
 
@@ -170,6 +194,7 @@ function checkInstall(install: string): string {
 
 function runOnce(
   suite: string,
+  pool: PairedPool,
   variant: Variant,
   install: string,
   binding: string,
@@ -185,7 +210,7 @@ function runOnce(
       `--runner-arg=--reporter=${join(here, "benchmark-reporter.mjs")}`
     );
   }
-  const json = join(scratch, `${suite}-${variant}-${round}.json`);
+  const json = join(scratch, `${suite}-${pool}-${variant}-${round}.json`);
   rmSync(json, { force: true });
   const child = spawnSync(
     process.execPath,
@@ -198,6 +223,7 @@ function runOnce(
       "--runs=1",
       "--warmup=0",
       `--json=${json}`,
+      ...(pool === "realm" ? ["--env=ND_COMPARE_POOL=realm"] : []),
       ...cacheArgs
     ],
     {
@@ -229,9 +255,13 @@ function runOnce(
     !result.acceptedFailures?.length &&
     !result.timeouts &&
     (runner.name !== "vitest" ||
-      (fingerprint?.digest && fingerprint.pools?.length && fingerprint.count === counts.total));
+      (fingerprint?.digest && fingerprint.pools?.length && fingerprint.count === counts.total)) &&
+    // A realmPool run must have run native-dom on realmPool, not fallen back to the project pool.
+    (pool !== "realm" ||
+      (fingerprint?.domPools ?? fingerprint?.pools)?.join(",") === "native-dom-vm-forks");
   const run: PairedRun = {
     suite,
+    pool,
     variant,
     round,
     warmup,
@@ -254,7 +284,7 @@ function runOnce(
     ...(result?.tests ? { passed: result.tests.passed } : {})
   };
   if (!result || run.exitCode !== 0) {
-    console.error(`${suite} ${variant} round ${round}: exit ${run.exitCode}`);
+    console.error(`${suite} ${pool} ${variant} round ${round}: exit ${run.exitCode}`);
     console.error(`${child.stdout}\n${child.stderr}`.trim().split("\n").slice(-20).join("\n"));
   }
   return run;
@@ -279,7 +309,17 @@ function main(): void {
   }
   const runs: PairedRun[] = [];
   const summaries: PairedSuite[] = [];
-  for (const suite of options.suites) {
+  // realmPool is a Vitest pool, so Jest suites pair on their project pool only.
+  const pairs = options.suites.flatMap((suite) =>
+    options.pools
+      .filter(
+        (pool) =>
+          pool === "project" ||
+          suiteRunner(suites.find((candidate) => candidate.name === suite) ?? {}).name === "vitest"
+      )
+      .map((pool) => [suite, pool] as const)
+  );
+  for (const [suite, pool] of pairs) {
     for (let round = 1 - options.warmup; round <= options.rounds; round++) {
       const warmup = round < 1;
       const offset = (round + options.warmup) % variants.length;
@@ -287,6 +327,7 @@ function main(): void {
       for (const variant of order) {
         const run = runOnce(
           suite,
+          pool,
           variant,
           installs[variant],
           bindings.get(installs[variant])!,
@@ -296,14 +337,21 @@ function main(): void {
         );
         runs.push(run);
         console.log(
-          `${suite} ${warmup ? "warmup" : `round ${round}`} ${variant}: ${run.wallMs === undefined ? "no result" : `${(run.wallMs / 1000).toFixed(2)} s`}${run.exitCode === 0 ? "" : ` (exit ${run.exitCode})`}`
+          `${suite} ${pool} ${warmup ? "warmup" : `round ${round}`} ${variant}: ${run.wallMs === undefined ? "no result" : `${(run.wallMs / 1000).toFixed(2)} s`}${run.exitCode === 0 ? "" : ` (exit ${run.exitCode})`}`
         );
       }
     }
-    const summary = summarizePaired(suite, runs, options.threshold, options.rounds, options.warmup);
+    const summary = summarizePaired(
+      suite,
+      runs,
+      options.threshold,
+      options.rounds,
+      options.warmup,
+      pool
+    );
     summaries.push(summary);
     console.log(
-      `${suite}: head/base ${format(summary.ratio.median)} [${format(summary.ratio.min)}, ${format(summary.ratio.max)}], A/A ${format(summary.aa.median)} [${format(summary.aa.min)}, ${format(summary.aa.max)}]: ${summary.verdict}`
+      `${suite} (${pool}): head/base ${format(summary.ratio.median)} [${format(summary.ratio.min)}, ${format(summary.ratio.max)}], A/A ${format(summary.aa.median)} [${format(summary.aa.min)}, ${format(summary.aa.max)}]: ${summary.verdict}`
     );
   }
   if (options.json) {
@@ -339,6 +387,7 @@ function parseArguments(args: string[]) {
     head: "",
     aa: "",
     reportOnly: false,
+    pools: ["project"] as PairedPool[],
     rounds: 5,
     warmup: 1,
     threshold: 10,
@@ -355,7 +404,12 @@ function parseArguments(args: string[]) {
     else if (key === "--base") options.base = resolve(cwd, value);
     else if (key === "--head") options.head = resolve(cwd, value);
     else if (key === "--aa") options.aa = resolve(cwd, value);
-    else if (key === "--rounds") options.rounds = Number(value);
+    else if (key === "--pools") {
+      const pools = value.split(",").filter(Boolean);
+      if (!pools.length || pools.some((pool) => pool !== "project" && pool !== "realm"))
+        throw new Error("paired: --pools takes project, realm or both");
+      options.pools = [...new Set(pools)] as PairedPool[];
+    } else if (key === "--rounds") options.rounds = Number(value);
     else if (key === "--warmup") options.warmup = Number(value);
     else if (key === "--threshold") options.threshold = Number(value);
     else if (key === "--json") options.json = resolve(cwd, value);

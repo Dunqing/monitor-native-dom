@@ -69,4 +69,42 @@ describe("summarizePaired", () => {
       ).verdict
     ).toBe("within noise");
   });
+
+  it("judges peak memory on its own, and keeps realmPool runs apart from the project pool", () => {
+    const timed = runs([
+      [100, 85, 85],
+      [102, 86, 87],
+      [98, 84, 84]
+    ]).map((run) => ({ ...run, peakPssMB: run.variant === "base" ? 500 : 500 }));
+    const summary = summarizePaired("s", timed, 10);
+    expect(summary.pool).toBe("project");
+    expect(summary.verdict).toBe("faster");
+    expect(summary.memory.verdict).toBe("within noise");
+    expect(summary.memory.medianMB.head).toBe(500);
+    const realm = timed.map((run) => ({
+      ...run,
+      pool: "realm" as const,
+      wallMs: run.wallMs! * 2,
+      peakPssMB: run.variant === "base" ? 400 : 480
+    }));
+    const both = [...timed, ...realm];
+    expect(summarizePaired("s", both, 10).verdict).toBe("faster");
+    const realmSummary = summarizePaired("s", both, 10, undefined, undefined, "realm");
+    expect(realmSummary.medianMs.base).toBe(200);
+    expect(realmSummary.memory.verdict).toBe("slower");
+    expect(realmSummary.memory.ratio.median).toBeCloseTo(1.2, 5);
+  });
+
+  it("fails the memory verdict, not the wall-time one, when memory wasn't read", () => {
+    const summary = summarizePaired(
+      "s",
+      runs([
+        [100, 85, 85],
+        [102, 86, 87]
+      ]),
+      10
+    );
+    expect(summary.verdict).toBe("faster");
+    expect(summary.memory.verdict).toBe("failed");
+  });
 });

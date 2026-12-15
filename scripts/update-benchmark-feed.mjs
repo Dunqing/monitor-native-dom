@@ -64,7 +64,26 @@ export function updateFeed(feed, run) {
     runs: [
       ...sorted.filter(({ full }) => full).slice(0, 14),
       ...sorted.filter(({ full }) => !full).slice(0, 5)
-    ]
+    ],
+    ...(feed.experiments ? { experiments: feed.experiments } : {})
+  };
+}
+
+/**
+ * Experiments (a build paired against a base on one runner) are listed apart from the runs, so
+ * a branch never reaches main's scorecard or trends. A retry replaces its earlier attempt.
+ */
+export function updateExperiments(feed, experiment) {
+  if (feed.version !== 1 || !Array.isArray(feed.runs))
+    throw new Error("Unsupported benchmark feed");
+  const experiments = feed.experiments ?? [];
+  const previous = experiments.find(({ id }) => id === experiment.id);
+  if (previous && previous.attempt > experiment.attempt) return feed;
+  return {
+    ...feed,
+    experiments: [...experiments.filter(({ id }) => id !== experiment.id), experiment]
+      .sort((a, b) => b.number - a.number)
+      .slice(0, 10)
   };
 }
 
@@ -72,7 +91,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [path, source] = process.argv.slice(2);
   const feed = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : { version: 1, runs: [] };
   const run = JSON.parse(readFileSync(source, "utf8"));
-  const result = updateFeed(feed, run);
+  const result = run.kind === "experiment" ? updateExperiments(feed, run) : updateFeed(feed, run);
   if (result !== feed) writeFileSync(path, `${JSON.stringify(result)}\n`);
   // CPU breakdowns are kept only for the runs the feed still lists.
   const breakdowns = join(dirname(path), "cpu-breakdown");

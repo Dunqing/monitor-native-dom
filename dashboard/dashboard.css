@@ -489,6 +489,7 @@ tbody th {
   }
 }
 #scorecard,
+#experiments,
 #suite-matrix,
 #browser-matrix {
   margin-top: 26px;
@@ -1172,4 +1173,101 @@ ul.notes {
   margin: 18px 0 0;
   padding-left: 18px;
   line-height: 1.55;
+}
+/* Experiments: a build against its base on one runner, apart from the daily runs. */
+.experiments-body {
+  display: grid;
+  gap: 10px;
+}
+.experiment,
+.experiments-older {
+  /* Let the table scroll inside the card on narrow screens. */
+  min-width: 0;
+}
+.experiment {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.experiment header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-bottom: 6px;
+}
+.experiment h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 620;
+}
+.experiment h3 code {
+  font: 600 13px var(--mono);
+}
+.experiment h3 .secondary-inline {
+  font-weight: 400;
+  color: var(--muted);
+}
+.experiment header .secondary {
+  margin: 0;
+}
+.experiment-table {
+  width: 100%;
+  min-width: 640px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.experiment-table .col-project {
+  width: 22%;
+}
+.experiment-table .col-pool {
+  width: 16%;
+}
+.experiment-table tbody th {
+  vertical-align: top;
+}
+.experiment-table th,
+.experiment-table td {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+.experiment-table thead th {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.experiment-table tbody th {
+  font-weight: 600;
+}
+.experiment-table td .secondary {
+  display: inline;
+  margin-left: 6px;
+}
+.change-chip.is-even {
+  font-weight: 500;
+  color: var(--muted);
+}
+.change-chip.is-invalid {
+  color: var(--muted);
+}
+.experiment-missing {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.experiments-older summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 13px;
+  color: var(--muted);
+}
+.experiments-older[open] summary {
+  margin-bottom: 10px;
+}
+.experiments-older > .experiment + .experiment {
+  margin-top: 10px;
 }
