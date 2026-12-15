@@ -196,3 +196,20 @@ it("summarizes what every side left out, and shared reference versions", async (
   expect(sharedVersion([versioned("29.1.1"), versioned("29.1.1")], "jsdom")).toBe("29.1.1");
   expect(sharedVersion([versioned("29.1.1"), versioned("29.0.0")], "jsdom")).toBeUndefined();
 });
+
+it("links a project's CPU profiles only from its own run's downloads", async () => {
+  const { profilesLink } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
+  const url = "https://github.com/Dunqing/monitor-native-dom/actions/runs/42/artifacts/7";
+  const run = {
+    id: 42,
+    projects: [{ name: "svelte", kind: "suite", profiles: url }]
+  };
+  expect(profilesLink(run, { project: "svelte" }, "main")).toBe(url);
+  expect(profilesLink(run, { project: "svelte" }, "realm-matched")).toBeUndefined();
+  expect(profilesLink({ ...run, id: 43 }, { project: "svelte" }, "main")).toBeUndefined();
+  const elsewhere = {
+    ...run,
+    projects: [{ ...run.projects[0], profiles: "https://example.com/x" }]
+  };
+  expect(profilesLink(elsewhere, { project: "svelte" }, "main")).toBeUndefined();
+});

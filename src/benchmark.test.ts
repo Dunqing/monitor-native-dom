@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { parse, readPlan, rotated, suitePlan, suiteSides } from "./benchmark.js";
+import { parse, readPlan, rotated, saveProfilesArgs, suitePlan, suiteSides } from "./benchmark.js";
 import { dashboardRun } from "./benchmark-dashboard.js";
 import { withRealmPool } from "./benchmark-pool.js";
 import { markdown, median, summarize } from "./benchmark-summary.js";
@@ -45,6 +45,18 @@ describe("benchmark", () => {
     expect(rotated(["main", "aa"], 1)).toEqual(["main", "aa"]);
     expect(rotated(["main", "aa"], 2)).toEqual(["aa", "main"]);
     expect(rotated(["a", "b", "c"], 3)).toEqual(["c", "a", "b"]);
+  });
+
+  it("saves the first round's profiles for the project-pool sides only", () => {
+    expect(saveProfilesArgs("/p", "main", 1)).toEqual(["--save-profiles=/p/main"]);
+    expect(saveProfilesArgs("/p", "jsdom", 1)).toEqual(["--save-profiles=/p/jsdom"]);
+    expect(saveProfilesArgs("/p", "main", 2)).toEqual([]);
+    expect(saveProfilesArgs("/p", "aa", 1)).toEqual([]);
+    expect(saveProfilesArgs("/p", "realm", 1)).toEqual([]);
+    expect(saveProfilesArgs(undefined, "main", 1)).toEqual([]);
+    expect(
+      parse(["--suite=x", "--main=/a", "--aa=/b", "--out=/o", "--save-profiles=/p"]).saveProfiles
+    ).toBe("/p");
   });
 
   it("plans every suite that runs on more than one DOM", () => {

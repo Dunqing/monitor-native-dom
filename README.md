@@ -87,6 +87,18 @@ headline counts and medians, which use only comparable pairs.
 Historical wall-time and memory changes are shown only for matched reports outside both runs' A/A
 noise. Those changes are not regression verdicts.
 
+### Flamegraphs
+
+Every run uploads the first profiled round's CPU profiles for native-dom and each reference in the
+project pool, as a 7-day `profiles-<project>` download; dispatch with `-f upload-profiles=false` to
+skip it. The repository is public, so anyone signed in to GitHub can download them, and they name
+native-dom's JS functions and source files (not its source, and no test output). The dashboard's
+project-pool view links **CPU profiles ↓** for each project that has them. Download the zip, then
+drop a `.cpuprofile` from `profiles/<side>/<suite>-<dom>/` on [speedscope](https://www.speedscope.app)
+or load it in Chrome DevTools' Performance panel. Vitest writes one profile per worker; the largest
+files are usually the test workers. Profiles are collected only where the round plan profiles
+DOM + setup, so the large suites also need `profile-large`, and browser projects have none.
+
 ### Paired regression reports
 
 Pass `baseline` to compare two native-dom revisions on the same runner. In paired mode, `suites=all`

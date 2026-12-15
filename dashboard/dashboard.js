@@ -246,6 +246,21 @@ export function excludedText(excluded) {
   };
 }
 
+const profilesPattern =
+  /^https:\/\/github\.com\/Dunqing\/monitor-native-dom\/actions\/runs\/(\d+)\/artifacts\/\d+$/;
+
+/**
+ * The project's CPU-profile download, when its job uploaded one. Profiles come from the
+ * project-pool comparison, so other views don't link them.
+ */
+export function profilesLink(run, project, viewKey) {
+  if (viewKey !== "main") return;
+  const kind = views[viewKey].group === "browser" ? "browser" : "suite";
+  const entry = run.projects?.find(({ name, kind: k }) => name === project.project && k === kind);
+  const match = profilesPattern.exec(entry?.profiles ?? "");
+  return match && match[1] === String(run.id) ? entry.profiles : undefined;
+}
+
 /** A reference's version when every row in the view agrees on it, for the column header. */
 export function sharedVersion(projects, reference) {
   const versions = new Set(
@@ -660,6 +675,14 @@ export function renderDashboard(root, feed) {
         name.append(
           create("span", `${project.pool}${project.endToEnd ? " · end-to-end" : ""}`, "secondary")
         );
+        const profiles = profilesLink(run, project, viewKey);
+        if (profiles) {
+          const anchor = link("CPU profiles ↓", profiles);
+          anchor.className = "secondary profiles";
+          anchor.title =
+            "Download this run's .cpuprofile files (GitHub sign-in needed), then open one in speedscope.app or Chrome DevTools › Performance for a flamegraph.";
+          name.append(anchor);
+        }
         const left = excludedText(project.excluded);
         if (left?.short) {
           const note = create("span", left.short, "secondary excluded");

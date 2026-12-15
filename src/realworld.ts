@@ -2,7 +2,7 @@
 // timings. See docs/harness.md; the modules are realworld-suites (catalog),
 // realworld-options, realworld-install-check, realworld-runner and realworld-report.
 
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { threadEnv } from "./realworld-env.js";
 import { pssIntervalMs } from "./realworld-memory.js";
 import { join } from "node:path";
@@ -309,6 +309,15 @@ for (const suite of selectedSuites) {
           `${suite.name} [${dom}]: its profiled run failed; it gets no more profiled runs`
         );
         continue;
+      }
+      if (options.saveProfiles && round === 0) {
+        // The first passing profiled run per DOM, for flamegraphs. Later runs add nothing new
+        // to look at and would multiply the artifact's size.
+        const saved = join(options.saveProfiles, `${suite.name}-${dom}`);
+        rmSync(saved, { recursive: true, force: true });
+        mkdirSync(options.saveProfiles, { recursive: true });
+        cpSync(directory, saved, { recursive: true });
+        console.log(`  profiles saved to ${saved}`);
       }
       if (options.keepProfiles) {
         console.log(`  profiles kept in ${directory}`);

@@ -379,6 +379,9 @@ tbody th {
     sans-serif;
   color: var(--muted);
 }
+a.profiles {
+  width: fit-content;
+}
 .excluded {
   cursor: help;
   text-decoration: underline dotted;
