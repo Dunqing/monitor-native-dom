@@ -290,12 +290,18 @@ jobs:
           path: all
           merge-multiple: true
 
+      # Each results-<entry> artifact holds its results directory's files at its root.
       - name: Summarize
         env:
           SHA: ${{ needs.plan.outputs.sha }}
+          ENTRIES: ${{ needs.compatibility.result }}
         run: |
-          mkdir -p all/results
-          pnpm -s compatibility:summary all/results "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p all
+          pnpm -s compatibility:summary all "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          if { [ "$ENTRIES" = success ] || [ "$ENTRIES" = failure ]; } && ! compgen -G 'all/*.meta.json' > /dev/null; then
+            echo "::error::The entry jobs ran, but no results-* artifact held a result."
+            exit 1
+          fi
 
       # Marks the commit for the scheduled runs, once every entry ran (passing or failing).
       - name: Mark the commit as run
