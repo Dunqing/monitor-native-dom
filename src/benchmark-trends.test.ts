@@ -136,6 +136,13 @@ describe("day-to-day change", () => {
     expect(leadGroup(after.rows, "suite", "query")).toBe("realm-matched");
     expect(leadGroup(after.rows, "suite", "mantine")).toBe("main");
     expect(leadGroup(after.rows, "browser", "query")).toBe("browser");
+    // Browser projects lead with realmPool too: Chromium has no realmPool baseline.
+    const browser = (r: ReturnType<typeof row>, pool: string) => ({ ...r, group: "browser", pool });
+    const browserRows = [
+      browser(row("chromium", 50, 100), "realmPool"),
+      browser(row("chromium", 100, 100), "threads")
+    ];
+    expect(leadGroup(browserRows, "browser", "query")).toBe("browser-realm");
     const changes = runChanges(after, before, "suite");
     expect(
       changes.map(({ project, group }: { project: string; group: string }) => [project, group])

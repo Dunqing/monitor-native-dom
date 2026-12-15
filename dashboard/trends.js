@@ -19,28 +19,30 @@ const positive = (value) => Number.isFinite(value) && value > 0;
 /**
  * The comparison a project's trend follows. realmPool is native-dom's default pool, so a suite
  * follows its like-for-like realmPool rows when the run has them, and otherwise the project pool
- * (Jest suites have no realmPool). Browser projects follow the project pool: their realmPool rows
- * are end-to-end, not a DOM comparison.
+ * (Jest suites have no realmPool). Browser projects follow realmPool too: Chromium can't run on
+ * it, so its end-to-end rows are the only realmPool comparison they will ever have.
  */
 export function leadGroup(rows, kind, project) {
-  if (kind === "browser") return "browser";
-  return rows.some((row) => row.group === "realm-matched" && row.project === project)
-    ? "realm-matched"
-    : "main";
+  const has = (inView) => rows.some((row) => inView(row) && row.project === project);
+  if (kind === "browser") return has(viewOf(kind, "browser-realm")) ? "browser-realm" : "browser";
+  return has(viewOf(kind, "realm-matched")) ? "realm-matched" : "main";
 }
 
 /** How the changes table names the comparison a project follows. */
 export const poolNames = {
   "realm-matched": "realmPool (default)",
   main: "Project pool",
-  browser: "Browser mode"
+  "browser-realm": "realmPool (default), end-to-end",
+  browser: "Project pool"
 };
 
 /** Rows of one comparison group. */
 export const viewOf = (kind, group = kind === "browser" ? "browser" : "main") =>
   group === "browser"
     ? (row) => row.group === "browser" && row.pool !== "realmPool"
-    : (row) => row.group === group;
+    : group === "browser-realm"
+      ? (row) => row.group === "browser" && row.pool === "realmPool"
+      : (row) => row.group === group;
 
 export function ratioOf(row, metric) {
   if (!row || row.reasons?.length) return;
@@ -109,7 +111,7 @@ export function projectChange(beforeRows, afterRows, metric) {
 
 /** Every project's change since the previous full run, for wall time and peak memory. */
 export function runChanges(run, previous, kind) {
-  const leads = kind === "browser" ? ["browser"] : ["realm-matched", "main"];
+  const leads = kind === "browser" ? ["browser-realm", "browser"] : ["realm-matched", "main"];
   const projects = [
     ...new Set(
       run.rows
