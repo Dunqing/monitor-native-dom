@@ -8,6 +8,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync
 } from "node:fs";
 import { join, relative } from "node:path";
@@ -430,9 +431,12 @@ export function domVersion(
   suiteModules: string | undefined
 ): string | undefined {
   const name = domLibraries[dom];
-  const root = name && domLibraryRoot(suite, dom, suiteModules);
-  if (!name || !root) return undefined;
+  if (!name) return undefined;
   try {
+    // The suite's links can be symlinks into pnpm's store, where the library sits beside them.
+    const found = domLibraryRoot(suite, dom, suiteModules);
+    if (!found) return undefined;
+    const root = realpathSync(found);
     const own = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
       name?: string;
       version?: string;
