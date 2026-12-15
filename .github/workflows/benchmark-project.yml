@@ -279,6 +279,8 @@ jobs:
           pattern: part-${{ fromJSON(inputs.entry).id }}-*
           path: ${{ runner.temp }}/parts
       - name: Merge
+        # pipefail: a merge that throws must fail this job, not pass through tee and upload no report.
+        shell: bash
         env:
           ENTRY_KIND: ${{ fromJSON(inputs.entry).kind }}
           ENTRY_NAME: ${{ fromJSON(inputs.entry).name }}
@@ -288,7 +290,7 @@ jobs:
           if pnpm -s exec tsx src/benchmark-merge.ts results "$RUNNER_TEMP"/parts/*/ | tee -a "$GITHUB_STEP_SUMMARY"; then
             pnpm -s benchmark:summary results "$SHA" | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
           else
-            echo "Could not merge the parts of $ENTRY_KIND $ENTRY_NAME: a part has no reports. Check its job." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Could not merge the parts of $ENTRY_KIND $ENTRY_NAME. See this step's log, and the part jobs." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
       - name: Upload the reports
