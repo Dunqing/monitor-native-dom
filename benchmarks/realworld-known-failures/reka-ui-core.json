@@ -256,6 +256,18 @@
         "given a multiple Select in a form > submits every selected value",
         "given a multiple Select in a form > submits the new selection after the value is replaced or changed in place"
       ]
+    },
+    {
+      "reason": "Chromium-correct: Reka UI sets hidden to until-found on closed content; native-dom keeps the keyword, as Chromium does (the same cause as nuxt-ui's until-found snapshots), and the tests expect the empty hidden attribute jsdom and happy-dom give (\"expected 'until-found' to be ''\")",
+      "tests": [
+        "given a Collapsible with `unmountOnHide:false`  > should have hidden attribute",
+        "given a Collapsible with `unmountOnHide:false`  > when clicking the trigger > and clicking the trigger again > should close the content"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 in some rounds only, a different subset each round (benchmark runs #5 and #11): AssertionError on the number of rendered content references",
+      "doms": ["happy-dom"],
+      "patterns": [".* > drops the reference while an as-child content renders no element"]
     }
   ]
 }

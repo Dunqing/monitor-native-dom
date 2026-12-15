@@ -8,6 +8,12 @@
       ]
     },
     {
+      "reason": "jsdom-calibrated computed style: the shared style-prop tests expect toHaveStyle({background: <color>}), but getComputedStyle serializes the background shorthand in full, as Chromium does (\"rgb(217, 72, 15) none repeat scroll 0% 0% / auto padding-box border-box\", checked in Playwright's Chromium); jsdom returns the specified color. Started failing in benchmark run #11 (native-dom a3a93b09)",
+      "patterns": [
+        ".* > supports system properties > (?:supports c, bg and opacity props|supports style: array of theme functions)"
+      ]
+    },
+    {
       "reason": "jsdom-calibrated computed style: toHaveStyle compares getComputedStyle with the specified value, which jsdom returns unresolved; native-dom resolves rem, calc() and var() and normalizes colors, as Chromium does",
       "tests": [
         "@mantine/code-highlight/Diff > supports line styles api: styles (MantineProvider function)",
@@ -87,6 +93,13 @@
       "doms": ["happy-dom"],
       "tests": [
         "@mantine/core/Splitter > merges per-handle styles and props and overrides thumb visibility independently"
+      ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 in some rounds only (1 of 3 in benchmark run #11): the tab stop moves to the inserted item",
+      "doms": ["happy-dom"],
+      "tests": [
+        "@mantine/core/Toolbar > keeps the tab stop on the focused item when an item is inserted before it"
       ]
     }
   ]

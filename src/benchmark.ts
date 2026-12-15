@@ -142,11 +142,20 @@ function run(script: string, args: string[], install: string | undefined, label:
       stdio: "inherit"
     }
   );
-  if (child.status !== 0) {
-    failed = true;
-    console.log(`${label} exited ${child.status ?? child.signal}`);
-  }
+  if (child.status !== 0) console.log(`${label} exited ${child.status ?? child.signal}`);
   return child.status === 0;
+}
+
+// The extra pools (realmPool, isolation off, vm pools) are compared in rows of
+// their own, which a failure marks not comparable. It does not fail the job,
+// so one crashing pool leaves the project's main comparison standing.
+export function failsJob(side: string) {
+  return !(side === "realm" || side.startsWith("noisolate-") || side.startsWith("vm-"));
+}
+
+function fail(side: string, label: string) {
+  if (failsJob(side)) failed = true;
+  else console.log(`${label}: the ${side} pool failed; its rows are marked, the job goes on`);
 }
 
 export function suiteSides(options: ReturnType<typeof parse>) {
@@ -277,7 +286,13 @@ function benchmark(options: ReturnType<typeof parse>) {
     sides: sides.map(({ side, dom, ownCostRuns }) => ({ side, dom, ownCostRuns }))
   };
   writeFileSync(join(options.out, `${entry}-plan.json`), JSON.stringify(plan));
-  const profiles: { args: string[]; install: string; file: string; label: string }[] = [];
+  const profiles: {
+    args: string[];
+    install: string;
+    side: string;
+    file: string;
+    label: string;
+  }[] = [];
   for (let round = warmup ? 0 : 1; round <= rounds; round++) {
     const position = Math.floor(Math.max(0, round - 1) * Math.max(1, sides.length / rounds)) + 1;
     for (const { side, install, args, ownCostRuns } of rotated(sides, position)) {
@@ -290,14 +305,15 @@ function benchmark(options: ReturnType<typeof parse>) {
         install,
         label
       );
+      let ok = passed;
       if (!existsSync(file)) {
         console.error(`Missing report: ${file}`);
-        failed = true;
+        ok = false;
       } else if (
         options.project &&
         JSON.parse(readFileSync(file, "utf8")).runs?.[0]?.exitCode !== 0
       ) {
-        failed = true;
+        ok = false;
       } else if (passed && round && ownCostRuns) {
         profiles.push({
           args: [
@@ -307,18 +323,18 @@ function benchmark(options: ReturnType<typeof parse>) {
             ...saveProfilesArgs(options.saveProfiles, side, round)
           ],
           install,
+          side,
           file: `${prefix}-profile.json`,
           label: `${label} profile`
         });
       }
+      if (!ok) fail(side, label);
     }
   }
-  for (const { args, install, file, label } of profiles) {
-    run("realworld.ts", [...args, `--json=${file}`], install, label);
-    if (!existsSync(file)) {
-      console.error(`Missing report: ${file}`);
-      failed = true;
-    }
+  for (const { args, install, side, file, label } of profiles) {
+    const passed = run("realworld.ts", [...args, `--json=${file}`], install, label);
+    if (!existsSync(file)) console.error(`Missing report: ${file}`);
+    if (!passed || !existsSync(file)) fail(side, label);
   }
 }
 

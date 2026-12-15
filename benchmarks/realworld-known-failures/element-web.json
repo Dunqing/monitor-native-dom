@@ -505,7 +505,9 @@
         "useTheme > follows a forced theme in the effective theme only",
         "useTheme > follows changes to the theme setting",
         "useTheme > reports system theme matching without changing the chosen theme",
-        "useTheme > returns the chosen theme as the effective theme when not matching the system"
+        "useTheme > returns the chosen theme as the effective theme when not matching the system",
+        "theme > setTheme > should switch theme if CSS are preloaded",
+        "theme > setTheme > should switch theme if CSS is loaded during pooling"
       ]
     }
   ]
