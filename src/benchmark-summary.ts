@@ -221,7 +221,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     const actual = workload?.pools?.join(",");
     if (actual) pools.add(actual);
     if (
-      side === "realm" &&
+      (side === "realm" || side === "realm-aa") &&
       (workload?.domPools ?? workload?.pools)?.join(",") !== "native-dom-vm-forks"
     ) {
       issues.add("pool mismatch");
@@ -267,7 +267,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
 }
 
 const fileName =
-  /^(suite|browser)-(.+?)-(?:plan|(main|aa|chromium|realm|happy-dom|jsdom|noisolate-happy-dom|noisolate-jsdom|vm-native-dom|vm-happy-dom|vm-jsdom)-(\d+))\.json$/;
+  /^(suite|browser)-(.+?)-(?:plan|(main|aa|chromium|realm|realm-aa|happy-dom|jsdom|noisolate-happy-dom|noisolate-jsdom|vm-native-dom|vm-happy-dom|vm-jsdom)-(\d+))\.json$/;
 
 function validPlan(plan: BenchmarkPlan) {
   return (
@@ -395,11 +395,12 @@ function issues(native: Measure | undefined, other: Measure | undefined, samePoo
   return [...reasons];
 }
 
+// realmPool is native-dom's default pool, so its like-for-like comparison comes first.
 export const comparisonGroups = [
+  ["realm-matched", "realmPool (default) vs references with isolation off"],
   ["main", "Project pool / Jest"],
-  ["realm-matched", "realmPool vs references with isolation off"],
   ["vm", "Matched vmForks"],
-  ["realm", "End-to-end: realmPool vs project pool (not a DOM comparison)"],
+  ["realm", "End-to-end: realmPool (default) vs project pool (not a DOM comparison)"],
   ["browser", "Browser mode vs Chromium"]
 ] as const;
 
@@ -435,11 +436,15 @@ export function controlNoise(main?: number[], control?: number[]) {
 
 /**
  * The same job's A/A noise: how far two installs of the same build drift apart, as the largest
- * |log ratio| of a round. It applies to every row of the entry, since all sides share the runner.
+ * |log ratio| of a round. The project pool and realmPool each have their own control; a pool's
+ * noise applies to every row of the entry that runs native-dom on it.
  */
-export function entryNoise(entry: EntrySummary): { wallMs?: number; peakPssMB?: number } {
-  const main = entry.sides.main?.["native-dom"];
-  const aa = entry.sides.aa?.["native-dom"];
+export function entryNoise(
+  entry: EntrySummary,
+  pool: "main" | "realm" = "main"
+): { wallMs?: number; peakPssMB?: number } {
+  const main = entry.sides[pool]?.["native-dom"];
+  const aa = entry.sides[pool === "realm" ? "realm-aa" : "aa"]?.["native-dom"];
   if (!main || !aa || issues(main, aa, true).length) return {};
   return {
     wallMs: controlNoise(main.timedSamples?.wall, aa.timedSamples?.wall),
@@ -477,7 +482,12 @@ export function* comparisons(entries: EntrySummary[], group: ComparisonGroup, co
     for (const variant of browser ? ["main", "realm"] : [group]) {
       const native = sides[variant === "realm-matched" ? "realm" : variant]?.["native-dom"];
       if (!native && variant !== "main") continue;
-      const aa = variant === "main" ? sides.aa?.["native-dom"] : undefined;
+      const aa =
+        variant === "main"
+          ? sides.aa?.["native-dom"]
+          : variant.startsWith("realm")
+            ? sides["realm-aa"]?.["native-dom"]
+            : undefined;
       const control = aa && !issues(native, aa, true).length ? aa : undefined;
       for (const ref of browser ? ["chromium"] : ["happy-dom", "jsdom"]) {
         const other = refs?.[ref];
@@ -492,7 +502,8 @@ export function* comparisons(entries: EntrySummary[], group: ComparisonGroup, co
           ? "realmPool"
           : (native?.pools ?? plan?.runner ?? "baseline");
         const invalidProfile = Boolean(native?.invalidProfile || other?.invalidProfile);
-        const noise = entryNoise(entry);
+        const noise =
+          variant === "vm" ? {} : entryNoise(entry, variant.startsWith("realm") ? "realm" : "main");
         const valid = !reasons.length;
         yield {
           entry,

@@ -146,11 +146,11 @@ function run(script: string, args: string[], install: string | undefined, label:
   return child.status === 0;
 }
 
-// The extra pools (realmPool, isolation off, vm pools) are compared in rows of
-// their own, which a failure marks not comparable. It does not fail the job,
-// so one crashing pool leaves the project's main comparison standing.
+// realmPool is native-dom's default pool, so its sides fail the job like the
+// project pool's. The optional vm pools are compared in rows of their own,
+// which a failure marks not comparable without failing the job.
 export function failsJob(side: string) {
-  return !(side === "realm" || side.startsWith("noisolate-") || side.startsWith("vm-"));
+  return !side.startsWith("vm-");
 }
 
 function fail(side: string, label: string) {
@@ -173,12 +173,13 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   const runner = suiteRunner(suite);
   const skipTests = join(projectRoot, "benchmarks", "benchmark-skip-tests.json");
   const participant = (side: string, dom: string, vm = false, isolateOff = false) => {
-    const install = side === "aa" ? options.aa : options.main;
+    const install = side === "aa" || side === "realm-aa" ? options.aa : options.main;
     return {
       side,
       dom,
       install,
-      ownCostRuns: vm || isolateOff || (side === "aa" && !aaOwnCost) ? 0 : ownCostRuns,
+      ownCostRuns:
+        vm || isolateOff || side === "realm-aa" || (side === "aa" && !aaOwnCost) ? 0 : ownCostRuns,
       args: [
         `--suite=${name}`,
         `--dom=${dom}`,
@@ -193,7 +194,7 @@ export function suiteSides(options: ReturnType<typeof parse>) {
           : []),
         ...(vm ? ["--pool=vmForks"] : []),
         ...(isolateOff ? ["--runner-arg=--no-isolate"] : []),
-        ...(side === "realm" ? ["--env=ND_COMPARE_POOL=realm"] : []),
+        ...(side === "realm" || side === "realm-aa" ? ["--env=ND_COMPARE_POOL=realm"] : []),
         "--warmup=0"
       ]
     };
@@ -201,7 +202,8 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   const sides = doms.map((dom) => participant(dom === "native-dom" ? "main" : dom, dom));
   sides.push(participant("aa", "native-dom"));
   if (runner.name === "vitest") {
-    sides.push(participant("realm", "native-dom"));
+    // realmPool's own A/A control: the noise band for the realmPool rows.
+    sides.push(participant("realm", "native-dom"), participant("realm-aa", "native-dom"));
     if (planned?.isolateOffBaseline ?? true)
       sides.push(
         ...doms
@@ -217,18 +219,18 @@ function browserSides(options: ReturnType<typeof parse>) {
   const name = options.project!;
   const { rounds: plannedRounds, warmup } = readPlan().browser;
   const rounds = options.rounds ?? plannedRounds;
-  const sides = ["main", "chromium", "aa", "realm"].map((side) => {
+  const sides = ["main", "chromium", "aa", "realm", "realm-aa"].map((side) => {
     const dom = side === "chromium" ? "chromium" : "native-dom";
     return {
       side,
       dom,
       ownCostRuns: 0,
-      install: side === "aa" ? options.aa : options.main,
+      install: side === "aa" || side === "realm-aa" ? options.aa : options.main,
       args: [
         `--project=${name}`,
         `--mode=${dom}`,
         "--memory",
-        `--env=ND_COMPARE_POOL=${side === "realm" || side === "chromium" ? side : "threads"}`
+        `--env=ND_COMPARE_POOL=${side === "chromium" ? side : side.startsWith("realm") ? "realm" : "threads"}`
       ]
     };
   });
