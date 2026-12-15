@@ -1,4 +1,5 @@
 import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
+import { renderChanges, series, sparkline, sparkTitle, trendRuns } from "./trends.js";
 
 const repo = "https://github.com/Dunqing/monitor-native-dom";
 const source =
@@ -702,6 +703,16 @@ export function renderDashboard(root, feed) {
       th.append(button);
       sub.append(th);
     }
+    // Wall time against every reference over the recent full runs, when there are any.
+    const history = trendRuns(runs, run);
+    const showTrend = history.length > 1;
+    if (showTrend) {
+      const th = create("th", "Wall time trend", "group trend-head");
+      th.rowSpan = 2;
+      th.scope = "col";
+      th.append(create("span", `last ${history.length} full runs`, "secondary"));
+      top.append(th);
+    }
     table.tHead.replaceChildren(top, sub);
 
     const body = [];
@@ -744,9 +755,21 @@ export function renderDashboard(root, feed) {
         if (reference === group.references[0]) td.classList.add("first");
         tr.append(td);
       }
+      if (showTrend) {
+        const lines = groups[0].references.map((reference) => ({
+          reference,
+          points: series(history, kind, name, reference, "wallMs")
+        }));
+        const td = create("td", undefined, "trend");
+        td.append(sparkline(root.ownerDocument, lines, { width: 112, height: 26 }));
+        td.title = sparkTitle(lines, "Wall time");
+        tr.append(td);
+      }
       body.push(tr);
       if (open.has(`${kind}:${name}`))
-        body.push(details({ project: name }, groups, columns.length + 1, kind));
+        body.push(
+          details({ project: name }, groups, columns.length + 1 + (showTrend ? 1 : 0), kind)
+        );
     }
     table.tBodies[0].replaceChildren(...body);
     return names.length;
@@ -754,6 +777,14 @@ export function renderDashboard(root, feed) {
 
   function renderRows() {
     renderScorecard();
+    renderChanges(get("#changes"), {
+      run,
+      runs,
+      create,
+      link,
+      swatch,
+      document: root.ownerDocument
+    });
     const shown = renderMatrix("suite") + renderMatrix("browser");
     get("#no-rows").textContent =
       run.inProgress && !run.rows.length

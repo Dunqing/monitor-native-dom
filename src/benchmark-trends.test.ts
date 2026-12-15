@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+
+const {
+  projectChange,
+  referenceChange,
+  runChanges,
+  series,
+  trendRuns,
+  incomparable,
+  pairedCommand
+} = await import(new URL("../dashboard/trends.js", import.meta.url).href);
+
+const row = (
+  reference: string,
+  native: number,
+  other: number,
+  {
+    key = `k-${reference}`,
+    noise = 0.02,
+    version = undefined as string | undefined,
+    reasons = [] as string[]
+  } = {}
+) => ({
+  group: "main",
+  project: "query",
+  pool: "forks",
+  reference,
+  native: { wallMs: native, peakPssMB: 100 },
+  other: { wallMs: other, peakPssMB: 100, ...(version ? { domVersion: version } : {}) },
+  history: { key, wallMs: noise, peakPssMB: noise },
+  reasons
+});
+
+describe("day-to-day change", () => {
+  it("flags native-dom only when every comparable reference saw the same move", () => {
+    // native-dom 15% slower; both references unchanged.
+    const before = [row("happy-dom", 100, 150), row("jsdom", 100, 200)];
+    const slower = [row("happy-dom", 115, 150), row("jsdom", 115, 200)];
+    expect(projectChange(before, slower, "wallMs").kind).toBe("slower");
+    const faster = [row("happy-dom", 85, 150), row("jsdom", 85, 200)];
+    expect(projectChange(before, faster, "wallMs").kind).toBe("faster");
+    // Only happy-dom got faster: a reference moved, not native-dom.
+    const one = [row("happy-dom", 100, 130), row("jsdom", 100, 200)];
+    expect(projectChange(before, one, "wallMs").kind).toBe("same");
+  });
+
+  it("ignores moves within the noise or under 5%", () => {
+    const before = [row("jsdom", 100, 200, { noise: 0.2 })];
+    expect(projectChange(before, [row("jsdom", 115, 200, { noise: 0.2 })], "wallMs").kind).toBe(
+      "same"
+    );
+    const quiet = [row("jsdom", 100, 200, { noise: 0 })];
+    expect(projectChange(quiet, [row("jsdom", 104, 200, { noise: 0 })], "wallMs").kind).toBe(
+      "same"
+    );
+    expect(
+      referenceChange(quiet[0], row("jsdom", 104, 200, { noise: 0 }), "wallMs").threshold
+    ).toBe(Math.log(1.05));
+  });
+
+  it("doesn't compare across setup, version or validity changes", () => {
+    const before = row("happy-dom", 100, 150, { version: "20.9.0" });
+    expect(incomparable(before, row("happy-dom", 100, 150, { version: "20.10.0" }))).toBe(
+      "happy-dom 20.9.0 → 20.10.0"
+    );
+    expect(incomparable(before, row("happy-dom", 100, 150, { key: "other" }))).toBe(
+      "setup changed"
+    );
+    expect(
+      projectChange([before], [row("happy-dom", 130, 150, { key: "other" })], "wallMs").kind
+    ).toBe("nc");
+    const failed = row("happy-dom", 130, 150, { reasons: ["tests failed"] });
+    expect(projectChange([before], [failed], "wallMs").kind).toBe("nc");
+  });
+
+  it("compares the selected run with the previous full run", () => {
+    const run = (number: number, full: boolean, native: number) => ({
+      number,
+      full,
+      nativeCommit: `c${number}`,
+      rows: [row("jsdom", native, 200)]
+    });
+    const runs = [run(5, false, 200), run(4, true, 115), run(3, true, 100), run(2, false, 50)];
+    const history = trendRuns(runs, runs[1]);
+    expect(history.map(({ number }: { number: number }) => number)).toEqual([4, 3]);
+    const [change] = runChanges(history[0], history[1], "suite");
+    expect(change.metrics.wallMs.kind).toBe("slower");
+    // Oldest first, as the sparkline draws it.
+    const points = series(history, "suite", "query", "jsdom", "wallMs");
+    expect(points.map(({ ratio }: { ratio: number }) => ratio.toFixed(2))).toEqual([
+      "2.00",
+      "1.74"
+    ]);
+  });
+
+  it("marks a break in a trend where setup changed", () => {
+    const runs = [1, 2, 3].map((number) => ({
+      number,
+      full: true,
+      nativeCommit: `c${number}`,
+      rows: [row("jsdom", 100, 200, { key: number < 3 ? "a" : "b" })]
+    }));
+    const points = series([...runs].reverse(), "suite", "query", "jsdom", "wallMs");
+    expect(points.map(({ breakBefore }: { breakBefore: boolean }) => breakBefore)).toEqual([
+      false,
+      false,
+      true
+    ]);
+  });
+
+  it("builds the paired-run command for the two builds", () => {
+    expect(pairedCommand("query", "aaa", "bbb")).toBe(
+      "gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main -f ref=bbb -f baseline=aaa -f suites=suite:query"
+    );
+  });
+});

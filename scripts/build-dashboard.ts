@@ -26,7 +26,7 @@ const html = sections.map(([title, suites]) => {
 });
 const dir = "tmp/dashboard-site";
 mkdirSync(dir, { recursive: true });
-for (const file of ["dashboard.js", "cpu-breakdown.js", "dashboard.css"])
+for (const file of ["dashboard.js", "cpu-breakdown.js", "trends.js", "dashboard.css"])
   copyFileSync(`dashboard/${file}`, `${dir}/${file}`);
 const page = readFileSync("dashboard/index.html", "utf8")
   .replace("<!--ENTRY_COUNT-->", String(entries.length))
