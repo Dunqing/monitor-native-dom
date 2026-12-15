@@ -512,7 +512,7 @@ export function renderDashboard(root, feed) {
     const card = (view, reference) => {
       const card = create("article", undefined, "score-card");
       const head = create("header");
-      const title = create("h3");
+      const title = create("h4");
       title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
       head.append(title);
       if (views[view].endToEnd) {
@@ -528,8 +528,14 @@ export function renderDashboard(root, feed) {
       card.lastChild.classList.add("score-minor");
       return card;
     };
+    // Without the isolation-off baseline, realmPool's row says why it has no happy-dom or jsdom
+    // card, even when it has no other card.
+    const noBaseline =
+      !projectRows(run.rows, "realm-matched").length && projectRows(run.rows, "realm").length > 0;
+    const names = [...new Set(lines.map(([pool]) => pool))];
+    if (noBaseline && !names.includes("realmPool (default)")) names.unshift("realmPool (default)");
     // One row of cards per pool, under the pool's name.
-    const pools = [...new Set(lines.map(([pool]) => pool))].map((pool) => {
+    const pools = names.map((pool) => {
       const group = create("section", undefined, "score-group");
       const row = create("div", undefined, "score-row");
       row.append(
@@ -537,12 +543,7 @@ export function renderDashboard(root, feed) {
           .filter(([name]) => name === pool)
           .map(([, view, reference]) => card(view, reference))
       );
-      // Without the isolation-off baseline, say why realmPool has no happy-dom or jsdom card.
-      if (
-        pool === "realmPool (default)" &&
-        !projectRows(run.rows, "realm-matched").length &&
-        projectRows(run.rows, "realm").length
-      )
+      if (pool === "realmPool (default)" && noBaseline)
         row.append(
           create(
             "p",
