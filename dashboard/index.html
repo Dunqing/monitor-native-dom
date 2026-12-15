@@ -118,15 +118,19 @@
         <p class="notes">
           Each reference cell says how that DOM did against native-dom:
           <span class="key is-win">green</span> means native-dom used less,
-          <span class="key is-loss">red</span> means it used more. Differences under 5%, and wall
-          times whose fastest–slowest rounds overlap, count as even. The headline medians include
-          only comparable pairs. A pair is <span class="key is-invalid">not comparable</span> when
-          either side failed, or the two sides ran different tests; its values stay visible but it
-          is left out of the headline. The chart plots reference ÷ native-dom on a log scale, so a
-          bar to the right of 1× favors native-dom. The grey band is the ±5% even zone; striped bars
-          are not comparable, and are clipped at the edge when off the scale. Changes vs. an earlier
-          run are shown only for matching benchmarks outside both runs’ A/A noise. They are not
-          regression verdicts.
+          <span class="key is-loss">red</span> means it used more. A ratio inside the job's A/A
+          noise (two installs of the same native-dom build) is a tie. Where a job has no A/A
+          estimate, and for DOM + setup, differences under 5%, and wall times whose fastest–slowest
+          rounds overlap, count as even. Indicative rows (~) are a single reading: one timed round,
+          or no A/A estimate. The headline medians include only comparable pairs. A pair is
+          <span class="key is-invalid">not comparable</span> when either side failed, or the two
+          sides ran different tests; its values stay visible but it is left out of the headline.
+          End-to-end realmPool rows include the pool's own speedup and get no headline. Every side
+          leaves out the same known failures; hover "left out on every side" for the breakdown. The
+          chart plots reference ÷ native-dom on a log scale, so a bar to the right of 1× favors
+          native-dom. The grey band is the ±5% even zone; striped bars are not comparable, and are
+          clipped at the edge when off the scale. Changes vs. an earlier run are shown only for
+          matching benchmarks outside both runs’ A/A noise. They are not regression verdicts.
         </p>
       </section>
       <details class="directory" open>

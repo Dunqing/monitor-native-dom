@@ -142,3 +142,57 @@ it("fits the speedup chart's log scale to the comparable ratios", async () => {
   expect(scale.position(800)).toBe(100);
   expect(ratioScale([1.2, 1.5, 2.19], 18).ticks.length).toBeLessThan(scale.ticks.length);
 });
+
+it("uses the feed's A/A tie and indicative flags when present", () => {
+  const base = rows[0];
+  // 1.29× but inside a wide A/A band: a tie, not a win.
+  const tied = { ...base, tie: { wallMs: true, peakPssMB: false }, indicative: false };
+  expect(verdict(tied, "wallMs")).toMatchObject({ kind: "even", noise: true });
+  expect(verdictText(verdict(tied, "wallMs"), "happy-dom", "wallMs")).toBe(
+    "Tie: within A/A noise (1.29×)"
+  );
+  // 1.01× outside a tight A/A band is a real, if small, difference.
+  const rhf = { ...rows[4], tie: { wallMs: false }, indicative: true };
+  expect(verdict(rhf, "wallMs")).toMatchObject({ kind: "win", indicative: true });
+  // No noise estimate for DOM + setup: falls back to the 5% band.
+  expect(verdict(tied, "ownCostMs").noise).toBeUndefined();
+  const projects = projectRows([tied, rhf, { ...rows[1], indicative: true }], "main");
+  expect(headline(projects, "happy-dom", "wallMs")).toMatchObject({
+    win: 1,
+    even: 1,
+    indicative: 1
+  });
+});
+
+it("separates matched and end-to-end realmPool rows", () => {
+  const matched = { ...rows[0], group: "realm-matched", pool: "realmPool", endToEnd: false };
+  const endToEnd = { ...rows[0], group: "realm", pool: "realmPool", endToEnd: true };
+  const legacy = { ...rows[1], group: "realm", pool: "realmPool" };
+  expect(projectRows([matched, endToEnd], "realm-matched")).toHaveLength(1);
+  expect(projectRows([matched, endToEnd], "realm-matched")[0].endToEnd).toBe(false);
+  // Runs published before the matched baseline still read as end-to-end.
+  expect(projectRows([legacy], "realm")[0].endToEnd).toBe(true);
+});
+
+it("summarizes what every side left out, and shared reference versions", async () => {
+  const { excludedText, sharedVersion } = await import(
+    new URL("../dashboard/dashboard.js", import.meta.url).href
+  );
+  const left = excludedText({
+    excludedFiles: 2,
+    nativeDom: 5,
+    byDom: { "happy-dom": 3, "happy-dom,jsdom": 1 },
+    skipList: 4,
+    runInPlace: 1
+  });
+  expect(left.short).toBe("13 tests + 2 files left out on every side");
+  expect(left.detail).toBe(
+    "Left out on every side: 5 native-dom fails, 3 happy-dom fails, 1 happy-dom + jsdom fails, 4 benchmark skip list, 2 files excluded, 1 known failures run in place"
+  );
+  expect(
+    excludedText({ excludedFiles: 0, nativeDom: 0, byDom: {}, skipList: 0, runInPlace: 0 })
+  ).toBeUndefined();
+  const versioned = (version: string) => ({ pairs: { jsdom: { other: { domVersion: version } } } });
+  expect(sharedVersion([versioned("29.1.1"), versioned("29.1.1")], "jsdom")).toBe("29.1.1");
+  expect(sharedVersion([versioned("29.1.1"), versioned("29.0.0")], "jsdom")).toBeUndefined();
+});

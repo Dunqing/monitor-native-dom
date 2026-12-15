@@ -9,11 +9,18 @@ const views = {
     label: "Project pool / Jest",
     description: "Every DOM uses the project's own worker settings or Jest runner."
   },
+  "realm-matched": {
+    group: "realm-matched",
+    label: "realmPool · matched",
+    description:
+      "native-dom runs on realmPool; happy-dom and jsdom run with Vitest's isolation off on the same job. This is the like-for-like realmPool comparison, though realmPool still starts each file in a fresh realm."
+  },
   realm: {
     group: "realm",
-    label: "realmPool",
+    label: "realmPool · end-to-end",
+    endToEnd: true,
     description:
-      "native-dom runs on realmPool; happy-dom and jsdom keep the project's worker settings."
+      "native-dom runs on realmPool; happy-dom and jsdom keep the project's worker settings, so these rows include realmPool's own speedup. Not a DOM comparison."
   },
   browser: {
     group: "browser",
@@ -23,8 +30,10 @@ const views = {
   },
   "browser-realm": {
     group: "browser",
-    label: "Browser mode · realmPool",
-    description: "native-dom's simulated browser on realmPool, against real Chromium.",
+    label: "Browser mode · realmPool (end-to-end)",
+    endToEnd: true,
+    description:
+      "native-dom's simulated browser on realmPool, against real Chromium on the project's pool, so these rows include realmPool's own speedup.",
     pool: (pool) => pool === "realmPool"
   },
   vm: {
@@ -77,6 +86,8 @@ const reasonText = {
   "different revisions": "sides tested different revisions",
   "wrong build": "wrong native-dom build",
   "unexpected environment": "unexpected DOM",
+  "isolation mismatch": "sides ran with different isolation",
+  "DOM version changed": "DOM version changed between rounds",
   "invalid CPU profile": "invalid CPU profile"
 };
 // Differences under 5% are called even, as are wall times whose round ranges overlap.
@@ -169,13 +180,19 @@ export function verdict(pair, metric) {
   if (reasons.length) return { kind: "invalid", reasons };
   const ratio = ratioFor(pair, metric);
   if (ratio === undefined) return { kind: "missing" };
+  const indicative = Boolean(pair.indicative);
+  // Prefer the job's own A/A noise band when the feed has one for this metric.
+  const tie = pair.tie?.[metric];
+  if (typeof tie === "boolean") {
+    return { kind: tie ? "even" : ratio > 1 ? "win" : "loss", ratio, noise: tie, indicative };
+  }
   const overlap =
     metric === "wallMs" &&
     pair.rounds > 1 &&
     rangesOverlap(wallRange(pair.native), wallRange(pair.other));
   const within = Math.abs(Math.log(ratio)) < Math.log(evenBand);
   const kind = overlap || within ? "even" : ratio > 1 ? "win" : "loss";
-  return { kind, ratio, overlap };
+  return { kind, ratio, overlap, indicative };
 }
 
 export function verdictText(result, reference, metric) {
@@ -187,6 +204,7 @@ export function verdictText(result, reference, metric) {
     case "loss":
       return `${name} ${ratioText(1 / result.ratio)} ${words.less}`;
     case "even":
+      if (result.noise) return `Tie: within A/A noise (${ratioText(result.ratio)})`;
       return result.overlap && Math.abs(Math.log(result.ratio)) >= Math.log(evenBand)
         ? `Even: rounds overlap (${ratioText(result.ratio)})`
         : `About even (${ratioText(result.ratio)})`;
@@ -195,6 +213,45 @@ export function verdictText(result, reference, metric) {
     default:
       return "Not measured";
   }
+}
+
+/**
+ * What every side left out of a project's run, from the feed's `excluded` counts. Failures that
+ * still run in place are not left out, so they are listed but not added to the total.
+ */
+export function excludedText(excluded) {
+  if (!excluded || typeof excluded !== "object") return;
+  const count = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
+  const byDom = Object.entries(excluded.byDom ?? {}).map(([dom, n]) => [dom, count(n)]);
+  const tests =
+    count(excluded.nativeDom) + count(excluded.skipList) + byDom.reduce((sum, [, n]) => sum + n, 0);
+  const files = count(excluded.excludedFiles);
+  const parts = [
+    count(excluded.nativeDom) && `${count(excluded.nativeDom)} native-dom fails`,
+    ...byDom.filter(([, n]) => n).map(([dom, n]) => `${n} ${dom.replace(/,/g, " + ")} fails`),
+    count(excluded.skipList) && `${count(excluded.skipList)} benchmark skip list`,
+    files && `${files} file${files === 1 ? "" : "s"} excluded`,
+    count(excluded.runInPlace) && `${count(excluded.runInPlace)} known failures run in place`
+  ].filter(Boolean);
+  if (!tests && !files && !parts.length) return;
+  const short = [
+    tests && `${tests} test${tests === 1 ? "" : "s"}`,
+    files && `${files} file${files === 1 ? "" : "s"}`
+  ]
+    .filter(Boolean)
+    .join(" + ");
+  return {
+    short: short ? `${short} left out on every side` : undefined,
+    detail: `Left out on every side: ${parts.join(", ")}`
+  };
+}
+
+/** A reference's version when every row in the view agrees on it, for the column header. */
+export function sharedVersion(projects, reference) {
+  const versions = new Set(
+    projects.flatMap((project) => project.pairs[reference]?.other?.domVersion ?? [])
+  );
+  return versions.size === 1 ? [...versions][0] : undefined;
 }
 
 /** The raw ratio of a non-comparable pair, drawn striped in the chart but never counted. */
@@ -220,6 +277,8 @@ export function projectRows(rows, viewKey) {
         pool: row.pool,
         rounds: row.rounds,
         native: row.native,
+        excluded: row.excluded,
+        endToEnd: Boolean(view.endToEnd || row.endToEnd),
         pairs: {}
       };
       projects.set(key, project);
@@ -245,7 +304,7 @@ function median(values) {
 
 /** Headline counts for one reference. Only comparable pairs count toward the totals. */
 export function headline(projects, reference, metric) {
-  const counts = { win: 0, loss: 0, even: 0, invalid: 0, missing: 0 };
+  const counts = { win: 0, loss: 0, even: 0, invalid: 0, missing: 0, indicative: 0 };
   const ratios = [];
   for (const project of projects) {
     const pair = project.pairs[reference];
@@ -253,6 +312,7 @@ export function headline(projects, reference, metric) {
     const result = verdict(pair, metric);
     counts[result.kind]++;
     if (result.ratio !== undefined) ratios.push(result.ratio);
+    if (result.indicative) counts.indicative++;
   }
   return {
     ...counts,
@@ -364,8 +424,34 @@ export function renderDashboard(root, feed) {
     get("#results").hidden = false;
   }
 
-  function renderSummary(projects, references, metric) {
+  function renderSummary(projects, references, metric, viewKey) {
     const words = metricText[metric];
+    if (views[viewKey]?.endToEnd) {
+      // A DOM headline here would credit realmPool's own speedup to the DOM.
+      const note = create("article", undefined, "tile tile-note");
+      note.append(create("h2", "No headline for end-to-end rows"));
+      const text = create(
+        "p",
+        "These rows include realmPool's own speedup, so they don't measure the DOM. ",
+        "tile-breakdown"
+      );
+      const matched = viewKey === "realm" && projectRows(run.rows, "realm-matched").length;
+      if (matched) {
+        const button = create("button", "Show realmPool · matched", "link-button");
+        button.type = "button";
+        button.addEventListener("click", () => {
+          groupSelect.value = "realm-matched";
+          renderRows();
+        });
+        text.append(button);
+      } else if (viewKey === "realm") {
+        text.append("This run has no matched realmPool baseline.");
+      }
+      note.append(text);
+      get("#summary").replaceChildren(note);
+      get("#summary").hidden = false;
+      return;
+    }
     const tiles = references.map((reference) => {
       const counts = headline(projects, reference, metric);
       const tile = create("article", undefined, "tile");
@@ -383,10 +469,18 @@ export function renderDashboard(root, feed) {
         tile.append(lead);
         const parts = [
           `${counts.win} ${words.less}`,
-          `${counts.even} even`,
+          `${counts.even} even or tied`,
           `${counts.loss} ${words.more}`
         ];
         tile.append(create("p", parts.join(" · "), "tile-breakdown"));
+        if (counts.indicative)
+          tile.append(
+            create(
+              "p",
+              `${counts.indicative} of these ${counts.indicative === 1 ? "is" : "are"} indicative: a single round or no A/A noise estimate`,
+              "tile-breakdown"
+            )
+          );
       }
       if (counts.invalid || counts.missing) {
         const excluded = [];
@@ -446,6 +540,10 @@ export function renderDashboard(root, feed) {
     const striped = create("span");
     striped.append(create("span", undefined, "swatch swatch-striped"), "not comparable (n/c)");
     legend.append(striped);
+    if (entries.some(({ results }) => results.some(([, result]) => result.indicative)))
+      legend.append(create("span", "~ indicative (single reading)"));
+    if (views[groupSelect.value]?.endToEnd)
+      legend.append(create("span", "End-to-end: includes realmPool's own speedup", "chart-caveat"));
     head.append(legend, directions, axis);
 
     const rows = entries.map(({ project, results }) => {
@@ -484,9 +582,14 @@ export function renderDashboard(root, feed) {
             result.kind === "invalid"
               ? `${referenceLabel(reference)}: not comparable (${result.reasons.join("; ")})`
               : verdictText(result, reference, metric);
-          bar.title = `${project.project}: ${text}`;
+          if (result.indicative) bar.classList.add("is-indicative");
+          bar.title = `${project.project}: ${text}${result.indicative ? " (indicative)" : ""}`;
           track.append(bar);
-          value.append(result.kind === "invalid" ? "n/c" : `${ratioText(result.ratio)}`);
+          value.append(
+            result.kind === "invalid"
+              ? "n/c"
+              : `${result.indicative ? "~" : ""}${ratioText(result.ratio)}`
+          );
           value.title = text;
         } else {
           value.append("–");
@@ -518,7 +621,7 @@ export function renderDashboard(root, feed) {
     const query = filter.value.trim().toLowerCase();
     const all = projectRows(run.rows, viewKey);
     const references = referencesIn(all);
-    renderSummary(all, references, metric);
+    renderSummary(all, references, metric, viewKey);
     const projects = all.filter((project) => project.project.toLowerCase().includes(query));
     renderChart(projects, references, metric);
 
@@ -530,6 +633,8 @@ export function renderDashboard(root, feed) {
       const header = create("th", undefined, "numeric");
       header.scope = "col";
       header.append(swatch(reference), referenceLabel(reference));
+      const version = sharedVersion(all, reference);
+      if (version) header.append(create("span", version, "secondary"));
       headers.push(header);
     }
     thead.replaceChildren(...headers);
@@ -544,7 +649,15 @@ export function renderDashboard(root, feed) {
         const tr = create("tr");
         const name = create("th", project.project);
         name.scope = "row";
-        name.append(create("span", project.pool, "secondary"));
+        name.append(
+          create("span", `${project.pool}${project.endToEnd ? " · end-to-end" : ""}`, "secondary")
+        );
+        const left = excludedText(project.excluded);
+        if (left?.short) {
+          const note = create("span", left.short, "secondary excluded");
+          note.title = left.detail;
+          name.append(note);
+        }
         const results = references.map((reference) => verdict(project.pairs[reference], metric));
         const anyValid = results.some(({ kind }) => !["invalid", "missing"].includes(kind));
 
@@ -592,6 +705,14 @@ export function renderDashboard(root, feed) {
           td.classList.add(`is-${result.kind}`);
           const badge = create("span", verdictText(result, reference, metric), "verdict");
           td.append(badge);
+          if (result.indicative && result.kind !== "invalid") {
+            const tag = create("span", "Indicative: single reading", "indicative");
+            tag.title = "One timed round, or no A/A noise estimate for this job.";
+            td.append(tag);
+          }
+          const version = pair.other?.domVersion;
+          if (version && !sharedVersion(all, reference))
+            td.append(create("span", `${referenceLabel(reference)} ${version}`, "secondary"));
           if (result.kind === "invalid") {
             td.append(create("span", result.reasons.join("; "), "reasons"));
           }
