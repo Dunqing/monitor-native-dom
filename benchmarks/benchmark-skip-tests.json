@@ -1,11 +1,4 @@
 {
-  "directus": [
-    "should hide items not matching search value > object items",
-    "should hide items not matching search value > string items",
-    "keepInlineStyles on: style attribute > link survives round-trip unchanged",
-    "round-trip: div with inline content becomes a paragraph > keeps dir and alignment",
-    "legacy attributes > works together with inline styles"
-  ],
   "lexical": [
     "LexicalEventHelpers > Expect initial output to be a block with no text",
     "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML h1 element (#1)",

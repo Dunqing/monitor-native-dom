@@ -1072,6 +1072,11 @@ export const suites: Suite[] = [
         reason:
           "public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests"
       },
+      ...["v-progress-circular", "v-workspace-tile"].map((name) => ({
+        glob: `app/src/components/${name}.test.ts`,
+        reason:
+          "snapshot expects the style attribute Vue writes through CSSOM before attributes set after it; it serializes after them, as in Chromium 158 (native-dom 430af58)"
+      })),
       {
         glob: "app/src/interfaces/input-rich-text-html/value-sync.test.ts",
         reason:
