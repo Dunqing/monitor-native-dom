@@ -34,7 +34,9 @@ for (const file of [
   "cpu-breakdown.js",
   "trends.js",
   "experiments.js",
-  "dashboard.css"
+  "dashboard.css",
+  "favicon.svg",
+  "apple-touch-icon.png"
 ])
   copyFileSync(`dashboard/${file}`, `${dir}/${file}`);
 const page = readFileSync("dashboard/index.html", "utf8")
