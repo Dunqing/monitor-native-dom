@@ -51,9 +51,13 @@ fake-timer files. These benchmark-only exclusions do not apply to standalone com
 Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
 Actions job passes.
 
-- **Wall time** is the median of the timed rounds. The table shows reference ÷ native-dom, so
-  above 1× favors native-dom. See the [round plan](benchmarks/benchmark-plan.json); a single round
-  does not establish repeatability.
+- **Wall time** is the median of the timed rounds. The dashboard shows one row per project, with
+  native-dom and each reference side by side, and labels each reference with the winner, such as
+  "happy-dom 1.23× slower". A sorted chart above the table plots each reference ÷ native-dom on a
+  log scale. A ratio inside the job's A/A noise is a tie; without an A/A estimate, differences
+  under 5%, and wall times whose fastest and slowest rounds overlap, count as even. The
+  `realmPool` headline uses the matched baseline; end-to-end rows get none. See the
+  [round plan](benchmarks/benchmark-plan.json); a single round does not establish repeatability.
 - **Peak memory** is the median peak PSS of the process tree on Linux. `realmPool` can run faster
   and use more peak memory. The A/A control compares two installs of the same build in the project
   pool, not two native-dom revisions.
@@ -78,6 +82,8 @@ rounds invalidates the row.
 
 Ratios require passing, complete, equivalent workloads. Vitest checks test identities and outcomes;
 Jest checks counts. A failed reference does not invalidate a valid comparison against another.
+The dashboard flags a pair that is not comparable, with the reason, and leaves it out of the
+headline counts and medians, which use only comparable pairs.
 Historical wall-time and memory changes are shown only for matched reports outside both runs' A/A
 noise. Those changes are not regression verdicts.
 
