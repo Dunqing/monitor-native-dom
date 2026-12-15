@@ -230,3 +230,17 @@ it("leads with the project pool, then realmPool end-to-end, then the isolation-o
   ]);
   expect([1.1, 1 / 1.3, 1.6, 2.5, 1 / 4].map(cellStep)).toEqual([1, 2, 3, 4, 5]);
 });
+
+it("summarizes wall time in plain sentences, leaving out a reference with nothing comparable", async () => {
+  const { summaryText } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
+  const realm = rows.map((row) => ({ ...row, group: "realm", pool: "realmPool" }));
+  const text = summaryText([...rows, ...realm]);
+  expect(text).toMatch(
+    /^With every DOM on the project's own pool, native-dom is faster than happy-dom on \d+ of \d+ comparable projects \(typically .*\), and faster than jsdom on \d+ of \d+ \(typically .*\)\. With native-dom on realmPool/
+  );
+  const jsdomOnly = summaryText(rows.filter((row) => row.reference === "jsdom"));
+  expect(jsdomOnly).toMatch(
+    /^With every DOM on the project's own pool, native-dom is faster than jsdom on \d+ of \d+ comparable projects \(typically .*\)\.$/
+  );
+  expect(summaryText([])).toBe("");
+});

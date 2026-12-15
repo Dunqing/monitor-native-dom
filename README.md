@@ -119,17 +119,19 @@ and the report artifacts carry no output either.
 
 ### Reading the results
 
-| Comparison                       | What runs                                                                                   |
-| -------------------------------- | ------------------------------------------------------------------------------------------- |
-| `realmPool` (default)            | native-dom on `realmPool` versus happy-dom and jsdom with isolation off                     |
-| Project pool                     | native-dom, happy-dom and/or jsdom on the project's worker settings                         |
-| `realmPool` (default) end-to-end | native-dom with worker reuse versus the reference in its project pool; not a DOM comparison |
-| Browser mode                     | native-dom on `threads` or `realmPool` versus Playwright Chromium                           |
-| Matched `vmForks`                | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites         |
+| Comparison                                | What runs                                                                                     |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Project pool                              | native-dom, happy-dom and/or jsdom on the project's own pool and settings: the DOM comparison |
+| `realmPool` vs project pool (end-to-end)  | native-dom on `realmPool`, its own pool, versus the reference on the project's pool           |
+| `realmPool` vs isolation off (diagnostic) | native-dom on `realmPool` versus happy-dom and jsdom with isolation off; opt-in projects only |
+| Browser mode                              | native-dom on `threads` or `realmPool` versus Playwright Chromium                             |
+| Matched `vmForks`                         | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites           |
 
-`realmPool` is native-dom's default Vitest pool, so the dashboard leads with it: the scorecard,
-the tables and the day-to-day trends use the `realmPool` (default) comparison wherever a suite has
-it, and the project pool for Jest suites and runs without the isolation-off baseline.
+The dashboard leads with the project pool, the comparison every project has and the only one
+that compares DOMs alone: the scorecard, the tables and the day-to-day trends follow it. The
+end-to-end `realmPool` comparison follows for every Vitest project: what switching to native-dom
+gets you, including `realmPool`'s own speedup. The isolation-off comparison comes last, as a
+diagnostic of what `realmPool`'s per-file isolation still costs.
 
 The harness adapts the upstream commands and applies the same exclusions to each side. The
 [benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
@@ -138,8 +140,7 @@ The isolation-off baseline is opt-in. Most projects' tests share state between f
 and jsdom fail them with isolation off, from a few flaky tests to over a thousand, while
 `realmPool` gives each file a fresh realm. Only TanStack Solid Query, TanStack React Query, React
 Hook Form, Radix UI, MUI, Mantine, Lexical and Mattermost run it, because happy-dom and jsdom pass
-them with isolation off without skipping any test. The others lead with the project pool and show
-`realmPool` end to end only.
+them with isolation off without skipping any test. The others show `realmPool` end to end only.
 VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer files. These
 benchmark-only exclusions do not apply to standalone compatibility runs. Every browser mode of
 bits-ui, compatibility runs included, skips two pin-input tests that are flaky on native-dom
@@ -151,8 +152,7 @@ Actions job passes.
   native-dom and each reference side by side, and labels each reference with the winner, such as
   "happy-dom 1.23× slower". A sorted chart above the table plots each reference ÷ native-dom on a
   log scale. A ratio inside the job's A/A noise is a tie; without an A/A estimate, differences
-  under 5%, and wall times whose fastest and slowest rounds overlap, count as even. The
-  `realmPool` headline uses the isolation-off baseline; end-to-end rows get none. See the
+  under 5%, and wall times whose fastest and slowest rounds overlap, count as even. See the
   [round plan](benchmarks/benchmark-plan.json); a single round does not establish repeatability.
 - **Peak memory** is the median peak PSS of the process tree on Linux. `realmPool` can run faster
   and use more peak memory. The A/A control compares two installs of the same build, not two

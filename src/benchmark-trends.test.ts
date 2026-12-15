@@ -135,7 +135,6 @@ describe("day-to-day change", () => {
     };
     expect(leadGroup(after.rows, "suite", "query")).toBe("main");
     expect(leadGroup(after.rows, "suite", "mantine")).toBe("main");
-    expect(leadGroup(after.rows, "browser", "query")).toBe("browser-realm");
     // Browser projects follow the project pool too, and realmPool only without it.
     const browser = (r: ReturnType<typeof row>, pool: string) => ({ ...r, group: "browser", pool });
     const browserRows = [

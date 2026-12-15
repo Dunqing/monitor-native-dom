@@ -562,11 +562,6 @@ tbody th {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: 10px;
 }
-.score-tag {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--warn-ink);
-}
 .score-card {
   display: flex;
   flex-direction: column;

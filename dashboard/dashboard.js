@@ -420,6 +420,40 @@ export function matrixGroups(rows, kind) {
   ];
 }
 
+/**
+ * Plain sentences for the top of the page: wall time on the project pool, the DOM comparison,
+ * then on realmPool against the project pool. A reference with nothing comparable is left out.
+ */
+export function summaryText(rows) {
+  const sentence = (lead, view) => {
+    const parts = ["happy-dom", "jsdom"].flatMap((reference) => {
+      const counts = headline(projectRows(rows, view), reference, "wallMs");
+      return counts.comparable
+        ? [
+            {
+              reference,
+              share: `${counts.win} of ${counts.comparable}`,
+              typical: typicalText(counts.typical, "wallMs")
+            }
+          ]
+        : [];
+    });
+    if (!parts.length) return [];
+    const text = parts.map(
+      ({ reference, share, typical }, index) =>
+        `faster than ${referenceLabel(reference)} on ${share}${index ? "" : " comparable projects"}${typical ? ` (${typical})` : ""}`
+    );
+    return [`${lead} ${text.join(", and ")}.`];
+  };
+  return [
+    ...sentence("With every DOM on the project's own pool, native-dom is", "main"),
+    ...sentence(
+      "With native-dom on realmPool, its own pool, and the others on the project's pool, it is",
+      "realm"
+    )
+  ].join(" ");
+}
+
 /** How strongly to tint a cell: 1 (under 1.25×) to 5 (3× or more). */
 export function cellStep(ratio) {
   const size = Math.max(ratio, 1 / ratio);
@@ -550,8 +584,14 @@ export function renderDashboard(root, feed) {
     const counts = headline(projectRows(run.rows, view), reference, metric);
     if (!counts.comparable) {
       item.classList.add("is-empty");
-      item.append(create("span", "Not measured", "score-empty"));
-      item.title = "No comparable measurements";
+      // Measured but never comparable keeps its count; never measured is hidden on minor lines.
+      if (!counts.invalid) item.classList.add("is-absent");
+      item.append(
+        create("span", counts.invalid ? `${counts.invalid} n/c` : "Not measured", "score-empty")
+      );
+      item.title = counts.invalid
+        ? `${counts.invalid} measured, none comparable`
+        : "No comparable measurements";
       return item;
     }
     const words = metricText[metric];
@@ -593,33 +633,6 @@ export function renderDashboard(root, feed) {
     vmForks: "Every DOM on Vitest's vmForks pool."
   };
 
-  /** Plain sentences on the DOM comparison and on switching, for the top of the page. */
-  function summaryText() {
-    const phrases = (view) =>
-      ["happy-dom", "jsdom"].flatMap((reference, index) => {
-        const counts = headline(projectRows(run.rows, view), reference, "wallMs");
-        if (!counts.comparable) return [];
-        return [
-          `${index ? "" : "faster than "}${referenceLabel(reference)} on ${counts.win} of ${counts.comparable}${index ? "" : " comparable projects"} (${typicalText(counts.typical, "wallMs")})`
-        ];
-      });
-    const sentence = (lead, view, tail) => {
-      const parts = phrases(view);
-      if (!parts.length) return [];
-      if (parts.length === 2 && !parts[1].startsWith("faster"))
-        parts[1] = `faster than ${parts[1]}`;
-      return [`${lead} ${parts.join(", and ")}${tail}.`];
-    };
-    return [
-      ...sentence("With every DOM on the project's own pool, native-dom is", "main", ""),
-      ...sentence(
-        "With native-dom on realmPool, its own pool, and the others on the project's pool, it is",
-        "realm",
-        ""
-      )
-    ].join(" ");
-  }
-
   function renderScorecard() {
     const lines = scoreGroups.flatMap(([pool, view, references]) =>
       references
@@ -641,7 +654,7 @@ export function renderDashboard(root, feed) {
       );
       card.append(head, metrics);
       const own = scoreItem(view, reference, "ownCostMs");
-      if (!own.classList.contains("is-empty")) {
+      if (!own.classList.contains("is-absent")) {
         own.classList.add("score-minor");
         card.append(own);
       }
@@ -664,7 +677,7 @@ export function renderDashboard(root, feed) {
     });
     get("#scorecard .score-grid").replaceChildren(...pools);
     get("#scorecard").hidden = !lines.length;
-    const summary = summaryText();
+    const summary = summaryText(run.rows);
     get("#summary").textContent = summary;
     get("#summary").hidden = !summary;
   }
@@ -840,7 +853,7 @@ export function renderDashboard(root, feed) {
     groups.forEach((group) => {
       // "Pool · metric" titles put the metric on a second line to keep the columns narrow.
       const [pool, metric] = group.title.split(" · ");
-      const th = create("th", pool, `group${group.note ? " is-e2e" : ""}`);
+      const th = create("th", pool, `group${group.endToEnd ? " is-e2e" : ""}`);
       if (metric) th.append(create("span", metric, "metric"));
       th.colSpan = group.references.length;
       th.scope = "colgroup";

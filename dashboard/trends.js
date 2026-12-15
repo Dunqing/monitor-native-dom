@@ -111,7 +111,7 @@ export function projectChange(beforeRows, afterRows, metric) {
 
 /** Every project's change since the previous full run, for wall time and peak memory. */
 export function runChanges(run, previous, kind) {
-  const leads = kind === "browser" ? ["browser-realm", "browser"] : ["realm-matched", "main"];
+  const leads = kind === "browser" ? ["browser", "browser-realm"] : ["main", "realm"];
   const projects = [
     ...new Set(
       run.rows
