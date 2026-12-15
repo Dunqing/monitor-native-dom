@@ -94,12 +94,12 @@ gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
 `--ref` selects the monitor workflow branch; `-f ref=` selects the native-dom revision. Omit
 `suites` for the full matrix. Use `suite:` or `browser:` to disambiguate names such as `vueuse`.
 
-Reka UI, Ariakit, Directus, Element Web, and Mattermost still measure wall time and peak memory
+Reka UI, Directus, Element Web, and Mattermost still measure wall time and peak memory
 by default, but skip the separate CPU profiling passes. To collect CPU profiles, dispatch a run
 with `-f profile-large=true` and select the suites you need.
 
-The largest suites run whole, split into parts: n8n in 12, Ariakit, Directus, Element Web and
-Mattermost in 2 (`shards` in `benchmarks/benchmark-plan.json`). Each part is a job that measures
+The largest suites run whole, split into parts: n8n in 12, Directus, Element Web and Mattermost
+in 2 (`shards` in `benchmarks/benchmark-plan.json`). Each part is a job that measures
 its share of the test files on every side, so each comparison stays on one machine; a merge job
 then combines the parts, summing wall times and test counts and keeping the largest part's peak
 memory, and publishes the project as one row. That leaves room for three rounds, a warmup and the
