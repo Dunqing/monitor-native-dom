@@ -29,7 +29,7 @@
     "tldraw-ui": { "aaOwnCost": true, "isolateOffBaseline": false },
     "element-plus": { "aaOwnCost": true },
     "mui-material": { "aaOwnCost": true },
-    "nuxt-ui": { "aaOwnCost": true },
+    "nuxt-ui": { "aaOwnCost": true, "isolateOffBaseline": false },
     "mantine": { "aaOwnCost": true },
     "tiptap": { "aaOwnCost": true },
     "reka-ui-core": { "rounds": 5, "aaOwnCost": true, "profileOnDemand": true },

@@ -133,9 +133,10 @@ The harness adapts the upstream commands and applies the same exclusions to each
 happy-dom serialization (Lexical), use `<select>` iteration that happy-dom lacks (Svelte), or
 fail in happy-dom or jsdom only with isolation off, the matched `realmPool` reference, because
 they depend on state from earlier files (GitButler, Svelte, Tiptap, VueUse and tldraw editor).
-TanStack Lit Query, tldraw UI, Directus and Chatwoot run no isolation-off baseline: Lit Query's
-files each define the same custom element class under their own tag name, which a shared registry
-rejects, and with isolation off a sixth to a fifth of the others' tests fail.
+TanStack Lit Query, tldraw UI, Directus, Chatwoot and Nuxt UI run no isolation-off baseline: Lit
+Query's files each define the same custom element class under their own tag name, which a shared
+registry rejects, and the others fail from over a hundred to over a thousand tests with isolation
+off.
 VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer files. These
 benchmark-only exclusions do not apply to standalone compatibility runs.
 Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
@@ -159,7 +160,9 @@ pool's own speedup. The matched rows run happy-dom and jsdom with `--no-isolate`
 (`isolateOffBaseline` in the round plan) and check from the reporter that every side's DOM files
 ran without isolation. They are closer, not identical: realmPool still starts each file in a fresh
 realm. Any failing side fails the Actions job, except the optional vm pools, whose failures only
-mark their rows not comparable.
+mark their rows not comparable. A job that fails stops after the round in which it failed, with no
+CPU profiles: every side has run once more, so its log lists each side's failures, and the summary
+marks the project's rounds incomplete.
 
 Every side skips the same tests, so a row covers only part of a suite. The summary's "Left out on
 every side" table and the feed's `excluded` counts split them into tests native-dom fails, tests a
