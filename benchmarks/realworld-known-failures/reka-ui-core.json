@@ -268,6 +268,13 @@
       "reason": "fails on happy-dom 20.9.0 in some rounds only, a different subset each round (benchmark runs #5 and #11): AssertionError on the number of rendered content references",
       "doms": ["happy-dom"],
       "patterns": [".* > drops the reference while an as-child content renders no element"]
+    },
+    {
+      "reason": "flaky on happy-dom: failed one timed round of benchmark run #15 and passed the others; native-dom passes",
+      "tests": [
+        "Combobox (popper) > keeps the reference during a leave transition around KeepAlive, and drops it once the element is stored away"
+      ],
+      "doms": ["happy-dom"]
     }
   ]
 }

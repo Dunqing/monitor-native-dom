@@ -134,6 +134,11 @@
       "reason": "fails on jsdom 29.1.1 in some rounds only (1 of 2 in benchmark run #11)",
       "doms": ["jsdom"],
       "tests": ["components/LatexInline > should render"]
+    },
+    {
+      "reason": "flaky on jsdom: failed the warmup of benchmark run #15 and passed its timed rounds; native-dom passes",
+      "tests": ["components/channel_header/components/HeaderIconWrapper > should be accessible"],
+      "doms": ["jsdom"]
     }
   ]
 }
