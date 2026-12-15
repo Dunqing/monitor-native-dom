@@ -95,20 +95,23 @@ describe("incremental benchmark feed", () => {
     ).toBe(full);
   });
 
-  it("stops treating an unfinished run as live once a newer full run supersedes it", async () => {
+  it("stops treating an unfinished run as live once a newer full run finished after it", async () => {
     const { isLive } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
-    const now = Date.parse(metadata.publishedAt);
-    const cancelled = { ...metadata, number: 18, full: true, inProgress: true };
-    const newer = { ...metadata, number: 19, full: true, inProgress: true };
-    const targeted = { ...metadata, number: 20, full: false, inProgress: false };
+    const at = (hours: number) =>
+      new Date(Date.parse(metadata.publishedAt) + hours * 3_600_000).toISOString();
+    const now = Date.parse(at(3));
+    const cancelled = { ...metadata, number: 18, full: true, inProgress: true, updatedAt: at(0) };
     expect(isLive(cancelled, now, [cancelled])).toBe(true);
+    // A newer full run that is still going may have other inputs, so it can overlap: no proof.
+    const running = { ...metadata, number: 19, full: true, inProgress: true, updatedAt: at(2) };
+    expect(isLive(cancelled, now, [cancelled, running])).toBe(true);
+    // A newer targeted run that finished proves nothing either.
+    const targeted = { ...metadata, number: 20, full: false, inProgress: false, updatedAt: at(2) };
     expect(isLive(cancelled, now, [cancelled, targeted])).toBe(true);
-    // Full runs share a concurrency group: a newer one only starts once the older one ends.
-    expect(isLive(cancelled, now, [cancelled, newer])).toBe(false);
-    expect(isLive(newer, now, [cancelled, newer])).toBe(true);
-    // A targeted run is superseded only once a newer full run has finished.
-    const check = { ...metadata, number: 18, full: false, inProgress: true };
-    expect(isLive(check, now, [check, newer])).toBe(true);
-    expect(isLive(check, now, [check, { ...newer, inProgress: false }])).toBe(false);
+    const finished = { ...running, inProgress: false };
+    expect(isLive(cancelled, now, [cancelled, finished])).toBe(false);
+    // Still publishing after that run finished: an overlapping run, or a re-run attempt.
+    const publishing = { ...cancelled, updatedAt: at(2.5) };
+    expect(isLive(publishing, now, [publishing, finished])).toBe(true);
   });
 });

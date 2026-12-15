@@ -355,13 +355,21 @@ export function typicalText(typical, metric) {
     : `typically ${ratioText(1 / typical)} ${words.more}`;
 }
 
+const lastUpdate = (run) => Date.parse(run.updatedAt ?? run.publishedAt);
 // Scheduled jobs can take six hours. A cancelled workflow never publishes completion, so a run
-// also stops being live once a newer full run has finished, or, for a full run, once a newer full
-// run has started: full runs share a concurrency group, so the newer one only starts after it.
+// also stops being live once a newer full run finished after its last update. Runs can overlap
+// (only runs with the same inputs queue), so a newer run that has merely started proves nothing,
+// and a run still publishing after that finish (a re-run attempt, say) stays live.
 export const isLive = (run, now = Date.now(), runs = []) =>
   Boolean(run.inProgress) &&
-  now - Date.parse(run.updatedAt ?? run.publishedAt) < 8 * 60 * 60 * 1000 &&
-  !runs.some((other) => other.number > run.number && other.full && (run.full || !other.inProgress));
+  now - lastUpdate(run) < 8 * 60 * 60 * 1000 &&
+  !runs.some(
+    (other) =>
+      other.number > run.number &&
+      other.full &&
+      !other.inProgress &&
+      lastUpdate(other) >= lastUpdate(run)
+  );
 
 export function orderedRuns(runs, now = Date.now()) {
   const priority = (run) => (isLive(run, now, runs) ? 2 : run.full ? 1 : 0);
@@ -582,6 +590,11 @@ export function renderDashboard(root, feed) {
       const tagText = views[view].endToEnd
         ? "end-to-end"
         : view === "realm-matched" && "isolation off";
+      // The pool can have two cards per reference; the heading names which comparison it is.
+      title.setAttribute(
+        "aria-label",
+        `vs ${referenceLabel(reference)}${tagText ? `, ${tagText}` : ""}`
+      );
       if (tagText) {
         const tag = create("span", tagText, "score-tag");
         tag.title = views[view].description;
@@ -805,7 +818,7 @@ export function renderDashboard(root, feed) {
       const button = create("button", undefined, "sort");
       button.type = "button";
       button.append(swatch(reference), referenceLabel(reference));
-      button.title = `Sort by ${group.title} vs ${referenceLabel(reference)}`;
+      button.title = `Sort by ${group.title}${group.endToEnd ? " (end-to-end)" : ""} vs ${referenceLabel(reference)}`;
       button.addEventListener("click", () => {
         sorting[kind] = key;
         renderMatrix(kind);
