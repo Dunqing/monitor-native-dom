@@ -97,14 +97,14 @@ few numbers per DOM) and stores it on `benchmark-data` as `cpu-breakdown/<run id
 pruned with the run. A library a DOM calls directly (jsdom's parse5, cssstyle and so on) counts as
 that DOM. The profiler slows code down, so compare shares, not totals with the timed results.
 
-The raw profiles are also uploaded, as a 7-day `profiles-<project>` download; dispatch with
-`-f upload-profiles=false` to skip both. The repository is public, so anyone signed in to GitHub
-can download them, and they name native-dom's JS functions and source files (not its source, and
-no test output). For a flamegraph, follow the project's **Raw CPU profiles ↓** link and drop a
-`.cpuprofile` from `profiles/<side>/<suite>-<dom>/` on [speedscope](https://www.speedscope.app)
-or load it in Chrome DevTools' Performance panel. Profiles are collected only where the round
-plan profiles DOM + setup, so the large suites also need `profile-large`, and browser projects
-have none.
+The raw profiles are not uploaded by default. For a flamegraph, dispatch a run with
+`-f upload-profiles=true`: each project then gets a 7-day `profiles-<project>` download, linked
+from its details as **Raw CPU profiles ↓**. Drop a `.cpuprofile` from
+`profiles/<side>/<suite>-<dom>/` on [speedscope](https://www.speedscope.app) or load it in Chrome
+DevTools' Performance panel. The repository is public, so anyone signed in to GitHub can download
+them, and they name native-dom's JS functions and source files (not its source, and no test
+output). Profiles, and so the CPU breakdown, exist only where the round plan profiles DOM + setup:
+the large suites also need `profile-large`, and browser projects have none.
 
 ### Paired regression reports
 

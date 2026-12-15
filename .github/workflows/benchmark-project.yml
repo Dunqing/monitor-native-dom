@@ -172,13 +172,13 @@ jobs:
           if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
           pnpm -s benchmark "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} \
             ${{ !inputs.profile-large && '--skip-deferred-profiles' || '' }} \
-            ${{ inputs.upload-profiles && '--save-profiles=profiles' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
+            --save-profiles=profiles --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
 
-      # The dashboard's CPU breakdown: per DOM, the test workers' CPU time by whose code ran
-      # (the DOM, the test runner, the tests, Node, GC). A few numbers, no names or paths.
+      # The dashboard's CPU breakdown, on every run: per DOM, the test workers' CPU time by whose
+      # code ran (the DOM, the test runner, the tests, Node, GC). A few numbers, no names or paths.
       - name: Count the CPU profiles by category
-        if: always() && inputs.upload-profiles && inputs.baseline == ''
+        if: always() && inputs.baseline == ''
         # Extra: the dashboard just shows no CPU breakdown for the project.
         continue-on-error: true
         env:
@@ -215,8 +215,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # On by default. The repository is public, so anyone signed in can download these; they
-      # name native-dom's JS functions and source files, not its source or test output.
+      # Off by default; dispatch with upload-profiles. The repository is public, so anyone signed
+      # in can download these; they name native-dom's JS functions and source files, not its
+      # source or test output.
       - name: Upload the CPU profiles
         id: profiles
         if: always() && inputs.upload-profiles && inputs.baseline == ''
