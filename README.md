@@ -56,8 +56,8 @@ Actions job passes.
   "happy-dom 1.23× slower". A sorted chart above the table plots each reference ÷ native-dom on a
   log scale. A ratio inside the job's A/A noise is a tie; without an A/A estimate, differences
   under 5%, and wall times whose fastest and slowest rounds overlap, count as even. The
-  `realmPool` headline uses the matched baseline; end-to-end rows get none. See the [round plan](benchmarks/benchmark-plan.json); a single round
-  does not establish repeatability.
+  `realmPool` headline uses the matched baseline; end-to-end rows get none. See the
+  [round plan](benchmarks/benchmark-plan.json); a single round does not establish repeatability.
 - **Peak memory** is the median peak PSS of the process tree on Linux. `realmPool` can run faster
   and use more peak memory. The A/A control compares two installs of the same build in the project
   pool, not two native-dom revisions.

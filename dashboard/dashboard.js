@@ -510,11 +510,17 @@ export function renderDashboard(root, feed) {
     if (!comparable.length) return figure.replaceChildren();
     const narrow = (root.ownerDocument.defaultView?.innerWidth ?? 1280) < 600;
     const scale = ratioScale(comparable, narrow ? 18 : 7);
+    // Rank by the first reference; projects without a comparable first pair follow, by the rest.
     const sortKey = ({ results }) => {
-      const ratios = results.flatMap(([, result]) => result.ratio ?? []);
-      return ratios.length ? Math.log(ratios[0]) : -Infinity;
+      const [first, ...rest] = results.map(([, result]) => result.ratio);
+      if (first !== undefined) return [1, Math.log(first)];
+      const other = rest.find((ratio) => ratio !== undefined);
+      return other !== undefined ? [0, Math.log(other)] : [-1, 0];
     };
-    entries.sort((left, right) => sortKey(right) - sortKey(left));
+    entries.sort((left, right) => {
+      const [a, b] = [sortKey(left), sortKey(right)];
+      return b[0] - a[0] || b[1] - a[1];
+    });
     const zero = scale.position(1);
 
     const head = create("div", undefined, "chart-row chart-head");
@@ -537,9 +543,11 @@ export function renderDashboard(root, feed) {
       item.append(swatch(reference), `vs ${referenceLabel(reference)}`);
       legend.append(item);
     }
-    const striped = create("span");
-    striped.append(create("span", undefined, "swatch swatch-striped"), "not comparable (n/c)");
-    legend.append(striped);
+    if (entries.some(({ results }) => results.some(([, result]) => result.kind === "invalid"))) {
+      const striped = create("span");
+      striped.append(create("span", undefined, "swatch swatch-striped"), "not comparable (n/c)");
+      legend.append(striped);
+    }
     if (entries.some(({ results }) => results.some(([, result]) => result.indicative)))
       legend.append(create("span", "~ indicative (single reading)"));
     if (views[groupSelect.value]?.endToEnd)
@@ -788,6 +796,10 @@ export function renderDashboard(root, feed) {
   });
   groupSelect.addEventListener("change", renderRows);
   metrics.addEventListener("change", renderRows);
+  // Tick spacing depends on the window width.
+  root.ownerDocument.defaultView
+    ?.matchMedia?.("(max-width: 599px)")
+    .addEventListener?.("change", renderRows);
   filter.addEventListener("input", renderRows);
   update(feed);
   return update;
