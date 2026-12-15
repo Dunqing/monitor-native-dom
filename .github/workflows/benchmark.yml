@@ -29,9 +29,9 @@ on:
         type: boolean
         default: false
       upload-profiles:
-        description: Upload the first profiled round's CPU profiles for flamegraphs (public; they name native-dom's JS functions and files)
+        description: Also upload the raw CPU profiles, for flamegraphs (public; they name native-dom's JS functions and files)
         type: boolean
-        default: true
+        default: false
 
 concurrency:
   group: benchmark-${{ inputs.ref || 'main' }}-${{ inputs.suites || 'all' }}-${{ inputs.vm-forks || false }}-${{ inputs.baseline || 'doms' }}-${{ inputs.profile-large || false }}
@@ -205,8 +205,8 @@ jobs:
       vm-forks: ${{ inputs.vm-forks || false }}
       profile-large: ${{ inputs.profile-large || false }}
       upload-logs: ${{ inputs.upload-logs || false }}
-      # Scheduled runs have no inputs; they always upload profiles.
-      upload-profiles: ${{ github.event_name == 'schedule' || inputs.upload-profiles }}
+      # Scheduled runs have no inputs, so they don't upload the raw profiles.
+      upload-profiles: ${{ inputs.upload-profiles == true }}
       publish: ${{ !inputs.ref || inputs.ref == 'main' }}
       full-matrix: ${{ !inputs.suites || inputs.suites == 'all' }}
 
