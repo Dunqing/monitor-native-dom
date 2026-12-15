@@ -171,4 +171,36 @@ describe("mergeReports", () => {
     ).toThrow(/once each/);
     expect(() => mergeReports([{ results: [] }])).toThrow(/same shard count/);
   });
+
+  it("combines the parts' test identities, counts and pools, whatever the argument order", () => {
+    const workload = (digest: string, count: number, isolate: boolean) => ({
+      digest,
+      count,
+      pools: ["forks"],
+      domPools: ["forks"],
+      domIsolate: [isolate]
+    });
+    const report = (index: number, digest: string, count: number) => ({
+      shard: { index, count: 2 },
+      results: [
+        run(`${index}/2`, count - 1, {
+          workload: workload(digest, count, index === 1),
+          timeouts: 1
+        })
+      ]
+    });
+    const forward = mergeReports([report(1, "a", 10), report(2, "b", 20)]).results![0]!;
+    const backward = mergeReports([report(2, "b", 20), report(1, "a", 10)]).results![0]!;
+    expect(forward.workload).toEqual(backward.workload);
+    expect(forward.workload).toMatchObject({
+      count: 30,
+      pools: ["forks"],
+      domIsolate: [false, true]
+    });
+    expect(forward.timeouts).toBe(2);
+    // A part without one leaves the whole unverified.
+    const partial = report(2, "b", 20);
+    delete (partial.results[0] as { workload?: unknown }).workload;
+    expect(mergeReports([report(1, "a", 10), partial]).results![0]!.workload).toBeUndefined();
+  });
 });

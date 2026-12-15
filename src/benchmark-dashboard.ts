@@ -143,6 +143,8 @@ export function dashboardRun(
         pool,
         reference: ref,
         rounds: entry.plan?.rounds,
+        // Measured in this many parts, one job each: times are the parts' sum.
+        ...(plan?.shards && plan.shards > 1 ? { parts: plan.shards } : {}),
         // What the reference ran on; endToEnd rows include realmPool's own speedup.
         baseline,
         endToEnd,
