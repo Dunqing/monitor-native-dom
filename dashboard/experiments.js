@@ -41,6 +41,8 @@ export function experimentVerdict(result, metric) {
   };
 }
 
+// A ref given as a full commit reads better short.
+const refText = (ref) => (/^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref);
 const seconds = (ms) => (positive(ms) ? `${(ms / 1000).toFixed(2)} s` : undefined);
 const megabytes = (mb) => (positive(mb) ? `${mb.toFixed(0)} MB` : undefined);
 
@@ -71,9 +73,9 @@ function card(experiment, { create, link }) {
   const head = create("header");
   const title = create("h3");
   title.append(
-    create("code", experiment.head.ref),
+    create("code", refText(experiment.head.ref)),
     create("span", " vs ", "secondary-inline"),
-    create("code", experiment.base.ref)
+    create("code", refText(experiment.base.ref))
   );
   const meta = create("p", undefined, "secondary");
   meta.append(
@@ -135,9 +137,12 @@ function card(experiment, { create, link }) {
     tbody.append(tr);
   }
   table.append(tbody);
-  const scroller = create("div", undefined, "scroller");
-  scroller.append(table);
-  article.append(scroller);
+  // A run where every project failed has no rows: list them below instead of an empty table.
+  if (rows.length) {
+    const scroller = create("div", undefined, "scroller");
+    scroller.append(table);
+    article.append(scroller);
+  }
   const missing = experiment.projects.filter(({ reported }) => !reported).map(({ name }) => name);
   if (missing.length)
     article.append(create("p", `No result: ${missing.join(", ")}`, "experiment-missing"));
