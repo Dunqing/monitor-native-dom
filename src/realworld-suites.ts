@@ -1111,9 +1111,7 @@ export const suites: Suite[] = [
     tier: "apps",
     cwd: join(defaultRoot, "n8n", "packages", "frontend", "editor-ui"),
     description: "n8n's editor-ui (Vue 3) at 0aa1436b on Vitest 5, overriding its default jsdom.",
-    // vitest.native-dom.config.ts, from benchmarks/realworld-configs, moves the shared setup's
-    // per-file process listener to the root config and loads sanitize-html on vm pools.
-    commands: vitestCommands(["--config", "vitest.native-dom.config.ts"]),
+    commands: vitestCommands([]),
     excludedFiles: [
       {
         glob: "src/features/workflows/canvas/components/Canvas.test.ts",
