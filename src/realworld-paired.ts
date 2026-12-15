@@ -203,7 +203,9 @@ function runOnce(
   scratch: string
 ): PairedRun {
   const runner = suiteRunner(suites.find((candidate) => candidate.name === suite) ?? {});
-  const cacheArgs = [`--runner-arg=${runner.moduleCacheArg(install, `${suite}-${variant}`)}`];
+  // Each pool keeps its own module cache, as the main benchmark keeps realmPool's apart.
+  const cacheKey = pool === "realm" ? `realm-${suite}-${variant}` : `${suite}-${variant}`;
+  const cacheArgs = [`--runner-arg=${runner.moduleCacheArg(install, cacheKey)}`];
   if (runner.name === "vitest") {
     cacheArgs.push(
       "--runner-arg=--no-cache",
