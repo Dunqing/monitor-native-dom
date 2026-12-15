@@ -92,6 +92,41 @@ describe("breakdown", () => {
     expect(result.totals).toEqual(expected);
   });
 
+  it("charges native code and builtins to the file that called them", () => {
+    dir = mkdtempSync(join(tmpdir(), "cpu-"));
+    const native = {
+      nodes: [
+        { id: 1, callFrame: frame("(root)"), children: [2, 6] },
+        {
+          id: 2,
+          callFrame: frame("test", "file:///home/runner/realworld/app/a.test.ts"),
+          children: [3]
+        },
+        {
+          id: 3,
+          callFrame: frame("appendChild", `${modules}/@native-dom/runtime/a.js`),
+          children: [4]
+        },
+        // A Rust binding (no URL) and a Node module it calls.
+        { id: 4, callFrame: frame("appendChild"), children: [5] },
+        { id: 5, callFrame: frame("emit", "node:events") },
+        {
+          id: 6,
+          callFrame: frame("processTicksAndRejections", "node:internal/process/task_queues"),
+          children: [7]
+        },
+        { id: 7, callFrame: frame("(garbage collector)") }
+      ],
+      samples: [4, 5, 6, 7, 2],
+      timeDeltas: [0, 1000, 2000, 4000, 8000]
+    };
+    writeFileSync(join(dir, "CPU.1.2.9.0.001.cpuprofile"), JSON.stringify(native));
+    const totals = cpuBreakdown(dir)!.totals;
+    expect(totals[at("native-dom")]).toBe(3);
+    expect(totals[at("node")]).toBe(4);
+    expect(totals[at("v8 / gc")]).toBe(8);
+  });
+
   it("finds each DOM's directory", () => {
     dir = mkdtempSync(join(tmpdir(), "cpu-"));
     const side = join(dir, "main", "query-jsdom");

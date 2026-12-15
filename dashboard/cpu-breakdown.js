@@ -94,7 +94,7 @@ function draw(box, data, create, heading) {
   });
   const note = create(
     "p",
-    "On-CPU time of every test worker in one profiled run per DOM, split by whose code ran; the bars share one scale. The profiler slows code down, so compare the shares, not the totals with the timed results. A library a DOM calls counts as that DOM.",
+    "On-CPU time of every test worker in one profiled run per DOM, split by whose code ran; the bars share one scale. The profiler slows code down, so compare the shares, not the totals with the timed results. Native code and Node built-ins count toward the code that called them, and a library a DOM calls counts as that DOM.",
     "cpu-note"
   );
   box.replaceChildren(heading(), bars, legend, note);

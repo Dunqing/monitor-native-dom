@@ -75,6 +75,9 @@ export function categoryOf({ functionName, url }: CallFrame): Category {
 
 const domCategories = new Set<Category>(doms);
 
+// A frame from a file, as opposed to native code, V8 builtins and Node's own modules.
+const isUserland = (url: string) => url.startsWith("file://") || url.startsWith("/");
+
 /** Adds one profile's self time per category to `totals`; returns its on-CPU ms. */
 function addProfile(totals: number[], profile: CpuProfile) {
   const byId = new Map(profile.nodes.map((entry) => [entry.id, entry]));
@@ -91,11 +94,18 @@ function addProfile(totals: number[], profile: CpuProfile) {
   for (const [id, ms] of self) {
     const leaf = byId.get(id);
     if (!leaf || leaf.callFrame.functionName === "(idle)") continue;
-    let category = categoryOf(leaf.callFrame);
+    // Native code (native-dom's Rust), V8 builtins and Node's own modules count toward the
+    // nearest file that called them, as own cost does; "node" is what no file called.
+    let owner: number | undefined = id;
+    while (owner !== undefined && !isUserland(byId.get(owner)!.callFrame.url))
+      owner = parent.get(owner);
+    let category =
+      owner === undefined ? categoryOf(leaf.callFrame) : categoryOf(byId.get(owner)!.callFrame);
+    if (/^\((garbage collector|program)\)$/.test(leaf.callFrame.functionName)) category = "v8 / gc";
     // A dependency the DOM calls (jsdom's parse5, cssstyle, nwsapi...) is the DOM's work. Only
     // through other dependencies: React run from a jsdom event's listener stays a dependency.
     if (category === "dependencies") {
-      for (let current = parent.get(id); current !== undefined; current = parent.get(current)) {
+      for (let current = parent.get(owner!); current !== undefined; current = parent.get(current)) {
         const caller = categoryOf(byId.get(current)!.callFrame);
         if (domCategories.has(caller)) category = caller;
         if (caller !== "dependencies") break;
