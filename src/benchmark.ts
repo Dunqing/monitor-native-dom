@@ -16,6 +16,11 @@ export interface PlanEntry {
   profileOnDemand?: boolean;
   aaOwnCost: boolean;
   warmup: boolean;
+  /**
+   * Run happy-dom and jsdom a second time with Vitest's isolation off, so realmPool (which turns
+   * isolation off and reuses workers) has a matched reference besides the project pool.
+   */
+  isolateOffBaseline: boolean;
 }
 
 interface Plan {
@@ -154,13 +159,13 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   if (doms.length < 2) throw new Error(`benchmark: ${name} runs on ${doms.join(", ")} only`);
   const runner = suiteRunner(suite);
   const skipTests = join(projectRoot, "benchmarks", "benchmark-skip-tests.json");
-  const participant = (side: string, dom: string, vm = false) => {
+  const participant = (side: string, dom: string, vm = false, isolateOff = false) => {
     const install = side === "aa" ? options.aa : options.main;
     return {
       side,
       dom,
       install,
-      ownCostRuns: vm || (side === "aa" && !aaOwnCost) ? 0 : ownCostRuns,
+      ownCostRuns: vm || isolateOff || (side === "aa" && !aaOwnCost) ? 0 : ownCostRuns,
       args: [
         `--suite=${name}`,
         `--dom=${dom}`,
@@ -174,6 +179,7 @@ export function suiteSides(options: ReturnType<typeof parse>) {
             ]
           : []),
         ...(vm ? ["--pool=vmForks"] : []),
+        ...(isolateOff ? ["--runner-arg=--no-isolate"] : []),
         ...(side === "realm" ? ["--env=ND_COMPARE_POOL=realm"] : []),
         "--warmup=0"
       ]
@@ -183,6 +189,12 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   sides.push(participant("aa", "native-dom"));
   if (runner.name === "vitest") {
     sides.push(participant("realm", "native-dom"));
+    if (planned?.isolateOffBaseline ?? true)
+      sides.push(
+        ...doms
+          .filter((dom) => dom !== "native-dom")
+          .map((dom) => participant(`noisolate-${dom}`, dom, false, true))
+      );
     if (options.vmForks) sides.push(...doms.map((dom) => participant(`vm-${dom}`, dom, true)));
   }
   return { rounds, warmup: planned?.warmup ?? true, sides, runner: runner.name };

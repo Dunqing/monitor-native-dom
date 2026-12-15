@@ -3,9 +3,16 @@
     "Use five rounds for the smaller comparisons and cap expensive jobs. Warm each participating side once except for n8n.",
     "rounds: timed rounds after the warmup. ownCostRuns: profiled runs per environment and round on the comparison side; 0 leaves own cost out. aaOwnCost: the A/A side runs the profiled runs too.",
     "profileOnDemand: skip these CPU profiles in Actions unless profile-large is enabled; timed rounds and warmups stay the same.",
-    "n8n leaves own cost out so its job fits GitHub's 6-hour limit; t520a measured only native-dom's. Suites with one DOM (tanstack-query-core) aren't compared."
+    "n8n leaves own cost out so its job fits GitHub's 6-hour limit; t520a measured only native-dom's. Suites with one DOM (tanstack-query-core) aren't compared.",
+    "isolateOffBaseline: Vitest suites also run happy-dom and jsdom with --no-isolate, the matched reference for realmPool (which turns isolation off and reuses workers). n8n leaves it out for the 6-hour limit."
   ],
-  "defaults": { "rounds": 2, "ownCostRuns": 1, "aaOwnCost": false, "warmup": true },
+  "defaults": {
+    "rounds": 2,
+    "ownCostRuns": 1,
+    "aaOwnCost": false,
+    "warmup": true,
+    "isolateOffBaseline": true
+  },
   "suites": {
     "tanstack-solid-query": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
     "tanstack-react-query": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
@@ -29,7 +36,7 @@
     "ariakit": { "rounds": 1, "profileOnDemand": true },
     "element-web": { "rounds": 1, "profileOnDemand": true },
     "mattermost": { "rounds": 1, "profileOnDemand": true },
-    "n8n": { "rounds": 1, "ownCostRuns": 0, "warmup": false }
+    "n8n": { "rounds": 1, "ownCostRuns": 0, "warmup": false, "isolateOffBaseline": false }
   },
   "browser": { "rounds": 5, "warmup": true }
 }

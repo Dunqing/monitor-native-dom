@@ -4,11 +4,12 @@ import type { BrowserRun } from "./browser-mode.js";
 import type { BenchmarkPlan } from "./benchmark.js";
 import type { NativeBinding } from "./realworld-install-check.js";
 import type { OwnCostRun } from "./realworld-report.js";
-import type { RunResult } from "./realworld-runner.js";
+import type { Exclusions, RunResult } from "./realworld-runner.js";
 
 interface Report {
   nativeBinding?: NativeBinding;
   checkouts?: Record<string, { commit?: string }>;
+  exclusions?: Record<string, Partial<Exclusions>>;
   results?: RunResult[];
   runs?: BrowserRun[];
   ownCost?: { runs: OwnCostRun[] };
@@ -26,6 +27,10 @@ export interface Measure {
   timedSamples?: { wall: number[]; memory?: number[] };
   workload?: string;
   pools?: string;
+  /** Whether DOM test files ran isolated ("true", "false" or both), when the run recorded it. */
+  isolate?: string;
+  /** The DOM library's version (Chromium's for chromium), when the run recorded it. */
+  domVersion?: string;
   checkout?: string;
   build?: string;
   issues: string[];
@@ -37,7 +42,37 @@ export interface EntrySummary {
   sides: Record<string, Record<string, Measure>>;
   plan?: BenchmarkPlan;
   binding?: { commit?: string };
+  /** What every side left out (from native-dom's main side). */
+  excluded?: Excluded;
   invalidArtifacts?: string[];
+}
+
+export interface Excluded {
+  excludedFiles: number;
+  /** Known failures skipped by name on every side because native-dom fails them. */
+  nativeDom: number;
+  /** Known failures skipped by name on every side because a reference fails them. */
+  byDom: Record<string, number>;
+  skipList: number;
+  runInPlace: number;
+}
+
+const count = (value: unknown) =>
+  Number.isSafeInteger(value) && Number(value) >= 0 ? Number(value) : 0;
+
+// Numbers only: the feed is public, and reasons or test names stay in the repository.
+export function excludedCounts(value: Partial<Exclusions> | undefined): Excluded | undefined {
+  if (!value || typeof value !== "object") return;
+  const byDom: Record<string, number> = {};
+  for (const [dom, n] of Object.entries(value.byDom ?? {}))
+    if (/^[a-z,-]+$/.test(dom) && count(n)) byDom[dom] = count(n);
+  return {
+    excludedFiles: count(value.excludedFiles),
+    nativeDom: count(value.nativeDom),
+    byDom,
+    skipList: count(value.skipList),
+    runInPlace: count(value.runInPlace)
+  };
 }
 
 export function median(values: number[]): number | undefined {
@@ -149,6 +184,8 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
   const pools = new Set<string>();
   const builds = new Set<string>();
   const checkouts = new Set<string>();
+  const versions = new Set<string>();
+  const isolation = new Set<string>();
   let failedRuns = 0;
   for (const { round, run, report } of samples) {
     const { tests, workload } = run;
@@ -191,6 +228,11 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     }
     if ("mode" in run && (side === "main" || side === "aa") && actual !== "threads")
       issues.add("pool mismatch");
+    // The matched baseline for realmPool runs with isolation off.
+    const isolate = workload?.domIsolate?.join(",");
+    if (isolate) isolation.add(isolate);
+    if (side.startsWith("noisolate-") && isolate !== "false") issues.add("isolation mismatch");
+    if (typeof run.domVersion === "string") versions.add(run.domVersion);
     const build = buildId(report.nativeBinding);
     if (build) builds.add(build);
     else if (side !== "chromium") issues.add("missing build");
@@ -201,6 +243,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
   const [pool] = pools;
   if (workloads.size > 1) issues.add("tests changed");
   if (builds.size > 1 || checkouts.size > 1) issues.add("revision changed");
+  if (versions.size > 1) issues.add("DOM version changed");
   if (pools.size > 1 || (side.startsWith("vm-") && pool !== "vmForks")) issues.add("pool mismatch");
   const wall = timed.map(({ run }) => run.wallMs);
   const pss = timed.flatMap(({ run }) => run.peakPssMB ?? []);
@@ -215,6 +258,8 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     timedSamples: { wall, memory: pss.length === wall.length ? pss : undefined },
     issues: [...issues],
     pools: pool,
+    ...(versions.size === 1 ? { domVersion: [...versions][0] } : {}),
+    ...(isolation.size ? { isolate: [...isolation].join(";") } : {}),
     workload: [...workloads][0],
     checkout: [...checkouts][0],
     build: [...builds][0]
@@ -222,7 +267,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
 }
 
 const fileName =
-  /^(suite|browser)-(.+?)-(?:plan|(main|aa|chromium|realm|happy-dom|jsdom|vm-native-dom|vm-happy-dom|vm-jsdom)-(\d+))\.json$/;
+  /^(suite|browser)-(.+?)-(?:plan|(main|aa|chromium|realm|happy-dom|jsdom|noisolate-happy-dom|noisolate-jsdom|vm-native-dom|vm-happy-dom|vm-jsdom)-(\d+))\.json$/;
 
 function validPlan(plan: BenchmarkPlan) {
   return (
@@ -247,8 +292,10 @@ function validRun(run: RunResult | BrowserRun | OwnCostRun) {
     return false;
   const { workload } = run;
   if (!workload) return true;
-  const { pools, domPools } = workload;
+  const { pools, domPools, domIsolate } = workload;
   return (
+    (domIsolate === undefined ||
+      (Array.isArray(domIsolate) && domIsolate.every((value) => typeof value === "boolean"))) &&
     Array.isArray(pools) &&
     pools.every((pool) => typeof pool === "string") &&
     (domPools === undefined ||
@@ -312,6 +359,8 @@ export function summarize(dir: string): EntrySummary[] {
       : undefined;
     if (data.nativeBinding && side === "main")
       entry.summary.binding = { commit: data.nativeBinding.commit };
+    if (side === "main" && data.exclusions?.[name])
+      entry.summary.excluded ??= excludedCounts(data.exclusions[name]);
     for (const run of data.results ?? data.runs ?? []) {
       const dom = "dom" in run ? run.dom : run.mode;
       const id = `${side}/${dom}`;
@@ -325,9 +374,11 @@ export function summarize(dir: string): EntrySummary[] {
       const [side, dom] = id.split("/");
       const group = side.startsWith("vm-")
         ? "vm"
-        : ["happy-dom", "jsdom"].includes(side)
-          ? "main"
-          : side;
+        : side.startsWith("noisolate-")
+          ? "noisolate"
+          : ["happy-dom", "jsdom"].includes(side)
+            ? "main"
+            : side;
       (summary.sides[group] ??= {})[dom] = measure(runs, side, summary);
     }
     return summary;
@@ -346,34 +397,122 @@ function issues(native: Measure | undefined, other: Measure | undefined, samePoo
 
 export const comparisonGroups = [
   ["main", "Project pool / Jest"],
+  ["realm-matched", "realmPool vs references with isolation off"],
   ["vm", "Matched vmForks"],
-  ["realm", "End-to-end: realmPool vs project pool"],
+  ["realm", "End-to-end: realmPool vs project pool (not a DOM comparison)"],
   ["browser", "Browser mode vs Chromium"]
 ] as const;
 
+/**
+ * What the reference side ran on, so readers can tell a DOM comparison from an end-to-end one.
+ * endToEnd rows compare native-dom's realmPool (isolation off, workers reused) with a reference
+ * that keeps isolation on, so they include the pool's own speedup.
+ */
+export function baselineFor(group: ComparisonGroup, variant: string) {
+  if (group === "realm-matched") return { baseline: "isolation off", endToEnd: false };
+  if (group === "vm") return { baseline: "vmForks", endToEnd: false };
+  if (group === "browser") return { baseline: "Chromium", endToEnd: variant === "realm" };
+  if (group === "realm") return { baseline: "project pool", endToEnd: true };
+  return { baseline: "project pool", endToEnd: false };
+}
+
 type ComparisonGroup = (typeof comparisonGroups)[number][0];
+
+/** The largest |log(control / main)| over the timed rounds, or undefined with fewer than two. */
+export function controlNoise(main?: number[], control?: number[]) {
+  const positive = (value: number) => Number.isFinite(value) && value > 0;
+  if (
+    !main ||
+    !control ||
+    main.length < 2 ||
+    main.length !== control.length ||
+    !main.every(positive) ||
+    !control.every(positive)
+  )
+    return;
+  return Math.max(...main.map((value, i) => Math.abs(Math.log(control[i] / value))));
+}
+
+/**
+ * The same job's A/A noise: how far two installs of the same build drift apart, as the largest
+ * |log ratio| of a round. It applies to every row of the entry, since all sides share the runner.
+ */
+export function entryNoise(entry: EntrySummary): { wallMs?: number; peakPssMB?: number } {
+  const main = entry.sides.main?.["native-dom"];
+  const aa = entry.sides.aa?.["native-dom"];
+  if (!main || !aa || issues(main, aa, true).length) return {};
+  return {
+    wallMs: controlNoise(main.timedSamples?.wall, aa.timedSamples?.wall),
+    peakPssMB: controlNoise(main.timedSamples?.memory, aa.timedSamples?.memory)
+  };
+}
+
+/**
+ * Whether a valid ratio falls inside the A/A noise, so it reads as a tie rather than a win or a
+ * loss. Undefined when there is no ratio or no noise estimate.
+ */
+export function withinNoise(
+  native: Measure | undefined,
+  other: Measure | undefined,
+  noise: number | undefined,
+  metric: "wallMs" | "peakPssMB"
+) {
+  const ratio = (other?.[metric] ?? NaN) / (native?.[metric] ?? NaN);
+  if (!Number.isFinite(ratio) || ratio <= 0 || noise === undefined) return undefined;
+  return Math.abs(Math.log(ratio)) <= noise;
+}
 
 export function* comparisons(entries: EntrySummary[], group: ComparisonGroup, commit?: string) {
   for (const entry of entries) {
     const browser = entry.kind === "browser";
     if (browser !== (group === "browser")) continue;
     const { sides, plan } = entry;
-    const refs = browser ? sides.chromium : group === "vm" ? sides.vm : sides.main;
+    const refs = browser
+      ? sides.chromium
+      : group === "vm"
+        ? sides.vm
+        : group === "realm-matched"
+          ? sides.noisolate
+          : sides.main;
     for (const variant of browser ? ["main", "realm"] : [group]) {
-      const native = sides[variant]?.["native-dom"];
+      const native = sides[variant === "realm-matched" ? "realm" : variant]?.["native-dom"];
       if (!native && variant !== "main") continue;
       const aa = variant === "main" ? sides.aa?.["native-dom"] : undefined;
       const control = aa && !issues(native, aa, true).length ? aa : undefined;
       for (const ref of browser ? ["chromium"] : ["happy-dom", "jsdom"]) {
         const other = refs?.[ref];
         if (!other && !browser) continue;
-        const reasons = issues(native, other, !browser && variant !== "realm");
+        const reasons = issues(native, other, !browser && !variant.startsWith("realm"));
+        // realmPool keeps isolation when a project sets it; then the matched rows don't match.
+        if (group === "realm-matched" && native?.isolate !== other?.isolate)
+          reasons.push("isolation mismatch");
         const expected = commit ?? entry.binding?.commit;
         if (expected && !native?.build?.startsWith(expected)) reasons.push("wrong build");
-        const pool =
-          variant === "realm" ? "realmPool" : (native?.pools ?? plan?.runner ?? "baseline");
+        const pool = variant.startsWith("realm")
+          ? "realmPool"
+          : (native?.pools ?? plan?.runner ?? "baseline");
         const invalidProfile = Boolean(native?.invalidProfile || other?.invalidProfile);
-        yield { entry, pool, ref, native, other, control, reasons, invalidProfile };
+        const noise = entryNoise(entry);
+        const valid = !reasons.length;
+        yield {
+          entry,
+          pool,
+          ref,
+          native,
+          other,
+          control,
+          reasons,
+          invalidProfile,
+          ...baselineFor(group, variant),
+          noise,
+          // Fewer than two rounds, or no A/A estimate: a ratio is a single reading.
+          indicative:
+            (native?.rounds ?? 0) < 2 || (other?.rounds ?? 0) < 2 || noise.wallMs === undefined,
+          tie: {
+            wallMs: valid ? withinNoise(native, other, noise.wallMs, "wallMs") : undefined,
+            peakPssMB: valid ? withinNoise(native, other, noise.peakPssMB, "peakPssMB") : undefined
+          }
+        };
       }
     }
   }
@@ -404,25 +543,37 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
     const rows: string[] = [];
     const timing: string[] = [];
     const resources: string[] = [];
-    for (const { entry, pool, ref, native, other, control, reasons, invalidProfile } of comparisons(
-      entries,
-      group,
-      commit
-    )) {
+    for (const {
+      entry,
+      pool,
+      ref,
+      native,
+      other,
+      control,
+      reasons,
+      invalidProfile,
+      endToEnd,
+      indicative,
+      tie
+    } of comparisons(entries, group, commit)) {
       const speed = reasons.length ? "–" : ratio(other?.wallMs, native?.wallMs);
       const cost = reasons.length ? "–" : ratio(other?.ownCostMs, native?.ownCostMs);
-      const status = [...reasons, ...(invalidProfile ? ["invalid CPU profile"] : [])].join(", ");
-      const pair = `| ${entry.name} (${pool}) | ${ref} |`;
+      const notes = reasons.length
+        ? reasons
+        : [...(tie.wallMs ? ["within A/A noise"] : []), ...(indicative ? ["indicative"] : [])];
+      const status =
+        [...notes, ...(invalidProfile ? ["invalid CPU profile"] : [])].join(", ") || "OK";
+      const pair = `| ${entry.name} (${pool}${endToEnd ? ", end-to-end" : ""}) | ${ref} |`;
       const { plan } = entry;
       const rounds = `${plan?.rounds ?? "?"}${plan?.warmup === false ? " no warmup" : ""}`;
       const aa = control
         ? `${percent(control.wallMs, native?.wallMs)}, ${percent(control.peakPssMB, native?.peakPssMB)}`
         : "–";
       rows.push(
-        `${pair} ${seconds(native?.wallMs)} | ${seconds(other?.wallMs)} | ${speed} | ${status || "OK"} |`
+        `${pair} ${seconds(native?.wallMs)} | ${seconds(other?.wallMs)} | ${speed} | ${status} |`
       );
       timing.push(
-        `${pair} ${rounds} | ${native?.passed ?? "–"} / ${other?.passed ?? "–"} | ${range(native)} / ${range(other)} |`
+        `${pair} ${rounds} | ${native?.passed ?? "–"} / ${other?.passed ?? "–"} | ${range(native)} / ${range(other)} | ${native?.domVersion ?? "–"} / ${other?.domVersion ?? "–"} |`
       );
       resources.push(
         `${pair} ${seconds(native?.ownCostMs)} / ${seconds(other?.ownCostMs)} | ${cost} | ${native?.peakPssMB?.toFixed(0) ?? "–"} / ${other?.peakPssMB?.toFixed(0) ?? "–"} | ${aa} |`
@@ -441,8 +592,8 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
         "",
         "Pairs show native-dom / reference. A single round cannot show variability.",
         "",
-        "| Project (pool) | Reference | Planned rounds | Passed | Wall min–max (s) |",
-        "| --- | --- | ---: | ---: | ---: |",
+        "| Project (pool) | Reference | Planned rounds | Passed | Wall min–max (s) | Version |",
+        "| --- | --- | ---: | ---: | ---: | --- |",
         ...timing,
         "",
         "Own cost = setup + DOM CPU. A/A shows baseline install differences only.",
@@ -455,6 +606,27 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
         ""
       );
   }
+  const excluded = entries.flatMap(({ name, kind, excluded }) => {
+    if (!excluded) return [];
+    const references =
+      Object.entries(excluded.byDom)
+        .map(([dom, n]) => `${n} (${dom})`)
+        .join(", ") || "0";
+    return [
+      `| ${name} · ${kind} | ${excluded.nativeDom} | ${references} | ${excluded.skipList} | ${excluded.excludedFiles} | ${excluded.runInPlace} |`
+    ];
+  });
+  if (excluded.length)
+    lines.push(
+      "### Left out on every side",
+      "",
+      "Every side skips the same tests, so the timed workload covers less of the suite than these counts. Entries can name more than one test.",
+      "",
+      "| Project | native-dom fails | A reference fails | Skip list | Files excluded | Run in place |",
+      "| --- | ---: | ---: | ---: | ---: | ---: |",
+      ...excluded,
+      ""
+    );
   return lines.join("\n");
 }
 

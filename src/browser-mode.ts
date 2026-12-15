@@ -161,6 +161,8 @@ export interface BrowserRun extends Partial<PeakMemory> {
   shard?: string;
   tests?: TestCounts;
   workload?: ReturnType<typeof parseWorkload>;
+  /** Chromium's version for chromium runs, from the project's Playwright. */
+  domVersion?: string;
   outputFile?: string;
 }
 
@@ -174,6 +176,7 @@ const excludedFiles = (project: BrowserProject) => [
 ];
 const runs: BrowserRun[] = [];
 const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
+const exclusions: Record<string, { excludedFiles: number }> = {};
 
 for (const project of options.projects) {
   const cwd = join(realworldRoot, project.checkout, project.cwd);
@@ -198,6 +201,7 @@ for (const project of options.projects) {
   for (const file of excludedFiles(project)) {
     console.log(`  excluded in every mode: ${file.glob} (${file.reason})`);
   }
+  exclusions[project.name] = { excludedFiles: excludedFiles(project).length };
   const browserPackage = options.modes.includes("native-dom")
     ? join(
         linkNativeDomForSuite(`browser-${pool === "realm" ? "realm-" : ""}${project.name}`, cwd, [
@@ -232,6 +236,7 @@ if (options.json) {
     {
       nativeBinding: binding,
       checkouts,
+      exclusions,
       threadEnv: threadEnv(options.env),
       pssIntervalMs: options.memory ? pssIntervalMs : undefined,
       ...(options.shard ? { shard: options.shard } : {}),
@@ -334,8 +339,33 @@ function runProject(
     ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
     workload: parseWorkload(output),
+    ...(mode === "chromium" ? { domVersion: chromiumVersion(cwd) } : {}),
     outputFile
   };
+}
+
+function playwrightCore(cwd: string) {
+  return (
+    findPackage(cwd, "playwright-core") ??
+    [findPackage(cwd, "playwright"), findPackage(cwd, "@vitest/browser-playwright")]
+      .filter((directory): directory is string => directory !== undefined)
+      .map((directory) => findPackage(directory, "playwright-core"))
+      .find(Boolean)
+  );
+}
+
+// The headless shell's version that the project's Playwright pins.
+function chromiumVersion(cwd: string): string | undefined {
+  const core = playwrightCore(cwd);
+  if (!core) return undefined;
+  try {
+    const { browsers } = JSON.parse(readFileSync(join(core, "browsers.json"), "utf8")) as {
+      browsers: { name: string; browserVersion?: string }[];
+    };
+    return browsers.find((entry) => entry.name === "chromium-headless-shell")?.browserVersion;
+  } catch {
+    return undefined;
+  }
 }
 
 // Each project's Playwright expects its own chromium-headless-shell revision.
@@ -349,16 +379,11 @@ function linkPlaywrightBrowsers(cwd: string, source: string): string {
   if (!shell) {
     throw new Error(`No chromium_headless_shell-* in ${source}`);
   }
-  const playwrightCore =
-    findPackage(cwd, "playwright-core") ??
-    [findPackage(cwd, "playwright"), findPackage(cwd, "@vitest/browser-playwright")]
-      .filter((directory): directory is string => directory !== undefined)
-      .map((directory) => findPackage(directory, "playwright-core"))
-      .find(Boolean);
-  if (!playwrightCore) {
+  const core = playwrightCore(cwd);
+  if (!core) {
     throw new Error(`Could not find playwright-core from ${cwd}`);
   }
-  const { browsers } = JSON.parse(readFileSync(join(playwrightCore, "browsers.json"), "utf8")) as {
+  const { browsers } = JSON.parse(readFileSync(join(core, "browsers.json"), "utf8")) as {
     browsers: { name: string; revision: string }[];
   };
   const target = join(realworldRoot, ".playwright-browsers");

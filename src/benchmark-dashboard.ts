@@ -5,9 +5,12 @@ import type { MatrixEntry } from "./ci-matrix.js";
 import {
   comparisonGroups,
   comparisons,
+  controlNoise,
   type EntrySummary,
   type Measure
 } from "./benchmark-summary.js";
+
+export { controlNoise };
 
 interface RunMetadata {
   id: number;
@@ -19,25 +22,24 @@ interface RunMetadata {
 }
 
 // Whitelist public, read-only measurements. Never put checkout paths, test output, workload
-// fingerprints or native build metadata in the dashboard feed.
-function measurements(side: Measure | undefined) {
+// fingerprints or native build metadata in the dashboard feed. domVersion is a public package
+// version (happy-dom, jsdom, Chromium); native-dom's is left out while it is unreleased.
+function measurements(side: Measure | undefined, reference = false) {
   if (!side) return;
-  const { wallMs, wallRangeMs, peakPssMB, ownCostMs, passed } = side;
-  return { wallMs, wallRangeMs, peakPssMB, ownCostMs, passed };
-}
-
-export function controlNoise(main?: number[], control?: number[]) {
-  const positive = (value: number) => Number.isFinite(value) && value > 0;
-  if (
-    !main ||
-    !control ||
-    main.length < 2 ||
-    main.length !== control.length ||
-    !main.every(positive) ||
-    !control.every(positive)
-  )
-    return;
-  return Math.max(...main.map((value, i) => Math.abs(Math.log(control[i] / value))));
+  const { wallMs, wallRangeMs, peakPssMB, ownCostMs, passed, rounds } = side;
+  const domVersion =
+    reference && typeof side.domVersion === "string" && /^[\w.+-]{1,40}$/.test(side.domVersion)
+      ? side.domVersion
+      : undefined;
+  return {
+    wallMs,
+    wallRangeMs,
+    peakPssMB,
+    ownCostMs,
+    passed,
+    rounds,
+    ...(domVersion ? { domVersion } : {})
+  };
 }
 
 type DashboardEntry = Pick<MatrixEntry, "kind" | "name" | "id"> & { setupKey?: string };
@@ -66,7 +68,21 @@ export function dashboardRun(
   const setupKeys = new Map(matrix.map(({ id, setupKey }) => [id, setupKey]));
   const rows = comparisonGroups.flatMap(([group]) =>
     Array.from(comparisons(planned, group, metadata.nativeCommit), (comparison) => {
-      const { entry, pool, ref, native, other, control, reasons, invalidProfile } = comparison;
+      const {
+        entry,
+        pool,
+        ref,
+        native,
+        other,
+        control,
+        reasons,
+        invalidProfile,
+        baseline,
+        endToEnd,
+        noise,
+        indicative,
+        tie
+      } = comparison;
       const plan = entry.plan;
       const setup = setupKeys.get(`${entry.kind}-${entry.name}`);
       const history =
@@ -104,8 +120,16 @@ export function dashboardRun(
         pool,
         reference: ref,
         rounds: entry.plan?.rounds,
+        // What the reference ran on; endToEnd rows include realmPool's own speedup.
+        baseline,
+        endToEnd,
         native: measurements(native),
-        other: measurements(other),
+        other: measurements(other, true),
+        // The job's A/A spread as a |log ratio| half-width; a ratio inside it is a tie.
+        noise,
+        indicative,
+        tie,
+        excluded: entry.excluded,
         history,
         reasons,
         invalidProfile

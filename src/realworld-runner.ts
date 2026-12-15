@@ -13,6 +13,7 @@ import {
 import { join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import {
+  findPackage,
   happyDomJestModules,
   happyDomJestSuiteModules,
   projectRoot,
@@ -55,6 +56,8 @@ export interface RunResult extends Partial<PeakMemory> {
   /** The runner's test counts, when it printed them. */
   tests?: TestCounts;
   workload?: ReturnType<typeof parseWorkload>;
+  /** The DOM library's version as its package.json says, such as happy-dom 20.9.0. */
+  domVersion?: string;
   durationMs?: number;
   transformMs?: number;
   setupMs?: number;
@@ -295,6 +298,7 @@ export function runSuite(
     ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
     workload: parseWorkload(output),
+    domVersion: domVersion(suite, dom, suiteModules),
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),
     ...nativeDomProfile,
@@ -366,6 +370,19 @@ export function domLibraryDirs(
   dom: DomEnvironment,
   suiteModules: string | undefined
 ): { dirs: string[]; environmentDirs: string[] } {
+  const root = domLibraryRoot(suite, dom, suiteModules);
+  if (!root) {
+    throw new Error(`Could not find the ${dom} package for ${suite.name}`);
+  }
+  return suiteRunner(suite).ownCostDirs(root);
+}
+
+// The environment package a run of the suite loads for the DOM.
+function domLibraryRoot(
+  suite: Suite,
+  dom: DomEnvironment,
+  suiteModules: string | undefined
+): string | undefined {
   const runner = suiteRunner(suite);
   let root: string | undefined;
   switch (dom) {
@@ -384,10 +401,40 @@ export function domLibraryDirs(
       root = runner.jsdomRoot(suite.cwd);
       break;
   }
-  if (!root) {
-    throw new Error(`Could not find the ${dom} package for ${suite.name}`);
+  return root;
+}
+
+const domLibraries: Partial<Record<DomEnvironment, string>> = {
+  "native-dom": "@native-dom/runtime",
+  "happy-dom": "happy-dom",
+  jsdom: "jsdom"
+};
+
+/**
+ * The version of the DOM library a run loads, found from the environment package the same way
+ * the run resolves it: happy-dom and jsdom can come from the monitor or from the suite.
+ */
+export function domVersion(
+  suite: Suite,
+  dom: DomEnvironment,
+  suiteModules: string | undefined
+): string | undefined {
+  const name = domLibraries[dom];
+  const root = name && domLibraryRoot(suite, dom, suiteModules);
+  if (!name || !root) return undefined;
+  try {
+    const own = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+      name?: string;
+      version?: string;
+    };
+    const library = own.name === name ? root : findPackage(root, name);
+    const { version } = (
+      library === root ? own : JSON.parse(readFileSync(join(library!, "package.json"), "utf8"))
+    ) as { version?: string };
+    return typeof version === "string" ? version : undefined;
+  } catch {
+    return undefined;
   }
-  return runner.ownCostDirs(root);
 }
 
 // A suite's config can set an environment that --environment does not
@@ -449,6 +496,47 @@ export function applicableKnownFailures(suite: Suite): KnownFailure[] {
     ),
     ...skippedTests(suite)
   ];
+}
+
+/**
+ * What a run leaves out, in every environment, so a report can say how much of the suite it
+ * covers. Counts are entries: a pattern entry can cover more than one test.
+ */
+export interface Exclusions {
+  /** Test files excluded by glob. */
+  excludedFiles: number;
+  /** Known failures skipped by name that fail on native-dom (entries with no environments). */
+  nativeDom: number;
+  /** Known failures skipped by name because another environment fails them. */
+  byDom: Record<string, number>;
+  /** Tests listed in --skip-tests for this run only. */
+  skipList: number;
+  /** Known failures that still run, with their failures accepted. */
+  runInPlace: number;
+}
+
+export function exclusionCounts(suite: Suite): Exclusions {
+  const listed = skippedTests(suite).length;
+  const all = applicableKnownFailures(suite);
+  const knownFailures = all.slice(0, all.length - listed);
+  const byDom: Record<string, number> = {};
+  let nativeDom = 0;
+  let runInPlace = 0;
+  for (const failure of knownFailures) {
+    if (failure.runInPlace) runInPlace++;
+    else if (!failure.doms) nativeDom++;
+    else {
+      const key = failure.doms.join(",");
+      byDom[key] = (byDom[key] ?? 0) + 1;
+    }
+  }
+  return {
+    excludedFiles: applicableExcludedFiles(suite).length,
+    nativeDom,
+    byDom,
+    skipList: listed,
+    runInPlace
+  };
 }
 
 // --skip-tests=<file>: a JSON object of suite name -> full test names to skip
