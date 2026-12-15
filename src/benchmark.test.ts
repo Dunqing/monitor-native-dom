@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   failsJob,
   parse,
+  stopsJob,
   readPlan,
   rotated,
   saveProfilesArgs,
@@ -57,6 +58,25 @@ describe("benchmark", () => {
     expect(rotated(["main", "aa"], 1)).toEqual(["main", "aa"]);
     expect(rotated(["main", "aa"], 2)).toEqual(["aa", "main"]);
     expect(rotated(["a", "b", "c"], 3)).toEqual(["c", "a", "b"]);
+  });
+
+  it("stops the job only for a native-dom failure that Chromium doesn't share", () => {
+    const native = (side: string, failedTests?: string[]) => ({
+      side,
+      dom: "native-dom",
+      failedTests
+    });
+    const chromium = { side: "chromium", dom: "chromium", failedTests: ["a.test.ts > flaky"] };
+    // Suites: any native-dom failure stops it; a reference DOM's doesn't.
+    expect(stopsJob([native("main")])).toBe(true);
+    expect(stopsJob([native("realm-aa")])).toBe(true);
+    expect(stopsJob([{ side: "noisolate-jsdom", dom: "jsdom" }])).toBe(false);
+    expect(stopsJob([native("vm-native-dom")])).toBe(false);
+    // Browser mode: Chromium's own failures in the same round don't count.
+    expect(stopsJob([native("main", ["a.test.ts > flaky"]), chromium])).toBe(false);
+    expect(stopsJob([native("aa", ["a.test.ts > flaky", "b.test.ts > gap"]), chromium])).toBe(true);
+    expect(stopsJob([native("main", ["a.test.ts > flaky"])])).toBe(true);
+    expect(stopsJob([chromium])).toBe(false);
   });
 
   it("fails the job for every side but the optional vm pools", () => {
