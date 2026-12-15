@@ -49,7 +49,7 @@
     "chatwoot": { "rounds": 3, "isolateOffBaseline": false },
     "element-web": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "mattermost": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
-    "n8n": { "rounds": 3, "ownCostRuns": 0, "shards": 12 }
+    "n8n": { "rounds": 3, "ownCostRuns": 0, "shards": 12, "isolateOffBaseline": false }
   },
   "browser": { "rounds": 5, "warmup": true }
 }

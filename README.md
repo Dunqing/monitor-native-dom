@@ -133,8 +133,8 @@ The harness adapts the upstream commands and applies the same exclusions to each
 happy-dom serialization (Lexical), use `<select>` iteration that happy-dom lacks (Svelte), or
 fail in happy-dom or jsdom only with isolation off, the matched `realmPool` reference, because
 they depend on state from earlier files (GitButler, Svelte and Tiptap).
-TanStack Lit Query, tldraw UI, tldraw editor, Directus, Chatwoot, Nuxt UI, Element Plus, Reka UI
-and VueUse run no isolation-off baseline: Lit Query's files each define the same custom element
+TanStack Lit Query, tldraw UI, tldraw editor, Directus, Chatwoot, Nuxt UI, Element Plus, Reka UI,
+VueUse and n8n run no isolation-off baseline: Lit Query's files each define the same custom element
 class under their own tag name, which a shared registry rejects, VueUse's and tldraw editor's
 isolation-off runs crash or fail outside their tests, and the others fail from over a hundred to
 over a thousand tests with isolation off.

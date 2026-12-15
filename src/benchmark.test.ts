@@ -179,8 +179,8 @@ describe("suite schedule", () => {
     expect(schedule("tanstack-react-query").sides).toHaveLength(8);
     // isolateOffBaseline: false leaves the isolation-off sides out.
     expect(schedule("reka-ui-core").sides).toHaveLength(6);
-    // n8n runs whole now, in parts: the matched baseline too.
-    expect(schedule("n8n").sides.map((item) => item.side)).toContain("noisolate-jsdom");
+    // n8n's reference DOMs fail hundreds of tests with isolation off: no matched baseline.
+    expect(schedule("n8n").sides.map((item) => item.side)).not.toContain("noisolate-jsdom");
   });
 
   it("runs one part of a split suite on every side, without profiles", () => {
