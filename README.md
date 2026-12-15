@@ -118,20 +118,26 @@ them, and they name native-dom's JS functions and source files (not its source, 
 output). Profiles, and so the CPU breakdown, exist only where the round plan profiles DOM + setup:
 the large suites also need `profile-large`, and browser projects have none.
 
-### Paired regression reports
+### Experiments: a branch against main
 
-Pass `baseline` to compare two native-dom revisions on the same runner. In paired mode, `suites=all`
-selects TanStack React Query and Lexical. Browser mode and `vm-forks` are not supported here.
+Pass `baseline` to compare two native-dom revisions on the same runner, such as an optimization
+branch against main. In paired mode, `suites=all` selects TanStack React Query and Lexical. Browser
+mode and `vm-forks` are not supported here.
 
 ```sh
 gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
-  -f ref=main -f 'baseline=<base-sha>' -f suites=suite:tanstack-react-query
+  -f ref=<branch> -f baseline=main -f suites=suite:vueuse,suite:tiptap
 ```
 
 The runner rotates base, head, and a second head install (A/A) through one warmup and five timed
-rounds. It flags a possible regression only if every round is slower and the median slowdown
-exceeds 10% and the largest A/A swing. The flag is informational. Results stay in Actions and do
-not replace the dashboard's DOM comparisons.
+rounds, on the project pool and, for Vitest suites, on `realmPool`. Wall time and peak memory each
+count as faster or slower only if every round moved the same way and the median change exceeds 10%
+and the largest A/A swing; otherwise the change is within noise.
+
+A paired run started from main publishes as an **experiment**: the dashboard lists it under
+Experiments, with the branch, both commits and each project's result per pool. Experiments are kept
+apart from the daily runs (the feed's `experiments` list, newest 10) and never count toward the
+scorecard or trends. Branch names and commits are public on the page.
 
 ## Compatibility in Actions
 

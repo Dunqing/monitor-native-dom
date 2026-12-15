@@ -1,5 +1,6 @@
 import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
 import { renderChanges, series, sparkline, sparkTitle, trendRuns } from "./trends.js";
+import { renderExperiments } from "./experiments.js";
 
 const repo = "https://github.com/Dunqing/monitor-native-dom";
 const source =
@@ -428,6 +429,7 @@ export function renderDashboard(root, feed) {
   const open = new Set();
 
   function update(nextFeed) {
+    renderExperiments(get("#experiments"), nextFeed.experiments, { create, link });
     runs = orderedRuns(nextFeed.runs);
     if (!runs.length) {
       get("#results").hidden = true;

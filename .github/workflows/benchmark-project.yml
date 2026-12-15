@@ -144,10 +144,11 @@ jobs:
           mkdir -p paired
           printf 'Base: `%s` · Head: `%s` · Node: `%s`\n\n' "$BASE" "$HEAD" "$(node -v)" >> "$GITHUB_STEP_SUMMARY"
           status=0
-          pnpm -s bench:real:paired "--suite=$ENTRY_NAME" --base="$base_install" --head="$head_install" \
+          # Both the project pool and realmPool, native-dom's default (Vitest suites only).
+          pnpm -s bench:real:paired "--suite=$ENTRY_NAME" --pools=project,realm --base="$base_install" --head="$head_install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --report-only "--json=paired/$ENTRY_NAME.json" || status=$?
           if [ -s "paired/$ENTRY_NAME.json" ]; then
-            jq -r '.summaries[] | (if .verdict == "slower" then "possible regression" elif .verdict == "faster" then "possible improvement" else .verdict end) as $status | "**\(.suite)**: \($status) (median head/base \(.ratio.median)×, A/A range \(.aa.min)–\(.aa.max)×)."' \
+            jq -r '.summaries[] | (if .verdict == "slower" then "possible regression" elif .verdict == "faster" then "possible improvement" else .verdict end) as $status | "**\(.suite)** (\(.pool // "project")): \($status) (median head/base \(.ratio.median)×, A/A range \(.aa.min)–\(.aa.max)×; peak memory \(.memory.verdict // "n/a"))."' \
               "paired/$ENTRY_NAME.json" >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$status"
