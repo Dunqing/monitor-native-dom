@@ -107,6 +107,9 @@ nav {
 nav .repo-link {
   display: inline-flex;
   align-items: center;
+  /* Text ink sits high in its line box; lift the icon to the same optical center. */
+  position: relative;
+  top: -1.5px;
 }
 nav a {
   text-decoration: none;
