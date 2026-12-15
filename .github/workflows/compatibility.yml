@@ -26,10 +26,11 @@ on:
   repository_dispatch:
     types: [native-dom-push]
 
-# Dispatched runs share one group: while one runs, only the newest waits (GitHub cancels an
-# older pending run). Scheduled runs share main's full-run group with manual ones.
+# A dispatched run gets a group per commit, so dispatches for different commits (different
+# pull requests) never cancel each other's pending runs. Scheduled runs share main's full-run
+# group with manual ones.
 concurrency:
-  group: ${{ github.event_name == 'repository_dispatch' && 'compatibility-native-dom-push' || format('compatibility-{0}-{1}', inputs.ref || 'main', inputs.suites || 'all') }}
+  group: ${{ github.event_name == 'repository_dispatch' && format('compatibility-native-dom-push-{0}', github.event.client_payload.sha) || format('compatibility-{0}-{1}', inputs.ref || 'main', inputs.suites || 'all') }}
   cancel-in-progress: false
 
 permissions:
