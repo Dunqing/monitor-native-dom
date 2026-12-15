@@ -101,6 +101,14 @@ const date = new Intl.DateTimeFormat("en-GB", {
   timeStyle: "short",
   timeZone: "Asia/Singapore"
 });
+const shortDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Singapore"
+});
 const ratioText = (number) =>
   `${number < 10 ? number.toFixed(2) : number.toLocaleString("en", { maximumSignificantDigits: 3 })}×`;
 const positive = (value) => Number.isFinite(value) && value > 0;
@@ -432,7 +440,14 @@ export function renderDashboard(root, feed) {
       ...runs.map((run) =>
         option(
           String(run.id),
-          `${date.format(new Date(run.publishedAt))} SGT · ${run.full ? "Full matrix" : "Targeted run"} #${run.number}${run.inProgress ? (isLive(run) ? " · In progress" : " · Partial") : ""}`
+          [
+            `#${run.number}`,
+            shortDate.format(new Date(run.publishedAt)),
+            !run.full && "targeted",
+            run.inProgress && (isLive(run) ? "running" : "partial")
+          ]
+            .filter(Boolean)
+            .join(" · ")
         )
       )
     );
@@ -813,7 +828,7 @@ export function renderDashboard(root, feed) {
       : run.projects.length;
     const failed = run.projects.filter(({ status }) => status === "failure").length;
     const progress = run.inProgress
-      ? `${isLive(run) ? "In progress" : "Partial"} · ${finished} of ${run.projects.length} finished`
+      ? `${finished} of ${run.projects.length} finished`
       : `${got} / ${run.projects.length} reported`;
     const revision = encodeURIComponent(run.nativeCommit);
     get("#coverage").replaceChildren(
