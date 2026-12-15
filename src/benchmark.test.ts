@@ -41,12 +41,15 @@ describe("benchmark", () => {
       join(dir, "config.js"),
       'export const realmPool = () => ({ name: "managed" }); export const nativeDom = () => ({});'
     );
+    // Both spread from one base project, as element-web's are, so they share its plugins.
+    const plugins: unknown[] = [];
     const projects = [
-      { test: { environment: entry, pool: "threads" } },
-      { test: { environment: "node", pool: "forks" } }
+      { plugins, test: { environment: entry, pool: "threads" } },
+      { plugins, test: { environment: "node", pool: "forks" } }
     ];
     await withRealmPool(async () => ({ test: { projects } }), entry)({});
     expect(projects.map((project) => project.test.pool)).toEqual([{ name: "managed" }, "forks"]);
+    expect(projects.map((project) => project.plugins.length)).toEqual([2, 0]);
   });
 
   it("rotates the sides so each goes first in turn", () => {
