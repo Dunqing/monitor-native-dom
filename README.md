@@ -223,10 +223,12 @@ gh workflow run compatibility.yml -R Dunqing/monitor-native-dom --ref main \
 ```
 
 The workflow also accepts a `native-dom-push` repository dispatch with `{"sha":"<commit>"}`.
-It has no native-dom push trigger of its own. Both workflows use a read-only `NATIVE_DOM_TOKEN`
-to access the private native-dom repository. Measurement jobs cannot write to the monitor repo;
-separate publishing jobs update the public data feed. Void deploys the site on monitor `main`
-pushes, not on data updates.
+It has no native-dom push trigger of its own. As in Benchmark, failing runs print their
+failing test names but not their output, and the result artifacts carry none; set
+`upload-logs` for the full run logs, which can contain test output and stack traces. Both
+workflows use a read-only `NATIVE_DOM_TOKEN` to access the private native-dom repository.
+Measurement jobs cannot write to the monitor repo; separate publishing jobs update the public
+data feed. Void deploys the site on monitor `main` pushes, not on data updates.
 
 ## Running it locally
 
