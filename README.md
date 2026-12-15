@@ -84,8 +84,14 @@ Ratios require passing, complete, equivalent workloads. Vitest checks test ident
 Jest checks counts. A failed reference does not invalidate a valid comparison against another.
 The dashboard flags a pair that is not comparable, with the reason, and leaves it out of the
 headline counts and medians, which use only comparable pairs.
-Historical wall-time and memory changes are shown only for matched reports outside both runs' A/A
-noise. Those changes are not regression verdicts.
+
+**Day to day.** Each run lands on a different GitHub runner, so the dashboard tracks native-dom's
+ratio against the references that ran beside it rather than raw seconds. Each table's trend column
+draws that ratio over the last 14 full runs, broken where the setup or a reference's version
+changed. **Since the previous run** lists projects whose ratio moved, against every comparable
+reference in the same direction, by more than either run's A/A noise and at least 5%. These are
+leads, not verdicts: confirm a library suite with the paired run its row offers, which compares the
+two native-dom builds on one runner.
 
 ### CPU breakdown and flamegraphs
 
