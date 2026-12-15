@@ -68,5 +68,20 @@
     "usePassThroughWheelEvents > redispatches wheel events over the element to the canvas",
     "usePassThroughWheelEvents > still redispatches after the element unmounts and remounts",
     "usePassThroughWheelEvents > stops redispatching once the owner unmounts"
+  ],
+  "vueuse": [
+    "useTextDirection > should be able to customize selector",
+    "useTextDirection > should have default value of ltr",
+    "useTextDirection > should observe changes on custom selector",
+    "useTextDirection > should observe changes on htmlEl",
+    "useTextDirection > should set rtl dir to html tag",
+    "useTextDirection > should take initialValue as default if passed"
+  ],
+  "tiptap": [
+    "DragHandle plugin registration stability > does not re-register the plugin on transactions when onNodeChange is an unstable inline callback",
+    "DragHandle plugin registration stability > invokes the most recent onNodeChange after a re-render",
+    "handleMobileEnter > calls custom Enter handlers once with the updated selection",
+    "ordered lists in large documents > parses a large document in roughly linear time",
+    "warnOnDuplicatedProseMirrorModel with a duplicated copy > warns once, not for every editor"
   ]
 }
