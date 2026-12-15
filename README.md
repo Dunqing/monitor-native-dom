@@ -38,7 +38,7 @@ and the report artifacts carry no output either.
 | Comparison                       | What runs                                                                                   |
 | -------------------------------- | ------------------------------------------------------------------------------------------- |
 | `realmPool` (default)            | native-dom on `realmPool` versus happy-dom and jsdom with isolation off                     |
-| Project pool / Jest              | native-dom, happy-dom and/or jsdom on the project's worker settings                         |
+| Project pool                     | native-dom, happy-dom and/or jsdom on the project's worker settings                         |
 | `realmPool` (default) end-to-end | native-dom with worker reuse versus the reference in its project pool; not a DOM comparison |
 | Browser mode                     | native-dom on `threads` or `realmPool` versus Playwright Chromium                           |
 | Matched `vmForks`                | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites         |
