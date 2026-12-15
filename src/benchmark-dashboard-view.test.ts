@@ -128,3 +128,17 @@ it("summarizes only comparable pairs in the headline", () => {
   expect(typicalText(0.8, "wallMs")).toBe("typically 1.25× slower");
   expect(typicalText(1.02, "peakPssMB")).toBe("typically about even (1.02×)");
 });
+
+it("fits the speedup chart's log scale to the comparable ratios", async () => {
+  const { ratioScale } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
+  const scale = ratioScale([1.2, 1.5, 2.19]);
+  expect(scale.low).toBeLessThan(0.8);
+  expect(scale.high).toBeGreaterThan(2.19);
+  expect(scale.ticks).toContain(1);
+  expect(scale.position(1.5) - scale.position(1.2)).toBeGreaterThan(10);
+  // Reciprocals sit the same distance from parity, and off-scale values are clamped.
+  const even = ratioScale([0.5, 2]);
+  expect(even.position(2) - even.position(1)).toBeCloseTo(even.position(1) - even.position(0.5));
+  expect(scale.position(800)).toBe(100);
+  expect(ratioScale([1.2, 1.5, 2.19], 18).ticks.length).toBeLessThan(scale.ticks.length);
+});

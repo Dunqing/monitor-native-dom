@@ -53,7 +53,8 @@ Actions job passes.
 
 - **Wall time** is the median of the timed rounds. The dashboard shows one row per project, with
   native-dom and each reference side by side, and labels each reference with the winner, such as
-  "happy-dom 1.23× slower". Differences under 5%, and wall times whose fastest and slowest rounds
+  "happy-dom 1.23× slower". A sorted chart above the table plots each reference ÷ native-dom on a
+  log scale. Differences under 5%, and wall times whose fastest and slowest rounds
   overlap, count as even. See the [round plan](benchmarks/benchmark-plan.json); a single round
   does not establish repeatability.
 - **Peak memory** is the median peak PSS of the process tree on Linux. `realmPool` can run faster

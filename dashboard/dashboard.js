@@ -197,6 +197,13 @@ export function verdictText(result, reference, metric) {
   }
 }
 
+/** The raw ratio of a non-comparable pair, drawn striped in the chart but never counted. */
+function ratioFromValues(pair, metric) {
+  const actual = pair.native?.[metric];
+  const reference = pair.other?.[metric];
+  if (positive(actual) && positive(reference)) return reference / actual;
+}
+
 /** One entry per project: native-dom once, with each reference that ran beside it. */
 export function projectRows(rows, viewKey) {
   const view = views[viewKey];
@@ -262,6 +269,36 @@ export function typicalText(typical, metric) {
   return typical > 1
     ? `typically ${ratioText(typical)} ${words.less}`
     : `typically ${ratioText(1 / typical)} ${words.more}`;
+}
+
+const tickCandidates = [
+  0.1, 0.2, 0.25, 0.33, 0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20
+];
+
+/**
+ * A log scale fitted to the comparable ratios, so reciprocal results sit equally far from 1×
+ * while the axis spends its width on the range the data actually covers.
+ */
+export function ratioScale(ratios, minGap = 7) {
+  const finite = ratios.filter(positive);
+  const low = Math.min(1 / 1.25, ...finite) / 1.06;
+  const high = Math.max(1.25, ...finite) * 1.06;
+  const span = Math.log(high) - Math.log(low);
+  const position = (value) =>
+    Math.min(100, Math.max(0, ((Math.log(value) - Math.log(low)) / span) * 100));
+  const inside = tickCandidates.filter((value) => value >= low && value <= high);
+  // Keep labels at least minGap% of the plot width apart.
+  const ticks = [];
+  for (const value of inside) {
+    if (value === 1 || ticks.every((tick) => Math.abs(position(tick) - position(value)) >= minGap))
+      ticks.push(value);
+  }
+  return {
+    low,
+    high,
+    position,
+    ticks: ticks.filter((value) => value === 1 || Math.abs(position(value) - position(1)) >= minGap)
+  };
 }
 
 // Scheduled jobs can take six hours. An interrupted workflow may never publish completion.
@@ -365,6 +402,116 @@ export function renderDashboard(root, feed) {
     get("#summary").hidden = tiles.length === 0;
   }
 
+  function renderChart(projects, references, metric) {
+    const words = metricText[metric];
+    const figure = get("#chart");
+    const entries = projects.map((project) => ({
+      project,
+      results: references.map((reference) => [reference, verdict(project.pairs[reference], metric)])
+    }));
+    const comparable = entries.flatMap(({ results }) =>
+      results.flatMap(([, result]) => (result.ratio === undefined ? [] : [result.ratio]))
+    );
+    figure.hidden = comparable.length === 0;
+    if (!comparable.length) return figure.replaceChildren();
+    const narrow = (root.ownerDocument.defaultView?.innerWidth ?? 1280) < 600;
+    const scale = ratioScale(comparable, narrow ? 18 : 7);
+    const sortKey = ({ results }) => {
+      const ratios = results.flatMap(([, result]) => result.ratio ?? []);
+      return ratios.length ? Math.log(ratios[0]) : -Infinity;
+    };
+    entries.sort((left, right) => sortKey(right) - sortKey(left));
+    const zero = scale.position(1);
+
+    const head = create("div", undefined, "chart-row chart-head");
+    head.setAttribute("aria-hidden", "true");
+    const axis = create("div", undefined, "chart-plot chart-axis");
+    for (const tick of scale.ticks) {
+      const label = create("span", ratioText(tick).replace(/\.00×$/, "×"), "tick");
+      label.style.left = `${scale.position(tick)}%`;
+      axis.append(label);
+    }
+    const directions = create("div", undefined, "chart-plot chart-directions");
+    const left = create("span", `◀ native-dom ${words.more}`, "toward-loss");
+    left.style.right = `${100 - zero}%`;
+    const right = create("span", `native-dom ${words.less} ▶`, "toward-win");
+    right.style.left = `${zero}%`;
+    directions.append(left, right);
+    const legend = create("div", undefined, "chart-legend");
+    for (const reference of references) {
+      const item = create("span");
+      item.append(swatch(reference), `vs ${referenceLabel(reference)}`);
+      legend.append(item);
+    }
+    const striped = create("span");
+    striped.append(create("span", undefined, "swatch swatch-striped"), "not comparable (n/c)");
+    legend.append(striped);
+    head.append(legend, directions, axis);
+
+    const rows = entries.map(({ project, results }) => {
+      const row = create("div", undefined, "chart-row");
+      const name = create("div", project.project, "chart-name");
+      const plot = create("div", undefined, "chart-plot");
+      const grid = create("div", undefined, "chart-grid");
+      grid.setAttribute("aria-hidden", "true");
+      for (const tick of scale.ticks) {
+        const line = create("span", undefined, tick === 1 ? "parity" : undefined);
+        line.style.left = `${scale.position(tick)}%`;
+        grid.append(line);
+      }
+      const band = create("span", undefined, "even-band");
+      band.style.left = `${scale.position(1 / evenBand)}%`;
+      band.style.width = `${scale.position(evenBand) - scale.position(1 / evenBand)}%`;
+      grid.append(band);
+      plot.append(grid);
+      const labels = create("div", undefined, "chart-values");
+      for (const [reference, result] of results) {
+        const pair = project.pairs[reference];
+        const ratio = pair && (result.ratio ?? ratioFromValues(pair, metric));
+        const track = create("div", undefined, "chart-track");
+        const value = create("div", undefined, `chart-value is-${result.kind}`);
+        if (positive(ratio)) {
+          const end = scale.position(ratio);
+          const bar = create(
+            "span",
+            undefined,
+            `chart-bar side-${reference}${result.kind === "invalid" ? " is-invalid" : ""}`
+          );
+          bar.style.left = `${Math.min(zero, end)}%`;
+          bar.style.width = `${Math.max(Math.abs(end - zero), 0.4)}%`;
+          if (end <= 0 || end >= 100) bar.classList.add("is-clipped");
+          const text =
+            result.kind === "invalid"
+              ? `${referenceLabel(reference)}: not comparable (${result.reasons.join("; ")})`
+              : verdictText(result, reference, metric);
+          bar.title = `${project.project}: ${text}`;
+          track.append(bar);
+          value.append(result.kind === "invalid" ? "n/c" : `${ratioText(result.ratio)}`);
+          value.title = text;
+        } else {
+          value.append("–");
+        }
+        plot.append(track);
+        labels.append(value);
+      }
+      row.append(name, plot, labels);
+      const summary = results
+        .map(([reference, result]) =>
+          result.kind === "invalid"
+            ? `${referenceLabel(reference)} not comparable`
+            : verdictText(result, reference, metric)
+        )
+        .join(", ");
+      row.setAttribute("role", "listitem");
+      row.setAttribute("aria-label", `${project.project}: ${summary}`);
+      return row;
+    });
+    const list = create("div", undefined, "chart-rows");
+    list.setAttribute("role", "list");
+    list.append(...rows);
+    figure.replaceChildren(head, list);
+  }
+
   function renderRows() {
     const viewKey = groupSelect.value;
     const metric = metrics.querySelector(":checked").value;
@@ -373,6 +520,7 @@ export function renderDashboard(root, feed) {
     const references = referencesIn(all);
     renderSummary(all, references, metric);
     const projects = all.filter((project) => project.project.toLowerCase().includes(query));
+    renderChart(projects, references, metric);
 
     const nativeHeader = create("th", undefined, "numeric");
     nativeHeader.scope = "col";
@@ -384,9 +532,6 @@ export function renderDashboard(root, feed) {
       header.append(swatch(reference), referenceLabel(reference));
       headers.push(header);
     }
-    const chartHeader = create("th", "Relative (longer = more)", "relative");
-    chartHeader.scope = "col";
-    headers.push(chartHeader);
     thead.replaceChildren(...headers);
 
     const view = views[viewKey];
@@ -453,43 +598,6 @@ export function renderDashboard(root, feed) {
           tr.append(td);
         });
 
-        const chart = create("td", undefined, "relative");
-        const bars = [["native-dom", project.native, anyValid ? "ok" : "invalid"]].concat(
-          references.map((reference, index) => [
-            reference,
-            project.pairs[reference]?.other,
-            results[index].kind === "invalid" ? "invalid" : "ok"
-          ])
-        );
-        const values = bars.map(([, measure]) => measure?.[metric]).filter(positive);
-        if (values.length > 1) {
-          const max = Math.max(...values);
-          const figure = create("div", undefined, "bars");
-          figure.setAttribute("role", "img");
-          figure.setAttribute(
-            "aria-label",
-            bars
-              .filter(([, measure]) => positive(measure?.[metric]))
-              .map(
-                ([side, measure]) => `${referenceLabel(side)} ${format(measure[metric], metric)}`
-              )
-              .join(", ")
-          );
-          for (const [side, measure, state] of bars) {
-            const value = measure?.[metric];
-            if (!positive(value)) continue;
-            const bar = create(
-              "span",
-              undefined,
-              `bar side-${side}${state === "invalid" ? " is-invalid" : ""}`
-            );
-            bar.style.width = `${(value / max) * 100}%`;
-            bar.title = `${referenceLabel(side)}: ${format(value, metric)}${state === "invalid" ? " (not comparable)" : ""}`;
-            figure.append(bar);
-          }
-          chart.append(figure);
-        }
-        tr.append(chart);
         return tr;
       })
     );

@@ -97,6 +97,12 @@
         </div>
         <section id="summary" class="summary" aria-label="Headline" aria-live="polite"></section>
         <p id="method"></p>
+        <figure
+          id="chart"
+          class="chart"
+          aria-label="native-dom speedup per project"
+          hidden
+        ></figure>
         <div class="scroller" tabindex="0" role="region" aria-label="Comparison table">
           <table>
             <caption class="sr-only">
@@ -116,9 +122,11 @@
           times whose fastest–slowest rounds overlap, count as even. The headline medians include
           only comparable pairs. A pair is <span class="key is-invalid">not comparable</span> when
           either side failed, or the two sides ran different tests; its values stay visible but it
-          is left out of the headline. Bars are drawn to each row's largest value, with striped bars
-          for non-comparable sides. Changes vs. an earlier run are shown only for matching
-          benchmarks outside both runs’ A/A noise. They are not regression verdicts.
+          is left out of the headline. The chart plots reference ÷ native-dom on a log scale, so a
+          bar to the right of 1× favors native-dom. The grey band is the ±5% even zone; striped bars
+          are not comparable, and are clipped at the edge when off the scale. Changes vs. an earlier
+          run are shown only for matching benchmarks outside both runs’ A/A noise. They are not
+          regression verdicts.
         </p>
       </section>
       <details class="directory" open>
