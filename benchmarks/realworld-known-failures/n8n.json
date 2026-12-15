@@ -503,6 +503,15 @@
         "useExpressionEditor > should create an editor",
         "useNdvLayout > persists layout changes on resize end"
       ]
+    },
+    {
+      "reason": "Chromium-correct: an inline style attribute created by a CSSOM write (el.style.*, style.cssText; Vue's patchStyle, ProseMirror/TipTap renderHTML here) serializes after the attributes set before its first read, as in Chromium 158 (Element::SynchronizeAttribute; native-dom 430af58); the snapshots/expectations assert jsdom's eager attribute order. Triaged on native-dom 83096b1 (t635)",
+      "tests": [
+        "MultipleParameter > should render correctly",
+        "CanvasBackground > should render the background with the correct gap",
+        "CanvasHandlePlus > should render with default props",
+        "CanvasNodeStickyNote > should render node correctly"
+      ]
     }
   ]
 }
