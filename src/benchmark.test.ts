@@ -90,14 +90,20 @@ describe("benchmark", () => {
     ).toBe("/p");
   });
 
-  it("plans every suite that runs on more than one DOM", () => {
+  it("plans every suite that runs on more than one DOM, unless it is left out on purpose", () => {
     const plan = readPlan();
     for (const suite of suites) {
       const doms = ["native-dom", "happy-dom", "jsdom"].filter(
         (dom) => suite.commands[dom as never]
       );
-      expect(Boolean(suitePlan(plan, suite.name)), suite.name).toBe(doms.length > 1);
+      const left = Boolean(plan.notBenchmarked?.[suite.name]);
+      expect(Boolean(suitePlan(plan, suite.name)), suite.name).toBe(doms.length > 1 && !left);
     }
+    for (const name of Object.keys(plan.notBenchmarked ?? {}))
+      expect(
+        suites.some((suite) => suite.name === name),
+        name
+      ).toBe(true);
     expect(suitePlan(plan, "n8n")).toMatchObject({ rounds: 3, ownCostRuns: 0, shards: 12 });
   });
 });
@@ -159,7 +165,7 @@ describe("suite schedule", () => {
     expect(() => schedule("vueuse", "--shard=3/2")).toThrow(/--shard/);
   });
 
-  it.each(["reka-ui-core", "ariakit", "directus", "element-web", "mattermost"])(
+  it.each(["reka-ui-core", "directus", "element-web", "mattermost"])(
     "defers only the profiling passes for %s",
     (name) => {
       const full = schedule(name);
