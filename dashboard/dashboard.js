@@ -1002,7 +1002,12 @@ export function renderDashboard(root, feed) {
 
   // Open, highlight and scroll to the project the hash names, if this run has it.
   function followHash() {
-    const hash = decodeURIComponent(root.ownerDocument.location.hash.slice(1));
+    let hash;
+    try {
+      hash = decodeURIComponent(root.ownerDocument.location.hash.slice(1));
+    } catch {
+      return;
+    }
     const match = /^(suite|browser)-(.+)$/.exec(hash);
     if (!match || !run) return;
     const [, kind, slug] = match;
