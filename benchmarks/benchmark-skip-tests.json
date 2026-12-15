@@ -33,7 +33,12 @@
     "LexicalEventHelpers > onPasteForRichText > Google Docs > should produce the correct editor state from strikethrough text (#4)",
     "LexicalParagraphNode tests > ParagraphNode.insertNewAfter()"
   ],
-  "svelte": ["spread-element-input-select (dom)", "spread-element-input-select (hydrate)"],
+  "svelte": [
+    "spread-element-input-select (dom)",
+    "spread-element-input-select (hydrate)",
+    "production-internals (dom)",
+    "production-internals (hydrate)"
+  ],
   "gitbutler": [
     "polyfillAbortSignalTimeout > should allow listening to abort events",
     "polyfillAbortSignalTimeout > should create an AbortSignal that aborts after the specified timeout",
