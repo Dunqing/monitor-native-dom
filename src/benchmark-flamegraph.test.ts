@@ -90,13 +90,13 @@ describe("merged flamegraph", () => {
     // Per profile: appendChild 1 ms, parse 2+3 ms; idle 4 ms skipped; the last sample has no gap.
     expect(graph.totalMs).toBe(12);
     const [test] = graph.root[3];
-    expect(test[0]).toBe("test a.test.ts");
+    expect(test[0]).toBe("test\ta.test.ts");
     const [append] = test[3];
     expect(append).toEqual([
-      "appendChild jsdom/lib/node.js",
+      "appendChild\tjsdom/lib/node.js",
       categories.indexOf("jsdom"),
       2,
-      [["parse parse5/dist/index.js", categories.indexOf("jsdom"), 10, []]]
+      [["parse\tparse5/dist/index.js", categories.indexOf("jsdom"), 10, []]]
     ]);
   });
 
@@ -113,10 +113,37 @@ describe("merged flamegraph", () => {
     // One worker: 6 ms. parse (5 ms) is under 90% of it, too small to fold on its own: it
     // becomes its caller's self time.
     const folded = flamegraph(side, 0.9)!;
-    expect(folded.root[3].map((node: FlameNode) => node[0])).toEqual(["test a.test.ts"]);
+    expect(folded.root[3].map((node: FlameNode) => node[0])).toEqual(["test\ta.test.ts"]);
     expect(JSON.stringify(folded.root)).not.toContain("parse5");
     expect(folded.root[3][0][3][0][2]).toBe(6);
   });
+});
+
+it("folds more of a profile with too many frames to keep", () => {
+  const dir = mkdtempSync(join(tmpdir(), "flame-"));
+  try {
+    // 20,000 leaf frames under one caller, each 1 ms: 0.002 keeps them all, too many.
+    const leaves = Array.from({ length: 20_000 }, (_, index) => ({
+      id: index + 3,
+      callFrame: frame(`f${index}`, "file:///home/runner/realworld/app/a.ts")
+    }));
+    const profile = {
+      nodes: [
+        { id: 1, callFrame: frame("(root)"), children: [2] },
+        { id: 2, callFrame: frame("caller"), children: leaves.map(({ id }) => id) },
+        ...leaves
+      ],
+      samples: [...leaves.map(({ id }) => id), 1],
+      timeDeltas: [0, ...leaves.map(() => 1000)]
+    };
+    writeFileSync(join(dir, "CPU.1.2.7.0.001.cpuprofile"), JSON.stringify(profile));
+    const graph = flamegraph(dir, 0.00001)!;
+    expect(graph.share).toBeGreaterThan(0.00001);
+    expect(JSON.stringify(graph.root).split("\\t").length).toBeLessThan(15_001);
+    expect(graph.totalMs).toBe(20_000);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 describe("publishing", () => {
@@ -124,6 +151,7 @@ describe("publishing", () => {
     version: 1,
     workers: 2,
     totalMs: 5,
+    share: 0.002,
     categories,
     root: ["all workers", 7, 1, [["f", 2, 4, []]]]
   };
@@ -134,6 +162,9 @@ describe("publishing", () => {
       doms: { jsdom: graph }
     });
     expect(sanitizeFlamegraphs({ version: 2, doms: { jsdom: graph } })).toBeUndefined();
+    expect(sanitizeFlamegraphs({ version: 1, doms: { jsdom: { ...graph, share: 2 } } })).toBe(
+      undefined
+    );
     const bad = { ...graph, root: ["all", 99, 1, []] };
     expect(sanitizeFlamegraphs({ version: 1, doms: { jsdom: bad } })).toBeUndefined();
     const long = { ...graph, root: ["x".repeat(1000), 7, 1, []] };

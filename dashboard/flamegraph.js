@@ -221,7 +221,7 @@ function draw(box, data, state, create) {
     });
     crumbs.append(
       reset,
-      ` Zoomed to ${focus.name.split(" ")[0]}: ${seconds(focus.total)}, ${percent(focus.total, graph.root.total)} of all`
+      ` Zoomed to ${focus.name.split("\t")[0]}: ${seconds(focus.total)}, ${percent(focus.total, graph.root.total)} of all`
     );
   } else crumbs.append("Click a frame to zoom in; hover for its time.");
 
@@ -240,12 +240,12 @@ function draw(box, data, state, create) {
     cell.style.left = `${x * 100}%`;
     cell.style.width = `${width * 100}%`;
     cell.style.top = `calc(${row} * var(--flame-row))`;
-    const [last, ...where] = node.name.split(" ");
+    const [last, where] = node.name.split("\t");
     const fn = node.chain ? `${node.chain.length} frames … ${last}` : last;
     const folded = node.chain
-      ? `\n${node.chain.map((name) => `  ${name.split(" ")[0]}`).join("\n")}`
+      ? `\n${node.chain.map((name) => `  ${name.split("\t")[0]}`).join("\n")}`
       : "";
-    cell.title = `${fn}${where.length ? `\n${where.join(" ")}` : ""}${folded}\n${seconds(node.total)} total (${percent(node.total, graph.root.total)} of all) · ${seconds(node.self)} self · ${categories[node.category]}`;
+    cell.title = `${fn}${where ? `\n${where}` : ""}${folded}\n${seconds(node.total)} total (${percent(node.total, graph.root.total)} of all) · ${seconds(node.self)} self · ${categories[node.category]}`;
     if (width >= 0.03) cell.append(create("span", fn));
     else cell.classList.add("narrow");
     cell.addEventListener("click", () => {
@@ -258,9 +258,10 @@ function draw(box, data, state, create) {
     plot.append(cell);
   }
   chart.append(plot);
+  const share = graph.share ? `${+(graph.share * 100).toFixed(2)}%` : "a small share";
   const note = create(
     "p",
-    "The profiler slows everything down, so these times run above the timed results; use the shares, not the totals. Frames under 0.2% of the time are folded into “(smaller frames)”; a library called by a DOM counts as that DOM.",
+    `The profiler slows everything down, so these times run above the timed results; use the shares, not the totals. Frames under ${share} of the time are folded into “(smaller frames)”; a library called by a DOM counts as that DOM.`,
     "flame-note"
   );
   box.replaceChildren(heading, lead, bars, legend, tabs, crumbs, chart, note);

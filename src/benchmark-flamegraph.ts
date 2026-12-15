@@ -34,7 +34,8 @@ export const categories = [
 ] as const;
 export type Category = (typeof categories)[number];
 
-/** A merged call-tree node: [name, category index, self ms, children]. */
+/** A merged call-tree node: [name, category index, self ms, children]. The name is the
+ * function name, then a tab and its short source path when it has one. */
 export type FlameNode = [string, number, number, FlameNode[]];
 
 export interface Flamegraph {
@@ -43,6 +44,8 @@ export interface Flamegraph {
   workers: number;
   /** On-CPU time of those workers, idle time excluded. */
   totalMs: number;
+  /** Frames under this share of totalMs are folded into "(smaller frames)". */
+  share: number;
   categories: readonly string[];
   root: FlameNode;
 }
@@ -132,7 +135,7 @@ function addProfile(root: Building, profile: CpuProfile) {
       const key = `${name}\u0000${where}`;
       let child = target.children.get(key);
       if (!child) {
-        child = node(where ? `${name} ${where}` : name, categories.indexOf(category));
+        child = node(where ? `${name}\t${where}` : name, categories.indexOf(category));
         target.children.set(key, child);
       }
       target = child;
@@ -150,6 +153,9 @@ function total(entry: Building): number {
 }
 
 const round = (ms: number) => Math.round(ms * 10) / 10;
+
+const maxNodes = 15_000;
+const count = (node: FlameNode): number => node[3].reduce((sum, child) => sum + count(child), 1);
 
 function prune(entry: Building, minimum: number, depth: number): FlameNode {
   const kept: FlameNode[] = [];
@@ -192,13 +198,13 @@ export function flamegraph(directory: string, share = 0.002): Flamegraph | undef
     workers++;
   }
   if (!workers || totalMs <= 0) return;
-  return {
-    version: 1,
-    workers,
-    totalMs: round(totalMs),
-    categories,
-    root: prune(root, totalMs * share, 0)
-  };
+  // A deep profile can keep too many frames at the default share: fold more until it fits.
+  let tree = prune(root, totalMs * share, 0);
+  while (count(tree) > maxNodes && share < 0.05) {
+    share *= 2;
+    tree = prune(root, totalMs * share, 0);
+  }
+  return { version: 1, workers, totalMs: round(totalMs), share, categories, root: tree };
 }
 
 /**
@@ -256,15 +262,18 @@ export function sanitizeFlamegraphs(
     const root = clean(graph.root, 0);
     const workers = graph.workers;
     const totalMs = ms(graph.totalMs);
+    const share = graph.share;
     if (
       !root ||
+      typeof share !== "number" ||
+      !(share >= 0 && share < 1) ||
       !Number.isSafeInteger(workers) ||
       workers! <= 0 ||
       !totalMs ||
       JSON.stringify(graph.categories) !== JSON.stringify(categories)
     )
       continue;
-    doms[dom] = { version: 1, workers: workers!, totalMs, categories, root };
+    doms[dom] = { version: 1, workers: workers!, totalMs, share, categories, root };
   }
   return Object.keys(doms).length ? { version: 1, doms } : undefined;
 }
