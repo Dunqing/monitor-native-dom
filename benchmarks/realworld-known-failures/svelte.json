@@ -350,6 +350,11 @@
         "spread-element-input-select (dom)",
         "spread-element-input-select (hydrate)"
       ]
+    },
+    {
+      "reason": "flaky on happy-dom: binding-select-late-4 failed one timed round of benchmark run #19 and passed the others; native-dom passes",
+      "doms": ["happy-dom"],
+      "tests": ["binding-select-late-4 (dom)", "binding-select-late-4 (hydrate)"]
     }
   ]
 }

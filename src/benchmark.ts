@@ -307,21 +307,34 @@ export function nativeOnlyFailures(
   failures: { side: string; dom: string; failedTests?: string[] }[]
 ): string[] | undefined {
   const chromium = failures.find((failure) => failure.dom === "chromium");
-  const reference = new Set(chromium?.failedTests ?? []);
+  const reference = chromium?.failedTests ?? [];
+  const onlyNative = (test: string) => !reference.some((other) => sameTest(test, other));
   const stopping = failures.filter(
     (failure) =>
       failure.dom === "native-dom" &&
       failsJob(failure.side) &&
-      (!failure.failedTests?.length || failure.failedTests.some((test) => !reference.has(test)))
+      (!failure.failedTests?.length || failure.failedTests.some(onlyNative))
   );
   if (stopping.length === 0) return undefined;
   return [
-    ...new Set(
-      stopping.flatMap((failure) =>
-        (failure.failedTests ?? []).filter((test) => !reference.has(test))
-      )
-    )
+    ...new Set(stopping.flatMap((failure) => (failure.failedTests ?? []).filter(onlyNative)))
   ].sort();
+}
+
+/**
+ * Whether two "file > test" names are the same test. Chromium can run the project's own config,
+ * whose root differs from the native-dom config's, so one file path may carry a longer prefix:
+ * "src/components/a.spec.ts" and "components/a.spec.ts" name the same file.
+ */
+export function sameTest(a: string, b: string): boolean {
+  const split = (name: string) => {
+    const at = name.indexOf(" > ");
+    return at < 0 ? [name, ""] : [name.slice(0, at), name.slice(at)];
+  };
+  const [fileA, testA] = split(a);
+  const [fileB, testB] = split(b);
+  if (testA !== testB) return false;
+  return fileA === fileB || fileA.endsWith(`/${fileB}`) || fileB.endsWith(`/${fileA}`);
 }
 
 function benchmark(options: ReturnType<typeof parse>) {
@@ -420,10 +433,12 @@ function benchmark(options: ReturnType<typeof parse>) {
           `${entry}: native-dom failed in this round; stopping before the remaining rounds`
         );
       // Browser runs keep their output in the log file only: name what Chromium passed.
-      if (options.project && nativeOnly.length > 0)
+      if (options.project && nativeOnly.length > 0) {
+        const chromium = failures.find((failure) => failure.dom === "chromium");
         console.log(
-          `Failed on native-dom, passed on Chromium:\n${nativeOnly.map((test) => `  ${test}`).join("\n")}`
+          `Failed on native-dom, passed on Chromium (which named ${chromium?.failedTests?.length ?? 0} failing tests this round):\n${nativeOnly.map((test) => `  ${test}`).join("\n")}`
         );
+      }
       return;
     }
   }

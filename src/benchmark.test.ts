@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   failsJob,
   nativeOnlyFailures,
+  sameTest,
   parse,
   stopsJob,
   readPlan,
@@ -86,6 +87,16 @@ describe("benchmark", () => {
       ])
     ).toEqual(["b.test.ts > gap"]);
     expect(nativeOnlyFailures([native("main")])).toEqual([]);
+    // Chromium's own config can name files from a different root.
+    expect(
+      nativeOnlyFailures([
+        native("main", ["components/a.spec.ts > A > b", "components/c.spec.ts > C > d"]),
+        { side: "chromium", dom: "chromium", failedTests: ["src/components/a.spec.ts > A > b"] }
+      ])
+    ).toEqual(["components/c.spec.ts > C > d"]);
+    expect(sameTest("src/x/a.spec.ts > t", "x/a.spec.ts > t")).toBe(true);
+    expect(sameTest("src/xa.spec.ts > t", "a.spec.ts > t")).toBe(false);
+    expect(sameTest("a.spec.ts > t", "a.spec.ts > u")).toBe(false);
     expect(nativeOnlyFailures([native("main", ["a.test.ts > flaky"]), chromium])).toBeUndefined();
   });
 
