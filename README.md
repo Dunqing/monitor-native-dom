@@ -54,9 +54,11 @@ about once a minute. Building native-dom comes first and takes several minutes o
 
 - **Compatibility**: the run's summary has one row per entry: status, exit code, passed, failed,
   skipped and total tests, and wall time. A failing job fails the run. The Summary job's log
-  prints the same table, for a reader without the web page. The failing tests' names are in each job's `results-<kind>-<name>` artifact, with its JSON report
-  and the suite's log, test output included:
-  `gh run download "$run" -R Dunqing/monitor-native-dom -p 'results-*'`.
+  prints the same table, for a reader without the web page. A failing job's log lists its
+  failing tests by name, and its `results-<kind>-<name>` artifact holds the JSON report:
+  `gh run download "$run" -R Dunqing/monitor-native-dom -p 'results-*'`. Test output and stack
+  traces stay out of both; dispatch with `-f upload-logs=true` for a `logs-<kind>-<name>`
+  artifact with the full logs.
 - **Experiment**: the run's summary gives each project's change in wall time and peak memory per
   pool, as faster, slower or within noise, and the `benchmark-experiment` artifact holds the same
   as JSON. A run dispatched from monitor `main` also appears on the

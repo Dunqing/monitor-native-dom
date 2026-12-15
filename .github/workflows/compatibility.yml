@@ -234,8 +234,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # Off by default; dispatch with upload-logs. The repository is public, so anyone signed
-      # in can download these.
+      # Off by default and on native-dom's pushes; start the run by hand with upload-logs. The
+      # repository is public, so anyone signed in can download these.
       - name: Upload the logs
         if: always() && inputs.upload-logs
         uses: actions/upload-artifact@v7
