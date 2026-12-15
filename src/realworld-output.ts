@@ -65,6 +65,19 @@ export function countTimeouts(output: string): number {
 }
 
 /**
+ * Counts native-dom's [NATIVE_DOM_REALM_LEAK] warnings, one per realm a worker
+ * kept alive after its file finished. Each worker prints at most three, the
+ * third saying that later ones aren't reported, so a capped count is a floor.
+ */
+export function countRealmLeakWarnings(output: string): { count: number; lowerBound: boolean } {
+  const lines = output.split("\n").filter((line) => line.includes("[NATIVE_DOM_REALM_LEAK]"));
+  return {
+    count: lines.length,
+    lowerBound: lines.some((line) => line.includes("Further retained realms"))
+  };
+}
+
+/**
  * Splits a run's failing tests, "file > test" names, into the unexpected
  * failures, which fail the run, and the failures of known failures that run in
  * place, which are accepted. Known-failure names leave the file out.

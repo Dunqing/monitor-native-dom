@@ -29,6 +29,11 @@ export interface Row {
   failedTests: number;
   wallSeconds?: number;
   exitCode?: number;
+  /**
+   * native-dom's retained-realm warnings in a suite's last run, such as "3+"
+   * when a worker hit its limit of three; unset for browser projects.
+   */
+  realmLeaks?: string;
 }
 
 /**
@@ -53,6 +58,8 @@ interface RunLike {
   failedTests?: string[];
   dom?: string;
   mode?: string;
+  realmLeakWarnings?: number;
+  realmLeakCapped?: boolean;
 }
 
 export function summarizeJob(meta: JobMeta, report: unknown): Row {
@@ -77,6 +84,8 @@ export function summarizeJob(meta: JobMeta, report: unknown): Row {
   row.tests = run.tests;
   row.failedTests = run.failedTests?.length ?? run.tests?.failed ?? 0;
   row.status = meta.exitCode === 0 && run.exitCode === 0 ? "pass" : "fail";
+  if (meta.kind === "suite")
+    row.realmLeaks = `${run.realmLeakWarnings ?? 0}${run.realmLeakCapped ? "+" : ""}`;
   return row;
 }
 
@@ -100,13 +109,13 @@ export function markdown(rows: Row[], commit?: string): string {
     "",
     `${rows.filter((row) => row.status === "pass").length} of ${rows.length} passed.`,
     "",
-    "| Suite | Kind | Status | Exit | Passed | Failed | Skipped | Total | Wall (s) |",
-    "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"
+    "| Suite | Kind | Status | Exit | Passed | Failed | Skipped | Total | Realm leaks | Wall (s) |",
+    "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
   ];
   for (const row of rows) {
     const tests = row.tests;
     lines.push(
-      `| ${row.name} | ${row.kind} | ${icon[row.status]} ${row.status} | ${row.exitCode ?? "-"} | ${tests?.passed ?? "-"} | ${tests?.failed ?? "-"} | ${tests?.skipped ?? "-"} | ${tests?.total ?? "-"} | ${row.wallSeconds ?? "-"} |`
+      `| ${row.name} | ${row.kind} | ${icon[row.status]} ${row.status} | ${row.exitCode ?? "-"} | ${tests?.passed ?? "-"} | ${tests?.failed ?? "-"} | ${tests?.skipped ?? "-"} | ${tests?.total ?? "-"} | ${row.realmLeaks ?? "-"} | ${row.wallSeconds ?? "-"} |`
     );
   }
   return `${lines.join("\n")}\n`;

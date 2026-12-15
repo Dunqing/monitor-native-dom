@@ -185,7 +185,9 @@ describe("mergeReports", () => {
       results: [
         run(`${index}/2`, count - 1, {
           workload: workload(digest, count, index === 1),
-          timeouts: 1
+          timeouts: 1,
+          realmLeakWarnings: 2,
+          realmLeakCapped: index === 2
         })
       ]
     });
@@ -198,6 +200,8 @@ describe("mergeReports", () => {
       domIsolate: [false, true]
     });
     expect(forward.timeouts).toBe(2);
+    expect(forward.realmLeakWarnings).toBe(4);
+    expect(forward.realmLeakCapped).toBe(true);
     // A part without one leaves the whole unverified.
     const partial = report(2, "b", 20);
     delete (partial.results[0] as { workload?: unknown }).workload;

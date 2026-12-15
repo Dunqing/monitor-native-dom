@@ -23,6 +23,7 @@ import {
 import { suiteRunner } from "./realworld-runners.js";
 import { realmArgs } from "./benchmark-pool.js";
 import {
+  countRealmLeakWarnings,
   countTimeouts,
   hasUnhandledErrors,
   parseTestCounts,
@@ -95,6 +96,10 @@ export interface RunResult extends Partial<PeakMemory> {
   acceptedFailures: string[];
   /** How many tests and hooks timed out, when any did. */
   timeouts?: number;
+  /** How many retained-realm warnings native-dom printed, when it printed any. */
+  realmLeakWarnings?: number;
+  /** Set when a worker hit its limit of three warnings, so the count is a floor. */
+  realmLeakCapped?: boolean;
   /** The whole output of a failing run, under tmp/realworld. */
   outputFile?: string;
 }
@@ -185,6 +190,13 @@ export function runProfiledSuite(
           ...(combined.timeouts || part.timeouts
             ? { timeouts: (combined.timeouts ?? 0) + (part.timeouts ?? 0) }
             : {}),
+          ...(combined.realmLeakWarnings || part.realmLeakWarnings
+            ? {
+                realmLeakWarnings:
+                  (combined.realmLeakWarnings ?? 0) + (part.realmLeakWarnings ?? 0),
+                realmLeakCapped: Boolean(combined.realmLeakCapped || part.realmLeakCapped)
+              }
+            : {}),
           environmentError: combined.environmentError ?? part.environmentError,
           // The last failing shard's output, as a failing run reports.
           outputTail:
@@ -271,6 +283,7 @@ export function runSuite(
   const wallMs = performance.now() - start;
   const peakMemory = stopSampler();
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
+  const realmLeaks = countRealmLeakWarnings(output);
   // Keep a failing run's whole output, with every failure's assertion.
   let outputFile: string | undefined;
   if (result.status !== 0) {
@@ -310,6 +323,9 @@ export function runSuite(
     ...(redactOutput() ? {} : { outputTail: tail(output, 80) }),
     unhandledErrors: hasUnhandledErrors(output),
     ...(countTimeouts(output) > 0 ? { timeouts: countTimeouts(output) } : {}),
+    ...(realmLeaks.count > 0
+      ? { realmLeakWarnings: realmLeaks.count, realmLeakCapped: realmLeaks.lowerBound }
+      : {}),
     failedTests: failures.unexpected,
     acceptedFailures: failures.accepted,
     outputFile

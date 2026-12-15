@@ -40,16 +40,28 @@ describe("compatibility-summary", () => {
     const tests = { passed: 9, failed: 1, skipped: 2, todo: 0, total: 12 };
     const row = summarizeJob(
       { id: "suite-a", kind: "suite", name: "a", exitCode: 1, wallSeconds: 30 },
-      { results: [{ dom: "native-dom", exitCode: 1, tests, failedTests: ["f > t"] }] }
+      {
+        results: [
+          {
+            dom: "native-dom",
+            exitCode: 1,
+            tests,
+            failedTests: ["f > t"],
+            realmLeakWarnings: 3,
+            realmLeakCapped: true
+          }
+        ]
+      }
     );
-    expect(row).toMatchObject({ status: "fail", tests, failedTests: 1 });
+    expect(row).toMatchObject({ status: "fail", tests, failedTests: 1, realmLeaks: "3+" });
     const missing = summarizeJob(
       { id: "browser-b", kind: "browser", name: "b", exitCode: 0, wallSeconds: 1 },
       undefined
     );
     expect(missing.status).toBe("no result");
+    expect(missing.realmLeaks).toBeUndefined();
     expect(markdown([row, missing], "abc")).toContain(
-      "| a | suite | ❌ fail | 1 | 9 | 1 | 2 | 12 | 30 |"
+      "| a | suite | ❌ fail | 1 | 9 | 1 | 2 | 12 | 3+ | 30 |"
     );
   });
 });
