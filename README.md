@@ -130,14 +130,13 @@ it, and the project pool for Jest suites and runs without the isolation-off base
 
 The harness adapts the upstream commands and applies the same exclusions to each side. The
 [benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
-happy-dom serialization (Lexical), use `<select>` iteration that happy-dom lacks (Svelte), or
-fail in happy-dom or jsdom only with isolation off, the matched `realmPool` reference, because
-they depend on state from earlier files (GitButler, Svelte and Tiptap).
-TanStack Lit Query, tldraw UI, tldraw editor, Directus, Chatwoot, Nuxt UI, Element Plus, Reka UI,
-VueUse and n8n run no isolation-off baseline: Lit Query's files each define the same custom element
-class under their own tag name, which a shared registry rejects, VueUse's and tldraw editor's
-isolation-off runs crash or fail outside their tests, and the others fail from over a hundred to
-over a thousand tests with isolation off.
+happy-dom serialization (Lexical) or use `<select>` iteration that happy-dom lacks (Svelte).
+The isolation-off baseline is opt-in. Most projects' tests share state between files, so happy-dom
+and jsdom fail them with isolation off, from a few flaky tests to over a thousand, while
+`realmPool` gives each file a fresh realm. Only TanStack Solid Query, TanStack React Query, React
+Hook Form, Radix UI, MUI, Mantine, Lexical, Element Web and Mattermost run it, because happy-dom
+and jsdom pass them with isolation off without skipping any test. The others lead with the project
+pool and show `realmPool` end to end only.
 VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer files. These
 benchmark-only exclusions do not apply to standalone compatibility runs.
 Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
