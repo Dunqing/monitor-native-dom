@@ -1171,7 +1171,15 @@ export const suites: Suite[] = [
       "Element Web's unit tests (React 19) at 2673d3f7 on Vitest 5, overriding the happy-dom its files pick.",
     // Its tests are written against happy-dom 21, newer than the harness's.
     ownHappyDom: true,
-    commands: realworldConfigCommands()
+    commands: realworldConfigCommands(),
+    excludedFiles: [
+      {
+        glob: "src/components/views/avatars/DecoratedRoomAvatarView.test.tsx",
+        reason:
+          "binds window.matchMedia in a describe block, and jsdom has no matchMedia, so the file fails to load there (27 tests; benchmark runs #18 and #19)",
+        doms: ["jsdom"]
+      }
+    ]
   },
   {
     name: "chatwoot",
