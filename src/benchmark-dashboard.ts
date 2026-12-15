@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { MatrixEntry } from "./ci-matrix.js";
 import {
@@ -54,6 +54,16 @@ export function profilesUrl(value: string | undefined, runId: number) {
   return match && Number(match[1]) === runId ? value : undefined;
 }
 
+/**
+ * Where the publish job stores a project's flamegraph on the data branch, beside results.json.
+ * The dashboard fetches it from there, so only a plain file name inside the run's folder.
+ */
+export function flamegraphPath(entryId: string, runId: number) {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(entryId) && !entryId.includes("..")
+    ? `flamegraphs/${runId}/${entryId}.json`
+    : undefined;
+}
+
 type DashboardEntry = Pick<MatrixEntry, "kind" | "name" | "id"> & { setupKey?: string };
 const projectStatuses = ["success", "failure", "cancelled", "skipped"] as const;
 type ProjectStatus = (typeof projectStatuses)[number];
@@ -62,7 +72,7 @@ export function dashboardRun(
   entries: EntrySummary[],
   matrix: DashboardEntry[],
   metadata: RunMetadata,
-  progress?: { id: string; status: ProjectStatus; profiles?: string }
+  progress?: { id: string; status: ProjectStatus; profiles?: string; flamegraph?: string }
 ) {
   if (progress && !matrix.some(({ id }) => progress.id === id)) {
     throw new Error(`Project ${progress.id} is not in the benchmark plan`);
@@ -166,7 +176,8 @@ export function dashboardRun(
         ...(progress && progress.id === id
           ? {
               status: progress.status,
-              ...(progress.profiles ? { profiles: progress.profiles } : {})
+              ...(progress.profiles ? { profiles: progress.profiles } : {}),
+              ...(progress.flamegraph ? { flamegraph: progress.flamegraph } : {})
             }
           : {})
       };
@@ -185,7 +196,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     FULL_MATRIX,
     ENTRY_ID,
     ENTRY_STATUS,
-    PROFILES_URL
+    PROFILES_URL,
+    FLAMEGRAPH_FILE
   } = process.env;
   if (!NATIVE_COMMIT || !/^[0-9a-f]{40}$/.test(NATIVE_COMMIT)) {
     throw new Error("benchmark-dashboard: missing or invalid native-dom SHA");
@@ -209,7 +221,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (ENTRY_ID || ENTRY_STATUS) {
     const status = projectStatuses.find((value) => value === ENTRY_STATUS);
     if (!ENTRY_ID || !status) throw new Error("benchmark-dashboard: invalid project status");
-    progress = { id: ENTRY_ID, status, profiles: profilesUrl(PROFILES_URL, metadata.id) };
+    progress = {
+      id: ENTRY_ID,
+      status,
+      profiles: profilesUrl(PROFILES_URL, metadata.id),
+      // Set when the publish job prepared the project's flamegraph file.
+      flamegraph:
+        FLAMEGRAPH_FILE && existsSync(FLAMEGRAPH_FILE)
+          ? flamegraphPath(ENTRY_ID, metadata.id)
+          : undefined
+    };
   }
   const run = dashboardRun(
     JSON.parse(readFileSync(summary, "utf8")),

@@ -175,6 +175,16 @@ jobs:
             ${{ inputs.upload-profiles && '--save-profiles=profiles' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
 
+      # The dashboard's in-page flamegraph: every worker's profile merged per DOM and pruned to
+      # about 100 KB. Function names and package-relative paths only, as the profiles show.
+      - name: Shrink the CPU profiles into a flamegraph
+        if: always() && inputs.upload-profiles && inputs.baseline == '' && hashFiles('profiles/**') != ''
+        # Extra: the dashboard just shows no flamegraph for the project.
+        continue-on-error: true
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: mkdir -p results && pnpm exec tsx src/benchmark-flamegraph.ts profiles results/flamegraph.json
+
       - name: Project results
         if: always() && inputs.baseline == ''
         shell: bash
@@ -259,13 +269,23 @@ jobs:
           ENTRY_ID: ${{ fromJSON(inputs.entry).id }}
           ENTRY_STATUS: ${{ needs.measure.result }}
           PROFILES_URL: ${{ needs.measure.outputs.profiles-url }}
+          FLAMEGRAPH_FILE: ${{ runner.temp }}/flamegraph.json
         run: |
           mkdir -p "$RUNNER_TEMP/project-report"
+          # Written by the job that ran the suite: rebuilt from the expected shape, or dropped.
+          if [ -f "$RUNNER_TEMP/project-report/flamegraph.json" ]; then
+            pnpm exec tsx src/benchmark-flamegraph.ts --sanitize "$RUNNER_TEMP/project-report/flamegraph.json" "$FLAMEGRAPH_FILE"
+          fi
           pnpm -s benchmark:summary "$RUNNER_TEMP/project-report" "$NATIVE_COMMIT" --json="$RUNNER_TEMP/summary.json"
           pnpm exec tsx src/benchmark-dashboard.ts "$RUNNER_TEMP/summary.json" "$MATRIX" "$RUNNER_TEMP/dashboard.json"
       - name: Publish the project
         env:
           GH_TOKEN: ${{ github.token }}
+          ENTRY_ID: ${{ fromJSON(inputs.entry).id }}
         run: |
           gh auth setup-git --hostname github.com
-          bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/dashboard.json" "$RUNNER_TEMP/benchmark-feed"
+          flamegraph=()
+          if [ -f "$RUNNER_TEMP/flamegraph.json" ]; then
+            flamegraph=("$RUNNER_TEMP/flamegraph.json" "flamegraphs/$GITHUB_RUN_ID/$ENTRY_ID.json")
+          fi
+          bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/dashboard.json" "$RUNNER_TEMP/benchmark-feed" "${flamegraph[@]}"

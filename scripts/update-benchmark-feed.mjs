@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const projectKey = ({ kind, name }) => `${kind}-${name}`;
@@ -19,8 +20,13 @@ function mergeAttempt(previous, run) {
     return {
       ...run,
       projects: run.projects.map((project) => {
-        const { status, profiles } = before.get(projectKey(project));
-        return { ...project, status, ...(profiles ? { profiles } : {}) };
+        const { status, profiles, flamegraph } = before.get(projectKey(project));
+        return {
+          ...project,
+          status,
+          ...(profiles ? { profiles } : {}),
+          ...(flamegraph ? { flamegraph } : {})
+        };
       })
     };
   }
@@ -68,4 +74,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const run = JSON.parse(readFileSync(source, "utf8"));
   const result = updateFeed(feed, run);
   if (result !== feed) writeFileSync(path, `${JSON.stringify(result)}\n`);
+  // Flamegraphs are kept only for the runs the feed still lists.
+  const flamegraphs = join(dirname(path), "flamegraphs");
+  if (existsSync(flamegraphs)) {
+    const kept = new Set(result.runs.map(({ id }) => String(id)));
+    for (const runId of readdirSync(flamegraphs))
+      if (!kept.has(runId)) rmSync(join(flamegraphs, runId), { recursive: true, force: true });
+  }
 }
