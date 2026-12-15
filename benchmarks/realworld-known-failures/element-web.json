@@ -154,6 +154,10 @@
       "tests": ["BugReportDialog > renders when the config only allows local downloads"]
     },
     {
+      "reason": "snapshot expects the tooltip above its anchor, as Floating UI's flip leaves it under happy-dom, whose documentElement.clientWidth and clientHeight are 0; native-dom reports the 1024x768 viewport, as Chromium 158 does, so the tooltip 6 px above an anchor at the viewport's top overflows and flips below (translate(5px, 6px), rotated arrow). The mismatch inside waitFor retries toMatchSnapshot, which then fails as a missing second snapshot under CI",
+      "tests": ["ReadReceiptGroup > <ReadReceiptPerson /> > should display a tooltip"]
+    },
+    {
       "reason": "vitest-canvas-mock replaces CanvasRenderingContext2D only when the window has none; Chromium 158 and native-dom have the interface, so the mock's __getDrawCalls is missing",
       "tests": [
         "Favicon > should clear a badge if called with a zero value",

@@ -46,7 +46,9 @@ export function withRealmPool(base: Config | ((env: unknown) => Promise<Config>)
         continue;
       const pool = realmPool();
       test.pool = pool;
-      const plugins = (project.plugins ??= []);
+      // Copy the list: projects spread from one base (element-web's unit and unit-node)
+      // share its plugins array, and the check below must not reach unselected ones.
+      const plugins = (project.plugins = [...(project.plugins ?? [])]);
       if (!browser) plugins.push(nativeDom());
       plugins.push({
         name: "benchmark-realm-pool",

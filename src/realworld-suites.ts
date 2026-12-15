@@ -1053,6 +1053,16 @@ export const suites: Suite[] = [
           "snapshot keeps background-color: #FF0000, which CSSOM serializes as rgb(), as in Chromium 158"
       },
       {
+        // happy-dom 21.0.4 (directus's own) doesn't match range syntax, so the shader is
+        // never rendered there. On native-dom the dynamic import is still pending when the
+        // synchronous tests end; the default pool lets it finish, but on a vm pool Vitest
+        // strips the finished file's context and the import rejects in Vitest's canResolve.
+        // Excluded from every run, not only realmPool, so all sides run the same tests.
+        glob: "app/src/routes/login/login.test.ts",
+        reason:
+          "public-view renders its async ShaderBackground when (width >= 28.125rem) matches, as it does at 1024 px in Chromium 158 and native-dom; the tests don't await the import, so on vm pools (realmPool) it rejects after the file's teardown (4 unhandled rejections, reading 'config'); excluded everywhere so every side runs the same tests"
+      },
+      {
         glob: "app/src/interfaces/input-rich-text-html/value-sync.test.ts",
         reason:
           "throws an uncaught TypeError on jsdom, which has no getClientRects on text nodes' ranges, from ProseMirror's scrollToSelection",
