@@ -47,12 +47,7 @@
     "svelte": { "aaOwnCost": true },
     "directus": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "chatwoot": { "rounds": 3 },
-    "element-web": {
-      "rounds": 3,
-      "profileOnDemand": true,
-      "shards": 2,
-      "isolateOffBaseline": true
-    },
+    "element-web": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "mattermost": { "rounds": 3, "profileOnDemand": true, "shards": 2, "isolateOffBaseline": true },
     "n8n": { "rounds": 3, "ownCostRuns": 0, "shards": 12 }
   },

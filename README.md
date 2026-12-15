@@ -134,9 +134,9 @@ happy-dom serialization (Lexical) or use `<select>` iteration that happy-dom lac
 The isolation-off baseline is opt-in. Most projects' tests share state between files, so happy-dom
 and jsdom fail them with isolation off, from a few flaky tests to over a thousand, while
 `realmPool` gives each file a fresh realm. Only TanStack Solid Query, TanStack React Query, React
-Hook Form, Radix UI, MUI, Mantine, Lexical, Element Web and Mattermost run it, because happy-dom
-and jsdom pass them with isolation off without skipping any test. The others lead with the project
-pool and show `realmPool` end to end only.
+Hook Form, Radix UI, MUI, Mantine, Lexical and Mattermost run it, because happy-dom and jsdom pass
+them with isolation off without skipping any test. The others lead with the project pool and show
+`realmPool` end to end only.
 VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer files. These
 benchmark-only exclusions do not apply to standalone compatibility runs.
 Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
