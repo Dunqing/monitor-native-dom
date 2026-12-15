@@ -224,15 +224,15 @@ gh workflow run compatibility.yml -R Dunqing/monitor-native-dom --ref main \
   -f ref=main -f suites='suite:tanstack-react-query,browser:preact'
 ```
 
-native-dom's `monitor-compatibility.yml` sends a `native-dom-push` repository dispatch with
-`{"sha":"<commit>"}` on each push to its `main`, which runs every entry on that commit.
-Dispatched runs share one concurrency group, so a burst of pushes runs the first and the last.
-As in Benchmark, failing runs print their failing test names but not their output, and the
-result artifacts carry none; set `upload-logs` for the full run logs, which can contain test
-output and stack traces. Both workflows use a read-only `NATIVE_DOM_TOKEN` to access the private
-native-dom repository. Measurement jobs cannot write to the monitor repo; separate publishing
-jobs update the public data feed. Void deploys the site on monitor `main` pushes, not on data
-updates.
+It also runs every entry on native-dom `main` every 6 hours (00:17, 06:17, 12:17 and 18:17 UTC),
+skipping a commit that already has a full run. native-dom's `monitor-compatibility.yml` can send
+a `native-dom-push` repository dispatch with `{"sha":"<commit>"}`, which runs every entry on
+that commit; dispatched runs share one concurrency group, so only the newest waits. As in
+Benchmark, failing runs print their failing test names but not their output, and the result
+artifacts carry none; set `upload-logs` for the full run logs, which can contain test output and
+stack traces. Both workflows use a read-only `NATIVE_DOM_TOKEN` to access the private native-dom
+repository. Measurement jobs cannot write to the monitor repo; separate publishing jobs update
+the public data feed. Void deploys the site on monitor `main` pushes, not on data updates.
 
 ## Running it locally
 

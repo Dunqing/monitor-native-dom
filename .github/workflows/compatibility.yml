@@ -4,6 +4,10 @@ name: Compatibility
 # commit and reports pass counts. Wall times are recorded as data, not gated.
 
 on:
+  # native-dom's main every 6 hours, needing no token on native-dom's side. A commit that
+  # already has a full run is skipped. 18:17 leaves room before Benchmark starts at 20:00.
+  schedule:
+    - cron: "17 0,6,12,18 * * *"
   workflow_dispatch:
     inputs:
       ref:
@@ -18,15 +22,14 @@ on:
         description: Upload the run logs as artifacts (they hold test output, native-dom stack traces included)
         type: boolean
         default: false
-  # Sent by native-dom's monitor-compatibility.yml on each push to its main, with the
-  # payload {"sha": "<commit>"}.
+  # Sent by native-dom's monitor-compatibility.yml, with the payload {"sha": "<commit>"}.
   repository_dispatch:
     types: [native-dom-push]
 
-# Dispatched runs share one group: while one runs, only the newest push waits (GitHub cancels
-# an older pending run), so a burst of pushes runs the first and the last.
+# Dispatched runs share one group: while one runs, only the newest waits (GitHub cancels an
+# older pending run). Scheduled runs share main's full-run group with manual ones.
 concurrency:
-  group: ${{ github.event_name == 'repository_dispatch' && 'compatibility-native-dom-push' || format('compatibility-{0}-{1}', inputs.ref, inputs.suites) }}
+  group: ${{ github.event_name == 'repository_dispatch' && 'compatibility-native-dom-push' || format('compatibility-{0}-{1}', inputs.ref || 'main', inputs.suites || 'all') }}
   cancel-in-progress: false
 
 permissions:
@@ -53,6 +56,8 @@ jobs:
     outputs:
       sha: ${{ steps.sha.outputs.sha }}
       matrix: ${{ steps.matrix.outputs.matrix }}
+      # A scheduled run on a commit that already has a full run does nothing more.
+      skip: ${{ steps.done.outputs.cache-hit == 'true' }}
     steps:
       - name: Resolve the native-dom commit
         id: sha
@@ -60,7 +65,7 @@ jobs:
           # While native-dom is private, a fine-grained token with read access to its
           # contents; once it is public, the workflow's own token is enough.
           GH_TOKEN: ${{ secrets.NATIVE_DOM_TOKEN || github.token }}
-          REF: ${{ github.event.client_payload.sha || inputs.ref }}
+          REF: ${{ github.event.client_payload.sha || inputs.ref || 'main' }}
           # Says only whether the secret is set, never its value.
           HAS_NATIVE_DOM_TOKEN: ${{ secrets.NATIVE_DOM_TOKEN != '' }}
         run: |
@@ -75,6 +80,20 @@ jobs:
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "native-dom \`$REF\` is \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+      # The Summary job of every full run saves this marker.
+      - name: Look for a full run on this commit
+        id: done
+        if: github.event_name == 'schedule'
+        uses: actions/cache/restore@v5
+        with:
+          path: compatibility-done
+          key: compatibility-done-${{ steps.sha.outputs.sha }}
+          lookup-only: true
+
+      - name: Skip a commit that already has a full run
+        if: steps.done.outputs.cache-hit == 'true'
+        run: echo "This commit already has a full Compatibility run; skipping." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/checkout@v6
 
@@ -96,6 +115,7 @@ jobs:
   build:
     name: Build native-dom
     needs: plan
+    if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
     env:
       SHA: ${{ needs.plan.outputs.sha }}
@@ -250,7 +270,7 @@ jobs:
   summary:
     name: Summary
     needs: [plan, compatibility]
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -276,3 +296,17 @@ jobs:
         run: |
           mkdir -p all/results
           pnpm -s compatibility:summary all/results "$SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Marks the commit for the scheduled runs, once every entry ran (passing or failing).
+      - name: Mark the commit as run
+        id: mark
+        if: (inputs.suites || 'all') == 'all' && (needs.compatibility.result == 'success' || needs.compatibility.result == 'failure')
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: mkdir -p compatibility-done && echo "$SHA" > compatibility-done/sha
+
+      - if: steps.mark.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: compatibility-done
+          key: compatibility-done-${{ needs.plan.outputs.sha }}
