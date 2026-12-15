@@ -1,4 +1,4 @@
-import { flamegraphPath, renderFlamegraph } from "./flamegraph.js";
+import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
 
 const repo = "https://github.com/Dunqing/monitor-native-dom";
 const source =
@@ -405,8 +405,6 @@ export function renderDashboard(root, feed) {
   // Per table: the column to sort by, as "<group index>:<reference>".
   const sorting = {};
   const open = new Set();
-  // Per opened project's flamegraph: the DOM shown and the zoomed frame.
-  const flameStates = new Map();
 
   function update(nextFeed) {
     runs = orderedRuns(nextFeed.runs);
@@ -612,12 +610,10 @@ export function renderDashboard(root, feed) {
       meta.append(link("Raw CPU profiles ↓ (.cpuprofile, for speedscope or DevTools)", profiles));
     }
     td.append(grid);
-    const flame = flamegraphPath(run, project.project, kind);
-    if (flame) {
-      const key = `${run.id}:${kind}:${project.project}`;
-      if (!flameStates.has(key)) flameStates.set(key, { focus: [] });
-      const box = create("section", undefined, "flame");
-      renderFlamegraph(box, flame, flameStates.get(key), create);
+    const breakdown = cpuBreakdownPath(run, project.project, kind);
+    if (breakdown) {
+      const box = create("section", undefined, "cpu");
+      renderCpuBreakdown(box, breakdown, create);
       td.append(box);
     }
     td.append(meta);

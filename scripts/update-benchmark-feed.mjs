@@ -20,12 +20,12 @@ function mergeAttempt(previous, run) {
     return {
       ...run,
       projects: run.projects.map((project) => {
-        const { status, profiles, flamegraph } = before.get(projectKey(project));
+        const { status, profiles, cpuBreakdown } = before.get(projectKey(project));
         return {
           ...project,
           status,
           ...(profiles ? { profiles } : {}),
-          ...(flamegraph ? { flamegraph } : {})
+          ...(cpuBreakdown ? { cpuBreakdown } : {})
         };
       })
     };
@@ -74,11 +74,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const run = JSON.parse(readFileSync(source, "utf8"));
   const result = updateFeed(feed, run);
   if (result !== feed) writeFileSync(path, `${JSON.stringify(result)}\n`);
-  // Flamegraphs are kept only for the runs the feed still lists.
-  const flamegraphs = join(dirname(path), "flamegraphs");
-  if (existsSync(flamegraphs)) {
+  // CPU breakdowns are kept only for the runs the feed still lists.
+  const breakdowns = join(dirname(path), "cpu-breakdown");
+  if (existsSync(breakdowns)) {
     const kept = new Set(result.runs.map(({ id }) => String(id)));
-    for (const runId of readdirSync(flamegraphs))
-      if (!kept.has(runId)) rmSync(join(flamegraphs, runId), { recursive: true, force: true });
+    for (const runId of readdirSync(breakdowns))
+      if (!kept.has(runId)) rmSync(join(breakdowns, runId), { recursive: true, force: true });
   }
 }

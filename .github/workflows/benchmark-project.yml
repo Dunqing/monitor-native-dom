@@ -175,18 +175,18 @@ jobs:
             ${{ inputs.upload-profiles && '--save-profiles=profiles' || '' }} --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
 
-      # The dashboard's in-page flamegraph: every worker's profile merged per DOM and pruned to
-      # about 100 KB. Function names and package-relative paths only, as the profiles show.
-      - name: Shrink the CPU profiles into a flamegraph
+      # The dashboard's CPU breakdown: per DOM, the test workers' CPU time by whose code ran
+      # (the DOM, the test runner, the tests, Node, GC). A few numbers, no names or paths.
+      - name: Count the CPU profiles by category
         if: always() && inputs.upload-profiles && inputs.baseline == ''
-        # Extra: the dashboard just shows no flamegraph for the project.
+        # Extra: the dashboard just shows no CPU breakdown for the project.
         continue-on-error: true
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
           if [ -d profiles ]; then
             mkdir -p results
-            pnpm exec tsx src/benchmark-flamegraph.ts profiles results/flamegraph.json
+            pnpm exec tsx src/benchmark-cpu-breakdown.ts profiles results/cpu-breakdown.json
           fi
 
       - name: Project results
@@ -273,12 +273,12 @@ jobs:
           ENTRY_ID: ${{ fromJSON(inputs.entry).id }}
           ENTRY_STATUS: ${{ needs.measure.result }}
           PROFILES_URL: ${{ needs.measure.outputs.profiles-url }}
-          FLAMEGRAPH_FILE: ${{ runner.temp }}/flamegraph.json
+          CPU_BREAKDOWN_FILE: ${{ runner.temp }}/cpu-breakdown.json
         run: |
           mkdir -p "$RUNNER_TEMP/project-report"
           # Written by the job that ran the suite: rebuilt from the expected shape, or dropped.
-          if [ -f "$RUNNER_TEMP/project-report/flamegraph.json" ]; then
-            pnpm exec tsx src/benchmark-flamegraph.ts --sanitize "$RUNNER_TEMP/project-report/flamegraph.json" "$FLAMEGRAPH_FILE"
+          if [ -f "$RUNNER_TEMP/project-report/cpu-breakdown.json" ]; then
+            pnpm exec tsx src/benchmark-cpu-breakdown.ts --sanitize "$RUNNER_TEMP/project-report/cpu-breakdown.json" "$CPU_BREAKDOWN_FILE"
           fi
           pnpm -s benchmark:summary "$RUNNER_TEMP/project-report" "$NATIVE_COMMIT" --json="$RUNNER_TEMP/summary.json"
           pnpm exec tsx src/benchmark-dashboard.ts "$RUNNER_TEMP/summary.json" "$MATRIX" "$RUNNER_TEMP/dashboard.json"
@@ -288,8 +288,8 @@ jobs:
           ENTRY_ID: ${{ fromJSON(inputs.entry).id }}
         run: |
           gh auth setup-git --hostname github.com
-          flamegraph=()
-          if [ -f "$RUNNER_TEMP/flamegraph.json" ]; then
-            flamegraph=("$RUNNER_TEMP/flamegraph.json" "flamegraphs/$GITHUB_RUN_ID/$ENTRY_ID.json")
+          breakdown=()
+          if [ -f "$RUNNER_TEMP/cpu-breakdown.json" ]; then
+            breakdown=("$RUNNER_TEMP/cpu-breakdown.json" "cpu-breakdown/$GITHUB_RUN_ID/$ENTRY_ID.json")
           fi
-          bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/dashboard.json" "$RUNNER_TEMP/benchmark-feed" "${flamegraph[@]}"
+          bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/dashboard.json" "$RUNNER_TEMP/benchmark-feed" "${breakdown[@]}"
