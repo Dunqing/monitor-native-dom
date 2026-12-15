@@ -508,6 +508,11 @@ export function renderDashboard(root, feed) {
     return node;
   };
   const link = (text, href) => Object.assign(create("a", text), { href });
+  // On a phone the reading notes start folded, so the tables follow the scorecard closely.
+  if (root.ownerDocument.defaultView?.matchMedia?.("(max-width: 520px)").matches) {
+    const notes = root.querySelector(".notes-box");
+    if (notes) notes.open = false;
+  }
   const option = (value, text) => Object.assign(create("option", text), { value });
   const swatch = (side) => {
     const mark = create("span", undefined, `swatch side-${side}`);
@@ -633,6 +638,9 @@ export function renderDashboard(root, feed) {
     vmForks: "Every DOM on Vitest's vmForks pool."
   };
 
+  // Score groups a reader opened on a narrow screen stay open across runs.
+  const openScoreGroups = new Set();
+
   function renderScorecard() {
     const lines = scoreGroups.flatMap(([pool, view, references]) =>
       references
@@ -661,15 +669,22 @@ export function renderDashboard(root, feed) {
       return card;
     };
     const names = [...new Set(lines.map(([pool]) => pool))];
-    const pools = names.map((pool) => {
-      const group = create("section", undefined, "score-group");
+    // Each comparison folds away; on a phone only the first, the DOM comparison, starts open.
+    const narrow = root.ownerDocument.defaultView?.matchMedia?.("(max-width: 520px)").matches;
+    const pools = names.map((pool, index) => {
+      const group = create("details", undefined, "score-group");
+      group.open = !narrow || index === 0 || openScoreGroups.has(pool);
+      group.addEventListener("toggle", () => {
+        if (group.open) openScoreGroups.add(pool);
+        else openScoreGroups.delete(pool);
+      });
       const row = create("div", undefined, "score-row");
       row.append(
         ...lines
           .filter(([name]) => name === pool)
           .map(([, view, reference]) => card(pool, view, reference))
       );
-      const head = create("div", undefined, "score-pool-head");
+      const head = create("summary", undefined, "score-pool-head");
       head.append(create("h3", pool, "score-pool"));
       if (scoreBlurbs[pool]) head.append(create("p", scoreBlurbs[pool], "score-blurb"));
       group.append(head, row);
@@ -982,6 +997,24 @@ export function renderDashboard(root, feed) {
     return names.length;
   }
 
+  // A table wider than its box gets a fading right edge and a hint until it is scrolled to the end.
+  function markScroll(scroller) {
+    const update = () => {
+      const more = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 2;
+      scroller.classList.toggle("has-more", more);
+      scroller.parentElement.classList.toggle(
+        "is-scrollable",
+        scroller.scrollWidth > scroller.clientWidth + 2
+      );
+    };
+    if (!scroller.dataset.watched) {
+      scroller.dataset.watched = "1";
+      scroller.addEventListener("scroll", update, { passive: true });
+      root.ownerDocument.defaultView?.addEventListener("resize", update);
+    }
+    update();
+  }
+
   function renderRows() {
     renderScorecard();
     renderChanges(get("#changes"), {
@@ -993,6 +1026,7 @@ export function renderDashboard(root, feed) {
       document: root.ownerDocument
     });
     const shown = renderMatrix("suite") + renderMatrix("browser");
+    for (const scroller of root.querySelectorAll(".matrix-scroller")) markScroll(scroller);
     get("#no-rows").textContent =
       run.inProgress && !run.rows.length
         ? "No project has published measurements yet."

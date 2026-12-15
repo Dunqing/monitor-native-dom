@@ -110,30 +110,35 @@
           </div>
           <div class="experiments-body"></div>
         </section>
-        <ul class="notes">
-          <li>
-            <strong>Project pool:</strong> every DOM runs on the project's own pool and settings
-            (forks, threads, vmThreads or Jest). The fair DOM-against-DOM comparison.
-          </li>
-          <li>
-            <strong>realmPool vs project pool</strong> (end-to-end): native-dom on realmPool, its
-            own pool; happy-dom, jsdom and Chromium on the project's pool. What switching to
-            native-dom gets you. It includes realmPool's own speedup, so it is not a DOM comparison.
-          </li>
-          <li>
-            <strong>realmPool vs isolation off</strong> (diagnostic): happy-dom and jsdom with
-            Vitest isolation off, so all test files share one environment. That breaks most suites,
-            so only a few projects opt in. It shows what realmPool's per-file isolation still costs.
-          </li>
-          <li>
-            <strong>Cells</strong> are the reference's value ÷ native-dom's: above 1× favors
-            native-dom. <strong>Even:</strong> within the job's A/A noise (two installs of the same
-            build); with no A/A estimate, and for DOM + setup, under 5% or overlapping rounds.
-            <strong>Not comparable:</strong> a side failed or the sides ran different tests; the
-            reason is in the tooltip. <strong>DOM + setup</strong> is environment setup plus DOM
-            CPU, not total runner CPU. Shading steps at 1.25×, 1.5×, 2× and 3×.
-          </li>
-        </ul>
+        <details class="notes-box" open>
+          <summary>How to read these numbers</summary>
+          <ul class="notes">
+            <li>
+              <strong>Project pool:</strong> every DOM runs on the project's own pool and settings
+              (forks, threads, vmThreads or Jest). The fair DOM-against-DOM comparison.
+            </li>
+            <li>
+              <strong>realmPool vs project pool</strong> (end-to-end): native-dom on realmPool, its
+              own pool; happy-dom, jsdom and Chromium on the project's pool. What switching to
+              native-dom gets you. It includes realmPool's own speedup, so it is not a DOM
+              comparison.
+            </li>
+            <li>
+              <strong>realmPool vs isolation off</strong> (diagnostic): happy-dom and jsdom with
+              Vitest isolation off, so all test files share one environment. That breaks most
+              suites, so only a few projects opt in. It shows what realmPool's per-file isolation
+              still costs.
+            </li>
+            <li>
+              <strong>Cells</strong> are the reference's value ÷ native-dom's: above 1× favors
+              native-dom. <strong>Even:</strong> within the job's A/A noise (two installs of the
+              same build); with no A/A estimate, and for DOM + setup, under 5% or overlapping
+              rounds. <strong>Not comparable:</strong> a side failed or the sides ran different
+              tests; the reason is in the tooltip. <strong>DOM + setup</strong> is environment setup
+              plus DOM CPU, not total runner CPU. Shading steps at 1.25×, 1.5×, 2× and 3×.
+            </li>
+          </ul>
+        </details>
         <div class="toolbar">
           <ul class="legend" aria-label="How to read a cell">
             <li>
@@ -160,6 +165,7 @@
           <div class="section-head">
             <h2 id="suite-title">Library suites and applications</h2>
             <p>Reference ÷ native-dom. Sort by a column; open a project for raw numbers.</p>
+            <p class="scroll-hint" aria-hidden="true">Swipe the table for more comparisons →</p>
           </div>
           <div
             class="scroller matrix-scroller"
@@ -180,6 +186,7 @@
           <div class="section-head">
             <h2 id="browser-title">Browser projects</h2>
             <p>native-dom's browser mode against the project's Chromium run.</p>
+            <p class="scroll-hint" aria-hidden="true">Swipe the table for more comparisons →</p>
           </div>
           <div
             class="scroller matrix-scroller"
