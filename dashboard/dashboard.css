@@ -104,6 +104,10 @@ nav {
   margin-left: auto;
   gap: 20px;
 }
+nav .repo-link {
+  display: inline-flex;
+  align-items: center;
+}
 nav a {
   text-decoration: none;
   color: inherit;
@@ -754,9 +758,9 @@ tbody th {
   z-index: 1;
   background: var(--surface);
   text-align: left;
-  width: 10rem;
+  width: 11.5rem;
   padding: 6px 14px 6px 12px;
-  min-width: 10rem;
+  min-width: 11.5rem;
   border-right: 1px solid var(--line);
 }
 .matrix thead .sticky {
@@ -764,6 +768,44 @@ tbody th {
   vertical-align: bottom;
   font-size: 12px;
   color: var(--muted);
+}
+.row-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.row-name .expand {
+  min-width: 0;
+}
+.row-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--muted);
+}
+.row-links a {
+  display: inline-flex;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+.row-links .permalink {
+  display: none;
+}
+.project-row:hover .row-links .permalink,
+.row-links .permalink:focus-visible,
+.project-row.is-target .row-links .permalink {
+  display: inline-flex;
+}
+.row-links a:hover {
+  color: var(--ink);
+}
+.project-row {
+  scroll-margin: 80px;
+}
+.project-row.is-target .sticky {
+  box-shadow: inset 3px 0 0 var(--ink);
 }
 .expand {
   display: block;
