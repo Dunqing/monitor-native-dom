@@ -33,12 +33,13 @@ for detailed benchmark logs, which can contain test output and stack traces.
 
 ### Reading the results
 
-| Comparison          | What runs                                                                           |
-| ------------------- | ----------------------------------------------------------------------------------- |
-| Project pool / Jest | native-dom, happy-dom and/or jsdom on the project's worker settings                 |
-| `realmPool`         | native-dom with worker reuse versus the reference in its project pool               |
-| Browser mode        | native-dom on `threads` or `realmPool` versus Playwright Chromium                   |
-| Matched `vmForks`   | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites |
+| Comparison             | What runs                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| Project pool / Jest    | native-dom, happy-dom and/or jsdom on the project's worker settings                         |
+| `realmPool` matched    | native-dom on `realmPool` versus happy-dom and jsdom with isolation off                     |
+| `realmPool` end-to-end | native-dom with worker reuse versus the reference in its project pool; not a DOM comparison |
+| Browser mode           | native-dom on `threads` or `realmPool` versus Playwright Chromium                           |
+| Matched `vmForks`      | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites         |
 
 The harness adapts the upstream commands and applies the same exclusions to each side. The
 [benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
@@ -56,6 +57,22 @@ Actions job passes.
   pool, not two native-dom revisions.
 - **DOM CPU + setup** is not total runner CPU. Profiles are collected after timing; an invalid
   profile suppresses the CPU comparison, not an otherwise valid wall-time comparison.
+
+`realmPool` turns Vitest's isolation off and reuses workers, so the end-to-end rows include the
+pool's own speedup. The matched rows run happy-dom and jsdom with `--no-isolate` on the same job
+(`isolateOffBaseline` in the round plan) and check from the reporter that every side's DOM files
+ran without isolation. They are closer, not identical: realmPool still starts each file in a fresh
+realm.
+
+Every side skips the same tests, so a row covers only part of a suite. The summary's "Left out on
+every side" table and the feed's `excluded` counts split them into tests native-dom fails, tests a
+reference fails, the benchmark-only skip list, excluded files, and failures that run in place.
+
+The job's A/A spread (largest |log ratio| between two installs of one build in any round) is the
+noise band for every row of that job. A ratio inside it is a tie (`tie` in the feed, "within A/A
+noise" in the summary). Rows with one round or no A/A estimate are `indicative`. The feed records
+happy-dom's, jsdom's and Chromium's versions (`other.domVersion`); a version that changes between
+rounds invalidates the row.
 
 Ratios require passing, complete, equivalent workloads. Vitest checks test identities and outcomes;
 Jest checks counts. A failed reference does not invalidate a valid comparison against another.

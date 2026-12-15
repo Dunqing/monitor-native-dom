@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -73,6 +73,8 @@ describe("suite schedule", () => {
       "jsdom",
       "aa",
       "realm",
+      "noisolate-happy-dom",
+      "noisolate-jsdom",
       "vm-native-dom",
       "vm-happy-dom",
       "vm-jsdom"
@@ -87,13 +89,15 @@ describe("suite schedule", () => {
       expect(args).toContain("--runner-arg=--no-cache");
       expect(args.includes("--pool=vmForks")).toBe(side.startsWith("vm-"));
       expect(args.includes("--env=ND_COMPARE_POOL=realm")).toBe(side === "realm");
+      expect(args.includes("--runner-arg=--no-isolate")).toBe(side.startsWith("noisolate-"));
       const cache = args.find((arg) => arg.startsWith("--runner-arg=--fsModuleCachePath="));
       expect(cache).toBeDefined();
       caches.add(cache!);
     }
     expect(caches.size).toBe(sides.length);
     expect(existsSync(jsdomVmVitestEnvironment)).toBe(true);
-    expect(schedule("reka-ui-core").sides).toHaveLength(5);
+    expect(schedule("reka-ui-core").sides).toHaveLength(7);
+    expect(schedule("n8n").sides.map((item) => item.side)).not.toContain("noisolate-jsdom");
   });
 
   it.each(["reka-ui-core", "ariakit", "directus", "element-web", "mattermost"])(
@@ -133,7 +137,15 @@ describe("benchmark-summary", () => {
         ? ["main", "aa", "realm", "chromium"]
         : runner === "jest"
           ? ["main", "aa", "happy-dom"]
-          : ["main", "aa", "realm", "happy-dom", "vm-native-dom", "vm-happy-dom"]
+          : [
+              "main",
+              "aa",
+              "realm",
+              "happy-dom",
+              "noisolate-happy-dom",
+              "vm-native-dom",
+              "vm-happy-dom"
+            ]
     ).map((side) => ({
       side,
       dom: side === "chromium" ? side : side.endsWith("happy-dom") ? "happy-dom" : "native-dom",
@@ -164,12 +176,32 @@ describe("benchmark-summary", () => {
         wallMs,
         exitCode: 0,
         tests: { passed: 10, total: 10, failed: 0, skipped: 0, todo: 0 },
-        workload: runner === "jest" ? undefined : { digest: "abc", count: 10, pools: [pool] },
+        workload:
+          runner === "jest"
+            ? undefined
+            : {
+                digest: "abc",
+                count: 10,
+                pools: [pool],
+                domIsolate: [side !== "realm" && !side.startsWith("noisolate-")]
+              },
+        domVersion: dom === "happy-dom" ? "20.9.0" : dom === "chromium" ? "143.0" : "0.1.0",
         peakPssMB: wallMs / 10,
         ...overrides
       };
       const source = {
         checkouts: { [name]: { commit: "project" } },
+        exclusions: {
+          [name]: browser
+            ? { excludedFiles: 2 }
+            : {
+                excludedFiles: 1,
+                nativeDom: 3,
+                byDom: { "happy-dom": 2 },
+                skipList: 1,
+                runInPlace: 1
+              }
+        },
         nativeBinding:
           side === "chromium"
             ? undefined
@@ -212,7 +244,9 @@ describe("benchmark-summary", () => {
     const row = (label: string) =>
       markdown(summarize(dir))
         .split("\n")
-        .filter((line) => line.includes(`(${label}) |`))
+        .filter(
+          (line) => line.includes(`(${label}) |`) || line.includes(`(${label}, end-to-end) |`)
+        )
         .join("\n");
     return { dir, plan, write, row, path, omit };
   }
@@ -240,7 +274,7 @@ describe("benchmark-summary", () => {
     const combined = markdown([...suite, ...browser], "build");
     expect(report).toContain("## tanstack-react-query · suite");
     expect(combined).toContain("## Benchmarks");
-    expect(combined).toContain("preact (realmPool) | chromium");
+    expect(combined).toContain("preact (realmPool, end-to-end) | chromium");
     const [overview, details] = report.split("<details>");
     expect(overview).toContain("2.00 s | 4.00 s | 2.00x | OK");
     expect(overview).not.toContain("Peak PSS");
@@ -285,6 +319,7 @@ describe("benchmark-summary", () => {
       "ownCostMs",
       "passed",
       "peakPssMB",
+      "rounds",
       "wallMs",
       "wallRangeMs"
     ]);
@@ -431,8 +466,94 @@ describe("benchmark-summary", () => {
     write("main", 1, { workload: undefined });
     expect(row("forks")).toContain("unverified tests");
     write("happy-dom", 2, { tests: { passed: 9, failed: 0, total: 10, skipped: 1, todo: 0 } });
-    expect(row("realmPool")).toContain("tests changed");
-    expect(row("realmPool")).not.toContain("4.00x");
+    const endToEnd = row("realmPool")
+      .split("\n")
+      .filter((line) => line.includes("end-to-end"))
+      .join("\n");
+    expect(endToEnd).toContain("tests changed");
+    expect(endToEnd).not.toContain("4.00x");
+  });
+
+  it("compares realmPool with references that turn isolation off, apart from end-to-end rows", () => {
+    const { dir, write, row } = fixture();
+    const [entry] = summarize(dir);
+    expect(entry.sides.noisolate["happy-dom"]).toMatchObject({ wallMs: 4000, issues: [] });
+    const matched = row("realmPool")
+      .split("\n")
+      .find((line) => !line.includes("end-to-end"));
+    expect(matched).toContain("1.00 s | 4.00 s | 4.00x | OK");
+    expect(row("realmPool")).toMatch(/end-to-end\) \| happy-dom \| 1\.00 s \| 4\.00 s \| 4\.00x/);
+    write("realm", 2, {
+      workload: { digest: "abc", count: 10, pools: ["native-dom-vm-forks"], domIsolate: [true] }
+    });
+    const lines = row("realmPool").split("\n");
+    expect(lines.find((line) => !line.includes("end-to-end"))).toContain("isolation mismatch");
+    expect(lines.find((line) => line.includes("end-to-end"))).toContain("4.00x | OK");
+    write("realm", 2);
+    write("noisolate-happy-dom", 2, {
+      workload: { digest: "abc", count: 10, pools: ["forks"], domIsolate: [true] }
+    });
+    expect(row("realmPool")).toContain("isolation mismatch");
+  });
+
+  it("publishes what every side left out, reference versions, A/A noise and ties", () => {
+    const { dir, write } = fixture();
+    const meta = {
+      id: 1,
+      number: 1,
+      attempt: 1,
+      publishedAt: "2026-12-15T00:00:00Z",
+      full: false,
+      nativeCommit: "build"
+    };
+    const matrix = [
+      { id: "suite-tanstack-react-query", name: "tanstack-react-query", kind: "suite" as const }
+    ];
+    const rows = (dir: string) => dashboardRun(summarize(dir), matrix, meta).rows;
+    const [main, matched, , realm] = rows(dir);
+    expect(main).toMatchObject({
+      group: "main",
+      baseline: "project pool",
+      endToEnd: false,
+      indicative: false,
+      tie: { wallMs: false, peakPssMB: false },
+      excluded: { excludedFiles: 1, nativeDom: 3, byDom: { "happy-dom": 2 }, skipList: 1 },
+      other: { domVersion: "20.9.0", rounds: 2 }
+    });
+    expect(main.noise.wallMs).toBeCloseTo(Math.log(1.1));
+    expect(main.native).not.toHaveProperty("domVersion");
+    expect(matched).toMatchObject({ group: "realm-matched", baseline: "isolation off" });
+    expect(realm).toMatchObject({ group: "realm", endToEnd: true });
+    expect(markdown(summarize(dir))).toContain(
+      "| tanstack-react-query · suite | 3 | 2 (happy-dom) | 1 | 1 | 1 |"
+    );
+    // A reference inside the A/A spread is a tie, not a win.
+    for (const round of [1, 2])
+      write("happy-dom", round, {
+        wallMs: [0, 1050, 3150][round],
+        peakPssMB: [0, 105, 315][round]
+      });
+    expect(rows(dir)[0].tie).toEqual({ wallMs: true, peakPssMB: true });
+    expect(markdown(summarize(dir))).toContain("1.05x | within A/A noise");
+    write("happy-dom", 2, { domVersion: "20.10.0" });
+    expect(rows(dir)[0].reasons).toContain("DOM version changed");
+  });
+
+  it("marks a single round as indicative", () => {
+    const { dir, plan, path } = fixture();
+    plan(1);
+    rmSync(path("main-2"));
+    for (const side of [
+      "aa",
+      "realm",
+      "happy-dom",
+      "noisolate-happy-dom",
+      "vm-native-dom",
+      "vm-happy-dom"
+    ])
+      rmSync(path(`${side}-2`));
+    const report = markdown(summarize(dir));
+    expect(report).toContain("2.00x | indicative");
   });
 
   it("takes the middle of an even count as the mean of the two", () => {

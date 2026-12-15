@@ -9,11 +9,15 @@ export default class BenchmarkReporter {
     const tests = [];
     const pools = new Set();
     const domPools = new Set();
+    const domIsolate = new Set();
     for (const module of modules) {
       const file = relative(process.cwd(), module.moduleId);
-      const { pool, environment } = module.project.config;
+      const { pool, environment, isolate } = module.project.config;
       pools.add(pool);
-      if (environment !== "node" || process.env.ND_BROWSER_PACKAGE) domPools.add(pool);
+      if (environment !== "node" || process.env.ND_BROWSER_PACKAGE) {
+        domPools.add(pool);
+        domIsolate.add(isolate !== false);
+      }
       for (const test of module.children.allTests()) {
         tests.push(JSON.stringify([file, test.fullName, test.result().state]));
       }
@@ -23,7 +27,9 @@ export default class BenchmarkReporter {
       digest,
       count: tests.length,
       pools: [...pools].sort(),
-      domPools: [...domPools].sort()
+      domPools: [...domPools].sort(),
+      // Whether DOM test files ran isolated, so a matched realmPool baseline can be checked.
+      domIsolate: [...domIsolate].sort()
     };
     process.stdout.write(`\n[native-dom:workload] ${JSON.stringify(workload)}\n`);
   }

@@ -22,12 +22,14 @@ import {
   nativeBinding
 } from "./realworld-install-check.js";
 import {
+  type Exclusions,
   type RunResult,
   applicableExcludedFiles,
   applicableKnownFailures,
   checkRun,
   copySuiteConfigs,
   domLibraryDirs,
+  exclusionCounts,
   runProfiledSuite,
   runSuite
 } from "./realworld-runner.js";
@@ -68,6 +70,7 @@ const results: RunResult[] = [];
 const ownCostRuns: OwnCostRun[] = [];
 const realworldRepos = readRealworldRepos();
 const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
+const exclusions: Record<string, Exclusions> = {};
 // A run of one DOM checks correctness and stops at the first failure. A run of
 // several compares them: a DOM that fails drops out of the rest of its suite's
 // timed runs, and the other DOMs and the later suites still run, so one DOM's
@@ -125,6 +128,7 @@ for (const suite of selectedSuites) {
   const skipped = knownFailures.length - runInPlace;
   if (skipped) console.log(`  ${skipped} known failure entries skipped in every environment`);
   if (runInPlace) console.log(`  ${runInPlace} known failure entries run in place`);
+  exclusions[suite.name] = exclusionCounts(suite);
 
   // Warmups run first for every environment. Measured runs then alternate
   // between environments, rotating the order each round, so drift in machine
@@ -325,6 +329,7 @@ if (results.length > 0 || (options.json && options.ownCost && options.runs === 0
       {
         nativeBinding,
         checkouts,
+        exclusions,
         ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
         ...(options.shard ? { shard: options.shard } : {}),
         threadEnv: threadEnv(options.env),
