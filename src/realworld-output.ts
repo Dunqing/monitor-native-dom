@@ -53,6 +53,24 @@ export function hasUnhandledErrors(output: string): boolean {
 }
 
 /**
+ * Where Vitest's unhandled errors came from, as "TypeError in src/a.test.ts (latest test: b)",
+ * counted when repeated. Only the error's class, never its message or stack: public logs can't
+ * carry native-dom's internals, but the file and test locate the problem.
+ */
+export function unhandledErrorOrigins(output: string): string[] {
+  const plain = stripVTControlCharacters(output);
+  const counts = new Map<string, number>();
+  for (const block of plain.split(/^⎯+ Unhandled (?:Error|Rejection) ⎯+$/m).slice(1)) {
+    const name = /^\s*([A-Za-z_$][\w$]*)(?::|\s*$)/m.exec(block)?.[1] ?? "error";
+    const file = /This error originated in "([^"]+)" test file/.exec(block)?.[1];
+    const test = /The latest test that might've caused the error is "([^"]+)"/.exec(block)?.[1];
+    const origin = `${name} in ${file ?? "an unknown file"}${test ? ` (latest test: ${test})` : ""}`;
+    counts.set(origin, (counts.get(origin) ?? 0) + 1);
+  }
+  return [...counts].map(([origin, n]) => (n > 1 ? `${origin} ×${n}` : origin));
+}
+
+/**
  * The tests and hooks that timed out: Vitest's "Test timed out in 5000ms" and
  * "Hook timed out in 10000ms", Jest's "Exceeded timeout of 5000 ms for a test".
  */

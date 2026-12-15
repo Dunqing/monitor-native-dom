@@ -29,6 +29,7 @@ import {
   parseTestCounts,
   parseWorkload,
   splitFailedTests,
+  unhandledErrorOrigins,
   type TestCounts
 } from "./realworld-output.js";
 import {
@@ -83,6 +84,8 @@ export interface RunResult extends Partial<PeakMemory> {
   outputTail?: string;
   /** Whether Vitest reported unhandled errors, which fail a run whatever its tests did. */
   unhandledErrors: boolean;
+  /** Each unhandled error's class and the test file it came from (unhandledErrorOrigins). */
+  unhandledErrorOrigins?: string[];
   /**
    * The unexpected failing tests the runner names, as "file > test" lines: the
    * ones that fail the run. The tail alone can hide them: long snapshot diffs
@@ -322,6 +325,9 @@ export function runSuite(
     // Public CI logs and report artifacts can't carry native-dom's stack traces.
     ...(redactOutput() ? {} : { outputTail: tail(output, 80) }),
     unhandledErrors: hasUnhandledErrors(output),
+    ...(unhandledErrorOrigins(output).length > 0
+      ? { unhandledErrorOrigins: unhandledErrorOrigins(output) }
+      : {}),
     ...(countTimeouts(output) > 0 ? { timeouts: countTimeouts(output) } : {}),
     ...(realmLeaks.count > 0
       ? { realmLeakWarnings: realmLeaks.count, realmLeakCapped: realmLeaks.lowerBound }
@@ -365,6 +371,12 @@ export function checkRun(suite: Suite, result: RunResult, label: string): boolea
       console.error(
         `  output withheld (BENCHMARK_REDACT_OUTPUT=1); the full log is ${result.outputFile ? relative(projectRoot, result.outputFile) : "not kept"}`
       );
+    if (result.unhandledErrorOrigins?.length) {
+      console.error(`\nunhandled errors, by class and origin:`);
+      for (const origin of result.unhandledErrorOrigins) console.error(`  ${origin}`);
+    } else if (result.unhandledErrors) {
+      console.error(`\nunhandled errors reported, origin not named`);
+    }
     if (result.failedTests.length > 0) {
       console.error(`\n${result.failedTests.length} unexpected failing tests:`);
       for (const test of result.failedTests) {

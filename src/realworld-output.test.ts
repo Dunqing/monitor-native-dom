@@ -7,7 +7,8 @@ import {
   hasUnhandledErrors,
   parseTestCounts,
   splitFailedTests,
-  stripFailureSuffix
+  stripFailureSuffix,
+  unhandledErrorOrigins
 } from "./realworld-output.js";
 
 describe("parseTestCounts", () => {
@@ -43,6 +44,40 @@ describe("parseTestCounts", () => {
 
   it("returns undefined without a summary", () => {
     expect(parseTestCounts("Error: worker crashed\n")).toBeUndefined();
+  });
+});
+
+describe("unhandledErrorOrigins", () => {
+  it("names each error's class, file and latest test, never its message", () => {
+    const block = (name: string, file: string, test?: string) =>
+      [
+        "⎯⎯⎯⎯⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯⎯⎯⎯",
+        `${name}: secret native-dom detail`,
+        " ❯ internal/frame.js:1:2",
+        "",
+        `This error originated in "${file}" test file. It doesn't mean the error was thrown inside the file itself, but while it was running.`,
+        ...(test
+          ? [
+              `The latest test that might've caused the error is "${test}". It might mean one of the following:`
+            ]
+          : [])
+      ].join("\n");
+    const output = [
+      "⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯",
+      "Vitest caught 3 unhandled errors during the test run.",
+      block("TypeError", "src/a.test.ts", "renders"),
+      block("TypeError", "src/a.test.ts", "renders"),
+      block("Error", "src/b.test.ts")
+    ].join("\n");
+    expect(unhandledErrorOrigins(output)).toEqual([
+      "TypeError in src/a.test.ts (latest test: renders) ×2",
+      "Error in src/b.test.ts"
+    ]);
+    expect(unhandledErrorOrigins(output).join()).not.toContain("secret");
+  });
+
+  it("is empty without unhandled errors", () => {
+    expect(unhandledErrorOrigins("      Tests  3 passed (3)\n")).toEqual([]);
   });
 });
 
