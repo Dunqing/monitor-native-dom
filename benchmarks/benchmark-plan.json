@@ -20,7 +20,12 @@
   "suites": {
     "tanstack-solid-query": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
     "tanstack-react-query": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
-    "tldraw-editor": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
+    "tldraw-editor": {
+      "rounds": 5,
+      "ownCostRuns": 2,
+      "aaOwnCost": true,
+      "isolateOffBaseline": false
+    },
     "vueuse": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": false },
     "gitbutler": { "rounds": 5, "aaOwnCost": true },
     "tanstack-lit-query": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": false },
