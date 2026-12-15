@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   failsJob,
+  nativeOnlyFailures,
   parse,
   stopsJob,
   readPlan,
@@ -77,6 +78,15 @@ describe("benchmark", () => {
     expect(stopsJob([native("aa", ["a.test.ts > flaky", "b.test.ts > gap"]), chromium])).toBe(true);
     expect(stopsJob([native("main", ["a.test.ts > flaky"])])).toBe(true);
     expect(stopsJob([chromium])).toBe(false);
+    expect(
+      nativeOnlyFailures([
+        native("main", ["b.test.ts > gap", "a.test.ts > flaky"]),
+        native("aa", ["b.test.ts > gap"]),
+        chromium
+      ])
+    ).toEqual(["b.test.ts > gap"]);
+    expect(nativeOnlyFailures([native("main")])).toEqual([]);
+    expect(nativeOnlyFailures([native("main", ["a.test.ts > flaky"]), chromium])).toBeUndefined();
   });
 
   it("fails the job for every side but the optional vm pools", () => {
