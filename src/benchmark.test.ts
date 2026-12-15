@@ -113,7 +113,7 @@ describe("suite schedule", () => {
     suiteSides(parse([`--suite=${suite}`, "--main=/main", "--aa=/aa", "--out=/out", ...extra]));
 
   it("rotates individual environments with common filters and separate caches", () => {
-    const { sides, rounds, warmup } = schedule("reka-ui-core", "--vm-forks");
+    const { sides, rounds, warmup } = schedule("tanstack-react-query", "--vm-forks");
     expect(rounds).toBe(5);
     expect(warmup).toBe(true);
     expect(sides.map((item) => item.side)).toEqual([
@@ -146,7 +146,9 @@ describe("suite schedule", () => {
     }
     expect(caches.size).toBe(sides.length);
     expect(existsSync(jsdomVmVitestEnvironment)).toBe(true);
-    expect(schedule("reka-ui-core").sides).toHaveLength(8);
+    expect(schedule("tanstack-react-query").sides).toHaveLength(8);
+    // isolateOffBaseline: false leaves the isolation-off sides out.
+    expect(schedule("reka-ui-core").sides).toHaveLength(6);
     // n8n runs whole now, in parts: the matched baseline too.
     expect(schedule("n8n").sides.map((item) => item.side)).toContain("noisolate-jsdom");
   });

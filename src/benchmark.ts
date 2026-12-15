@@ -323,9 +323,10 @@ function benchmark(options: ReturnType<typeof parse>) {
     file: string;
     label: string;
   }[] = [];
+  let nativeFailed = false;
   for (let round = warmup ? 0 : 1; round <= rounds; round++) {
     const position = Math.floor(Math.max(0, round - 1) * Math.max(1, sides.length / rounds)) + 1;
-    for (const { side, install, args, ownCostRuns } of rotated(sides, position)) {
+    for (const { side, dom, install, args, ownCostRuns } of rotated(sides, position)) {
       const prefix = join(options.out, `${entry}-${side}-${round}`);
       const file = `${prefix}.json`;
       const label = `${entry} ${side} ${round ? `round ${round}/${rounds}` : "warmup"}`;
@@ -358,14 +359,21 @@ function benchmark(options: ReturnType<typeof parse>) {
           label: `${label} profile`
         });
       }
-      if (!ok) fail(side, label);
+      if (!ok) {
+        fail(side, label);
+        if (dom === "native-dom" && failsJob(side)) nativeFailed = true;
+      }
     }
-    // A failure that fails the job ends it after this round: every side has
-    // run once more, so the log lists each side's failures, and the summary
-    // marks the rounds left out.
-    if (failed) {
+    // A native-dom failure ends the job after this round: every side has run
+    // once more, so the log lists each side's failures, and the summary marks
+    // the rounds left out. A reference DOM's failure still fails the job but
+    // doesn't stop it: it marks only that reference's rows, and the others
+    // still publish.
+    if (nativeFailed) {
       if (round < rounds)
-        console.log(`${entry}: a side failed in this round; stopping before the remaining rounds`);
+        console.log(
+          `${entry}: native-dom failed in this round; stopping before the remaining rounds`
+        );
       return;
     }
   }
