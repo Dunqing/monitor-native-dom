@@ -26,23 +26,5 @@
     "LexicalEventHelpers > onPasteForRichText > Google Docs > should produce the correct editor state from strikethrough text (#4)",
     "LexicalParagraphNode tests > ParagraphNode.insertNewAfter()"
   ],
-  "svelte": [
-    "spread-element-input-select (dom)",
-    "spread-element-input-select (hydrate)",
-    "production-internals (dom)",
-    "production-internals (hydrate)"
-  ],
-  "gitbutler": [
-    "polyfillAbortSignalTimeout > should allow listening to abort events",
-    "polyfillAbortSignalTimeout > should create an AbortSignal that aborts after the specified timeout",
-    "polyfillAbortSignalTimeout > should set the abort reason to TimeoutError",
-    "useQuery subscriptions > changing the subscription options of a failed query does not re-run it"
-  ],
-  "tiptap": [
-    "DragHandle plugin registration stability > does not re-register the plugin on transactions when onNodeChange is an unstable inline callback",
-    "DragHandle plugin registration stability > invokes the most recent onNodeChange after a re-render",
-    "handleMobileEnter > calls custom Enter handlers once with the updated selection",
-    "ordered lists in large documents > parses a large document in roughly linear time",
-    "warnOnDuplicatedProseMirrorModel with a duplicated copy > warns once, not for every editor"
-  ]
+  "svelte": ["spread-element-input-select (dom)", "spread-element-input-select (hydrate)"]
 }

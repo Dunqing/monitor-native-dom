@@ -177,9 +177,8 @@ describe("suite schedule", () => {
     expect(caches.size).toBe(sides.length);
     expect(existsSync(jsdomVmVitestEnvironment)).toBe(true);
     expect(schedule("tanstack-react-query").sides).toHaveLength(8);
-    // isolateOffBaseline: false leaves the isolation-off sides out.
+    // The isolation-off baseline is opt-in: a suite without it runs six sides.
     expect(schedule("reka-ui-core").sides).toHaveLength(6);
-    // n8n's reference DOMs fail hundreds of tests with isolation off: no matched baseline.
     expect(schedule("n8n").sides.map((item) => item.side)).not.toContain("noisolate-jsdom");
   });
 
