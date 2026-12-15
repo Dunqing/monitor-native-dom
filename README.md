@@ -172,3 +172,26 @@ See [the harness guide](docs/harness.md) for local benchmarks, Playwright setup,
 - [Dashboard source](dashboard) and [public results feed](https://github.com/Dunqing/monitor-native-dom/blob/benchmark-data/results.json)
 
 The harness lives only here: native-dom no longer keeps a copy, so change it in this repository.
+
+### Known failures
+
+A new project starts with its known failures: run it on every DOM, and give each failing test an
+entry in `benchmarks/realworld-known-failures/<suite>.json`, in a group whose reason says why it
+fails. Check the cause before listing a test:
+
+- **native-dom matches Chromium**, and the test expects jsdom's or happy-dom's behavior: say so in
+  the reason ("Chromium-correct", "jsdom-calibrated"), with what Chromium returned.
+- **A reference DOM fails**: scope the group with `"doms"` and name the version, as in "fails on
+  happy-dom 20.9.0".
+- **native-dom fails and Chromium passes**: a native-dom bug. Report it to native-dom; list it only
+  so the comparison can run.
+- **A test fails in some rounds only**: name the runs it failed in.
+
+Skipped tests never run, so nothing notices when an entry goes stale. Recheck the entries when what
+they depend on changes:
+
+- **A pin bump** in `benchmarks/realworld-repos.json`: rerun the project and update its entries.
+- **A happy-dom or jsdom upgrade**: recheck the groups that name the old version.
+- **A native-dom fix**: remove the entries the fix makes pass, with the fix.
+
+See [Known failures](docs/harness.md#known-failures) in the harness guide for the file format.
