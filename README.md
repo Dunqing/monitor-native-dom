@@ -96,8 +96,14 @@ gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
 
 Reka UI, Ariakit, Directus, Element Web, and Mattermost still measure wall time and peak memory
 by default, but skip the separate CPU profiling passes. To collect CPU profiles, dispatch a run
-with `-f profile-large=true` and select the suites you need. n8n is unchanged: one timed round,
-without warmup or CPU profiles.
+with `-f profile-large=true` and select the suites you need.
+
+The largest suites run whole, split into parts: n8n in 12, Ariakit, Directus, Element Web and
+Mattermost in 2 (`shards` in `benchmarks/benchmark-plan.json`). Each part is a job that measures
+its share of the test files on every side, so each comparison stays on one machine; a merge job
+then combines the parts, summing wall times and test counts and keeping the largest part's peak
+memory, and publishes the project as one row. That leaves room for three rounds, a warmup and the
+isolation-off baseline. Split suites skip the CPU profiling passes, and paired runs don't take them.
 
 For native-dom `main` runs from monitor `main`, each project publishes to the dashboard when its
 job finishes. The page refreshes about once a minute during an active run; earlier runs remain

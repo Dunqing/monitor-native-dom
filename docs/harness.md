@@ -314,6 +314,8 @@ One candidate was not wired up: Apache Superset's frontend (React, Jest 30, abou
 
 `bench:real:merge -- shard-1.json ... shard-n.json --json=merged.json` combines the n reports into one: test counts and failing tests summed per suite, DOM and run, peak memory the largest shard's, and `shards` in place of `shard`. It refuses a missing or repeated shard. A merged run's wall time is the shards' sum, which is not the time of a run: the guard checks a sharded or merged report only with `--memory-only`.
 
+`pnpm benchmark --suite=<name> --shard=i/n ...` measures one part of a suite on every side, as the Benchmark workflow does for suites with `shards` in the plan, and leaves own cost out. `tsx src/benchmark-merge.ts <out> <part folder>...` merges the parts' result folders into one, report by report, for `benchmark:summary`; it refuses parts with different plans or a missing part, and leaves out a report that some part lacks.
+
 ### Paired timing
 
 `bench:real:paired` times two native-dom installs against each other on one machine, for suites short enough to run several times in a CI job:

@@ -112,8 +112,8 @@ jobs:
         run: |
           if [ -n "$BASELINE" ] && [ "$SUITES" = all ]; then SUITES=suite:tanstack-react-query,suite:lexical; fi
           matrix=$(pnpm -s benchmark:matrix "$SUITES")
-          if [ -n "$BASELINE" ] && { [ "$VM_FORKS" = true ] || ! jq -e 'all(.[]; .kind == "suite")' <<< "$matrix" >/dev/null; }; then
-            echo '::error::Paired runs require regular suites and do not support browser mode or vmForks.'
+          if [ -n "$BASELINE" ] && { [ "$VM_FORKS" = true ] || ! jq -e 'all(.[]; .kind == "suite" and .parts == [0])' <<< "$matrix" >/dev/null; }; then
+            echo '::error::Paired runs require regular suites and do not support browser mode, vmForks or suites split into parts.'
             exit 1
           fi
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"

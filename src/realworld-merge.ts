@@ -6,10 +6,13 @@
 //
 // Wall times of a merged run are the shards' sum, not a run's time: the shards ran in
 // parallel jobs, each with its own runner startup. Use them as data, not against budgets.
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { TestCounts } from "./realworld-output.js";
+import type { TestCounts, parseWorkload } from "./realworld-output.js";
+
+type Workload = NonNullable<ReturnType<typeof parseWorkload>>;
 
 type Run = Record<string, unknown> & {
   exitCode?: number | null;
@@ -17,6 +20,8 @@ type Run = Record<string, unknown> & {
   pssSamples?: number;
   shard?: string;
   tests?: TestCounts;
+  timeouts?: number;
+  workload?: Workload;
 };
 
 interface Report {
@@ -76,7 +81,9 @@ export function mergeReports(reports: Report[]): Report {
     );
   }
   const merged = new Map<string, Run>();
-  for (const report of reports) {
+  // In shard order, so the combined test-identity digest doesn't depend on the argument order.
+  const ordered = [...reports].sort((a, b) => a.shard!.index - b.shard!.index);
+  for (const report of ordered) {
     for (const run of report[field]!) {
       const key = runKey(run);
       const previous = merged.get(key);
@@ -129,12 +136,35 @@ function mergeRun(a: Run, b: Run): Run {
     const values = [a[key], b[key]].filter((value): value is number => typeof value === "number");
     if (values.length > 0) run[key] = Math.max(...values);
   }
+  if (a.timeouts || b.timeouts) run.timeouts = (a.timeouts ?? 0) + (b.timeouts ?? 0);
+  // Which tests ran: the parts' digests chained in shard order, their counts summed and their
+  // pools together. A part without one leaves the whole unverified.
+  if (a.workload || b.workload) {
+    run.workload = a.workload && b.workload ? mergeWorkload(a.workload, b.workload) : undefined;
+    if (!run.workload) delete run.workload;
+  }
   for (const key of ["unhandledErrors"] as const) {
     if (key in a || key in b) run[key] = Boolean(a[key]) || Boolean(b[key]);
   }
   run.environmentError = a.environmentError ?? b.environmentError;
   if (run.environmentError === undefined) delete run.environmentError;
   return run;
+}
+
+function mergeWorkload(a: Workload, b: Workload): Workload {
+  const union = <T>(left: T[] | undefined, right: T[] | undefined) =>
+    left === undefined && right === undefined
+      ? undefined
+      : [...new Set([...(left ?? []), ...(right ?? [])])].sort();
+  const domPools = union(a.domPools, b.domPools);
+  const domIsolate = union(a.domIsolate, b.domIsolate);
+  return {
+    digest: createHash("sha256").update(`${a.digest}\n${b.digest}`).digest("hex"),
+    count: a.count + b.count,
+    pools: union(a.pools, b.pools)!,
+    ...(domPools ? { domPools } : {}),
+    ...(domIsolate ? { domIsolate } : {})
+  };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
