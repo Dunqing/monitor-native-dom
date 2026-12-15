@@ -1021,7 +1021,17 @@ export const suites: Suite[] = [
       {
         glob: "src/components/shared/AppUpdater.test.ts",
         reason: "calls vi.mock outside the module's top level, which Vitest 5 rejects"
-      }
+      },
+      // Each failed one timed round of jsdom with isolation off in benchmark run #15;
+      // their tests share the name "Component", so the benchmark skip list can't single them out.
+      ...[
+        "change-during-async-capturing-state-with-assignment",
+        "change-during-async-capturing-state-with-assignment-two-components"
+      ].map((dir) => ({
+        glob: `src/components/test/${dir}/Component.svelte.test.ts`,
+        reason: "flaky on jsdom with isolation off (benchmark run #15)",
+        doms: ["jsdom" as const]
+      }))
     ]
   },
   {
