@@ -81,6 +81,9 @@ describe("suite schedule", () => {
     for (const { side, dom, args } of sides) {
       expect(args).toContain(`--dom=${dom}`);
       expect(args).toContain("--known-failures-for=native-dom,happy-dom,jsdom");
+      expect(args).toContainEqual(
+        expect.stringMatching(/^--skip-tests=.*benchmark-skip-tests\.json$/)
+      );
       expect(args).toContain("--runner-arg=--no-cache");
       expect(args.includes("--pool=vmForks")).toBe(side.startsWith("vm-"));
       expect(args.includes("--env=ND_COMPARE_POOL=realm")).toBe(side === "realm");

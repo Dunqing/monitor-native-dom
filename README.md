@@ -40,10 +40,13 @@ for detailed benchmark logs, which can contain test output and stack traces.
 | Browser mode        | native-dom on `threads` or `realmPool` versus Playwright Chromium                   |
 | Matched `vmForks`   | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites |
 
-The harness adapts the upstream commands and applies the same exclusions to each side. VueUse's
-timed browser comparison omits the IndexedDB and WebSocket fake-timer files; standalone
-`bench:browser` still runs them. Known failures marked `runInPlace` still execute and can invalidate
-a comparison, even when the Actions job passes.
+The harness adapts the upstream commands and applies the same exclusions to each side. The
+[benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
+happy-dom serialization (Lexical and Directus) or use `<select>` iteration that happy-dom lacks
+(Svelte). VueUse's timed browser comparison omits its IndexedDB and WebSocket
+fake-timer files. These benchmark-only exclusions do not apply to standalone compatibility runs.
+Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
+Actions job passes.
 
 - **Wall time** is the median of the timed rounds. The table shows reference ÷ native-dom, so
   above 1× favors native-dom. See the [round plan](benchmarks/benchmark-plan.json); a single round
