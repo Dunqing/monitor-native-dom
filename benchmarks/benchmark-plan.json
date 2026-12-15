@@ -4,9 +4,12 @@
     "rounds: timed rounds after the warmup. ownCostRuns: profiled runs per environment and round on the comparison side; 0 leaves own cost out. aaOwnCost: the A/A side runs the profiled runs too.",
     "profileOnDemand: skip these CPU profiles in Actions unless profile-large is enabled; timed rounds and warmups stay the same.",
     "shards: split the suite's test files into this many parts, each measured in its own job on every side, then merged (times summed, peak memory the largest part's). Every test still runs. Split suites leave own cost out.",
-    "Split the large suites so each part's job takes about 60-100 minutes with three rounds and a warmup: n8n in 12 parts (about 5 hours a round whole), the other applications in 2. Suites with one DOM (tanstack-query-core) aren't compared.",
+    "Split the large suites so each part's job takes about 60-100 minutes with three rounds and a warmup: n8n in 12 parts (about 5 hours a round whole), Directus, Element Web and Mattermost in 2. Suites with one DOM (tanstack-query-core) aren't compared.",
     "isolateOffBaseline: Vitest suites also run happy-dom and jsdom with --no-isolate, the matched reference for realmPool (which turns isolation off and reuses workers)."
   ],
+  "notBenchmarked": {
+    "ariakit": "Removed from the benchmark on 2026-12-15; still in Compatibility runs."
+  },
   "defaults": {
     "rounds": 2,
     "ownCostRuns": 1,
@@ -34,7 +37,6 @@
     "svelte": { "aaOwnCost": true },
     "directus": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "chatwoot": { "rounds": 3 },
-    "ariakit": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "element-web": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "mattermost": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "n8n": { "rounds": 3, "ownCostRuns": 0, "shards": 12 }
