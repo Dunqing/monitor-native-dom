@@ -33,7 +33,12 @@ import {
   projectRoot,
   realworldRoot
 } from "./realworld-native-dom.js";
-import { parseTestCounts, parseWorkload, type TestCounts } from "./realworld-output.js";
+import {
+  failedVitestTests,
+  parseTestCounts,
+  parseWorkload,
+  type TestCounts
+} from "./realworld-output.js";
 import { type NativeBinding, checkNativeBinding } from "./realworld-install-check.js";
 import { parseEnv, threadEnv } from "./realworld-env.js";
 import { type PeakMemory, pssIntervalMs, startPeakMemorySampler } from "./realworld-memory.js";
@@ -160,6 +165,8 @@ export interface BrowserRun extends Partial<PeakMemory> {
   /** --shard's "i/n": the run covers only that part of the project's files. */
   shard?: string;
   tests?: TestCounts;
+  /** The failing tests' "file > test" names, as Vitest's FAIL lines give them. */
+  failedTests?: string[];
   workload?: ReturnType<typeof parseWorkload>;
   /** Chromium's version for chromium runs, from the project's Playwright. */
   domVersion?: string;
@@ -338,6 +345,7 @@ function runProject(
     ...peakMemory,
     ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
+    failedTests: failedVitestTests(output),
     workload: parseWorkload(output),
     ...(mode === "chromium" ? { domVersion: chromiumVersion(cwd) } : {}),
     outputFile
