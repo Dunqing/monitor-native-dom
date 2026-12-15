@@ -404,6 +404,45 @@ export function cellStep(ratio) {
   return size < 1.25 ? 1 : size < 1.5 ? 2 : size < 2 ? 3 : size < 3 ? 4 : 5;
 }
 
+function githubMark(document) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "12");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("fill", "currentColor");
+  path.setAttribute(
+    "d",
+    "M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+  );
+  svg.append(path);
+  return svg;
+}
+
+export function slugOf(name) {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export function rowId(kind, name) {
+  return `${kind}-${slugOf(name)}`;
+}
+
+// Projects with rows in the matrix of this kind.
+function projectNames(rows, kind) {
+  return [
+    ...new Set(
+      matrixGroups(rows, kind).flatMap((group) =>
+        projectRows(rows, group.view).map(({ project }) => project)
+      )
+    )
+  ];
+}
+
 export function renderDashboard(root, feed) {
   const get = (selector) => root.querySelector(selector);
   const create = (tag, text, className) => {
@@ -419,14 +458,25 @@ export function renderDashboard(root, feed) {
     mark.setAttribute("aria-hidden", "true");
     return mark;
   };
+  // "<kind>:<name>" to the project's pinned repo, written in by the site build.
+  let repoLinks = {};
+  try {
+    repoLinks = JSON.parse(
+      root.ownerDocument.getElementById("project-repos")?.textContent.trim() || "{}"
+    );
+  } catch {}
   const runSelect = get("#run");
   const filter = get("#project");
   let runs = [];
   let run;
   let selectedRun;
+  // A run picked by number in the URL (?run=13), applied once the feed has it.
+  let linkedRun = new URL(root.ownerDocument.location.href).searchParams.get("run");
   // Per table: the column to sort by, as "<group index>:<reference>".
   const sorting = {};
   const open = new Set();
+  // The project row the URL hash points at, as "<kind>-<slug>", e.g. "suite-vueuse".
+  let target;
 
   function update(nextFeed) {
     renderExperiments(get("#experiments"), nextFeed.experiments, { create, link });
@@ -456,6 +506,11 @@ export function renderDashboard(root, feed) {
         )
       )
     );
+    const linked = linkedRun && runs.find(({ number }) => String(number) === linkedRun);
+    if (linked) {
+      selectedRun = String(linked.id);
+      linkedRun = undefined;
+    }
     if (selectedRun && runs.some(({ id }) => String(id) === selectedRun)) {
       runSelect.value = selectedRun;
     }
@@ -772,9 +827,12 @@ export function renderDashboard(root, feed) {
 
     const body = [];
     for (const name of names) {
-      const tr = create("tr", undefined, "project-row");
+      const id = rowId(kind, name);
+      const tr = create("tr", undefined, `project-row${id === target ? " is-target" : ""}`);
+      tr.id = id;
       const th = create("th", undefined, "sticky");
       th.scope = "row";
+      const title = create("span", undefined, "row-name");
       const toggle = create("button", name, "expand");
       toggle.type = "button";
       toggle.setAttribute("aria-expanded", String(open.has(`${kind}:${name}`)));
@@ -784,7 +842,27 @@ export function renderDashboard(root, feed) {
         else open.add(id);
         renderMatrix(kind);
       });
-      th.append(toggle);
+      const anchor = link("#", `#${id}`);
+      anchor.className = "permalink";
+      anchor.title = `Link to ${name}`;
+      anchor.setAttribute("aria-label", `Link to ${name}`);
+      anchor.addEventListener("click", () => {
+        const url = new URL(`#${id}`, root.ownerDocument.location.href).href;
+        root.ownerDocument.defaultView?.navigator.clipboard?.writeText(url).catch(() => {});
+      });
+      const links = create("span", undefined, "row-links");
+      title.append(toggle, links);
+      const repoUrl = repoLinks[`${kind}:${name}`];
+      if (repoUrl?.startsWith("https://github.com/")) {
+        const repoLink = link("", repoUrl);
+        repoLink.className = "row-repo";
+        repoLink.title = `${name} on GitHub, at the tested commit`;
+        repoLink.setAttribute("aria-label", repoLink.title);
+        repoLink.append(githubMark(root.ownerDocument));
+        links.append(repoLink);
+      }
+      links.append(anchor);
+      th.append(title);
       const first = groups.map((group) => group.projects.get(name)).find(Boolean);
       const own = groups.find((group) => !group.endToEnd && group.view !== "realm-matched");
       const pool = own?.projects.get(name)?.pool ?? first?.pool;
@@ -915,9 +993,30 @@ export function renderDashboard(root, feed) {
     selectedRun = runSelect.value;
     open.clear();
     renderRun();
+    // Keep the picked run in the URL so the page can be linked as shown.
+    const url = new URL(root.ownerDocument.location.href);
+    url.searchParams.set("run", String(run.number));
+    root.ownerDocument.defaultView?.history.replaceState(null, "", url);
   });
   filter.addEventListener("input", renderRows);
+
+  // Open, highlight and scroll to the project the hash names, if this run has it.
+  function followHash() {
+    const hash = decodeURIComponent(root.ownerDocument.location.hash.slice(1));
+    const match = /^(suite|browser)-(.+)$/.exec(hash);
+    if (!match || !run) return;
+    const [, kind, slug] = match;
+    const name = projectNames(run.rows, kind).find((name) => slugOf(name) === slug);
+    if (!name) return;
+    target = hash;
+    open.add(`${kind}:${name}`);
+    if (!name.toLowerCase().includes(filter.value.trim().toLowerCase())) filter.value = "";
+    renderRows();
+    root.ownerDocument.getElementById(hash)?.scrollIntoView({ block: "center" });
+  }
+  root.ownerDocument.defaultView?.addEventListener("hashchange", followHash);
   update(feed);
+  followHash();
   return update;
 }
 
