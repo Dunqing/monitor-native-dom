@@ -131,7 +131,10 @@ it, and the project pool for Jest suites and runs without the isolation-off base
 The harness adapts the upstream commands and applies the same exclusions to each side. The
 [benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
 happy-dom serialization (Lexical and Directus) or use `<select>` iteration that happy-dom lacks
-(Svelte). VueUse's timed browser comparison omits its IndexedDB and WebSocket
+(Svelte), and tests that fail in happy-dom or jsdom only with isolation off, the matched
+`realmPool` reference, because they depend on state from earlier files (GitButler and tldraw
+editor). TanStack Lit Query runs no isolation-off baseline: each file defines the same custom
+element class under its own tag name, which a shared registry rejects. VueUse's timed browser comparison omits its IndexedDB and WebSocket
 fake-timer files. These benchmark-only exclusions do not apply to standalone compatibility runs.
 Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
 Actions job passes.

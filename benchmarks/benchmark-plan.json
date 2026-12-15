@@ -23,7 +23,7 @@
     "tldraw-editor": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
     "vueuse": { "rounds": 5, "aaOwnCost": true },
     "gitbutler": { "rounds": 5, "aaOwnCost": true },
-    "tanstack-lit-query": { "rounds": 5, "aaOwnCost": true },
+    "tanstack-lit-query": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": false },
     "react-hook-form": { "rounds": 5, "aaOwnCost": true },
     "radix-ui": { "rounds": 5, "aaOwnCost": true },
     "tldraw-ui": { "aaOwnCost": true },
