@@ -80,3 +80,28 @@ describe("experiments", () => {
     expect(updateExperiments(retried, entry)).toBe(retried);
   });
 });
+
+it("states an experiment's change from the medians it shows", async () => {
+  const { experimentVerdict } = await import(
+    new URL("../dashboard/experiments.js", import.meta.url).href
+  );
+  // Per-round ratios can point the other way when memory is noisy; the chip must match the MBs.
+  const memory = {
+    ratio: { median: 1.054, min: 0.8, max: 1.16 },
+    aa: { median: 0.92, min: 0.79, max: 1.16 },
+    verdict: "within noise",
+    baseMB: 1412.6,
+    headMB: 1289.2
+  };
+  expect(experimentVerdict(memory, "memory").text).toBe("≈ −8.7%");
+  const wall = {
+    ratio: { median: 0.86, min: 0.84, max: 0.88 },
+    aa: { median: 1, min: 0.99, max: 1.01 },
+    verdict: "faster",
+    baseMs: 10_000,
+    headMs: 8_800
+  };
+  expect(experimentVerdict(wall, "wall").text).toBe("▲ 12% faster");
+  const { baseMs, headMs, ...old } = wall;
+  expect(experimentVerdict(old, "wall").text).toBe("▲ 14% faster");
+});
