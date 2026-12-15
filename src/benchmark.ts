@@ -273,6 +273,8 @@ export type BenchmarkPlan = {
   shard?: Shard;
   /** A merged plan: how many parts it combines. */
   shards?: number;
+  /** A merged plan whose parts ran on different machines: each part's environment, in order. */
+  partEnvironments?: string[];
 };
 
 // Flamegraphs need one profiled run per DOM of the project-pool comparison: the first round's.

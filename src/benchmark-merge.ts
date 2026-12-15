@@ -6,7 +6,10 @@
 // Each side's report of each round is merged across the parts (realworld-merge.ts): test counts
 // and wall times summed, peak memory the largest part's. Every side of a part ran on that part's
 // machine, so the summed times still compare the sides like for like. The plan must be the same
-// in every part. A report some part lacks is left out, so the summary marks that side missing.
+// in every part, except for its environment: GitHub runners differ in CPU model, so parts can
+// land on different machines. Such a merge records each part's environment, and its own
+// environment combines them, so its trend starts apart from runs on one kind of machine. A report some part lacks is left out, so the summary marks that side missing.
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -40,13 +43,31 @@ export function mergeParts(out: string, parts: string[]) {
       `benchmark-merge: expected parts 1..${count ?? "?"} once each, got ${indexes.join(", ")}`
     );
   }
-  const strip = ({ shard: _shard, ...rest }: BenchmarkPlan) => JSON.stringify(rest);
+  const strip = ({ shard: _shard, environment: _environment, ...rest }: BenchmarkPlan) =>
+    JSON.stringify(rest);
   if (new Set(partPlans.map(strip)).size !== 1) {
     throw new Error("benchmark-merge: the parts ran different plans");
   }
   mkdirSync(out, { recursive: true });
   const { shard: _shard, ...merged } = partPlans[0]!;
-  writeFileSync(join(out, plan!), JSON.stringify({ ...merged, shards: count }));
+  const byIndex = [...partPlans].sort((a, b) => a.shard!.index - b.shard!.index);
+  const environments = byIndex.map((part) => part.environment ?? "");
+  const mixed = new Set(environments).size > 1;
+  writeFileSync(
+    join(out, plan!),
+    JSON.stringify({
+      ...merged,
+      shards: count,
+      ...(mixed
+        ? {
+            environment: createHash("sha256")
+              .update(JSON.stringify([...new Set(environments)].sort()))
+              .digest("hex"),
+            partEnvironments: environments
+          }
+        : {})
+    })
+  );
 
   const reports = new Set(
     files.flatMap((set) => [...set]).filter((file) => file !== plan && file.startsWith(prefix))
@@ -63,6 +84,7 @@ export function mergeParts(out: string, parts: string[]) {
   return {
     suite: planFile.exec(plan!)![1]!,
     parts: count,
+    mixedEnvironments: mixed,
     merged: reports.size - left.length,
     left
   };
@@ -81,6 +103,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   );
   console.log(
     `${result.suite}: merged ${result.merged} reports from ${result.parts} parts` +
+      (result.mixedEnvironments ? "; the parts ran on different kinds of machine" : "") +
       (result.left.length ? `; left out (missing in some part): ${result.left.join(", ")}` : "")
   );
 }

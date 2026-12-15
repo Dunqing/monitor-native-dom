@@ -145,7 +145,7 @@ describe("benchmark", () => {
         suites.some((suite) => suite.name === name),
         name
       ).toBe(true);
-    expect(suitePlan(plan, "n8n")).toMatchObject({ rounds: 3, ownCostRuns: 0, shards: 12 });
+    expect(suitePlan(plan, "n8n")).toMatchObject({ rounds: 5, ownCostRuns: 0, shards: 12 });
   });
 });
 

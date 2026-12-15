@@ -69,6 +69,31 @@ describe("mergeParts", () => {
     expect(main.workload.count).toBe(20);
   });
 
+  it("merges parts that ran on different machines, recording each part's environment", () => {
+    const root = mkdtempSync(join(tmpdir(), "merge-"));
+    const withEnvironment = (index: number, environment: string) => ({
+      ...plan(index),
+      environment
+    });
+    const same = [1, 2].map((index) =>
+      part(join(root, "same"), index, { "suite-n8n-plan.json": withEnvironment(index, "a") })
+    );
+    expect(mergeParts(join(root, "same-out"), same).mixedEnvironments).toBe(false);
+    const sameOut = JSON.parse(readFileSync(join(root, "same-out", "suite-n8n-plan.json"), "utf8"));
+    expect(sameOut).toMatchObject({ environment: "a" });
+    expect(sameOut.partEnvironments).toBeUndefined();
+
+    const mixed = [2, 1].map((index) =>
+      part(join(root, "mixed"), index, {
+        "suite-n8n-plan.json": withEnvironment(index, index === 1 ? "a" : "b")
+      })
+    );
+    expect(mergeParts(join(root, "mixed-out"), mixed).mixedEnvironments).toBe(true);
+    const out = JSON.parse(readFileSync(join(root, "mixed-out", "suite-n8n-plan.json"), "utf8"));
+    expect(out.partEnvironments).toEqual(["a", "b"]);
+    expect(out.environment).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it("refuses parts that ran different plans or skip a part", () => {
     const root = mkdtempSync(join(tmpdir(), "merge-"));
     const one = part(root, 1, { "suite-n8n-plan.json": plan(1) });

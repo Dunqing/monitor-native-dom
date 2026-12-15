@@ -102,8 +102,11 @@ The largest suites run whole, split into parts: n8n in 12, Directus, Element Web
 in 2 (`shards` in `benchmarks/benchmark-plan.json`). Each part is a job that measures
 its share of the test files on every side, so each comparison stays on one machine; a merge job
 then combines the parts, summing wall times and test counts and keeping the largest part's peak
-memory, and publishes the project as one row. That leaves room for three rounds, a warmup and the
-isolation-off baseline. Split suites skip the CPU profiling passes, and paired runs don't take them.
+memory, and publishes the project as one row. Directus, Element Web and Mattermost run three
+rounds and a warmup; n8n's parts are short enough for five. Parts can land on runners with
+different CPUs: the merge then records each part's machine, and the project's trend starts apart
+from runs on one kind of machine. Split suites skip the CPU profiling passes, and paired runs don't
+take them.
 
 For native-dom `main` runs from monitor `main`, each project publishes to the dashboard when its
 job finishes. The page refreshes about once a minute during an active run; earlier runs remain
