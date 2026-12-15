@@ -209,6 +209,8 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: profiles-${{ fromJSON(inputs.entry).id }}
+          # A re-run job uploads under the same name.
+          overwrite: true
           path: profiles/
           if-no-files-found: ignore
           retention-days: 7
