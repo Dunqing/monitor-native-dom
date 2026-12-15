@@ -89,6 +89,16 @@ nav,
   color: var(--ink);
   text-decoration: none;
 }
+/* Center header text by its capitals, not its line box, so text of different sizes and
+   the icons share one center line. */
+@supports (text-box: trim-both cap alphabetic) {
+  .brand,
+  .mast-path,
+  .mast-page,
+  nav a {
+    text-box: trim-both cap alphabetic;
+  }
+}
 .mast-path {
   color: var(--axis);
   font-size: 20px;
@@ -107,9 +117,6 @@ nav {
 nav .repo-link {
   display: inline-flex;
   align-items: center;
-  /* Text ink sits high in its line box; lift the icon to the same optical center. */
-  position: relative;
-  top: -1.5px;
 }
 nav a {
   text-decoration: none;
