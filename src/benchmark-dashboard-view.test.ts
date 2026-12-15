@@ -129,20 +129,6 @@ it("summarizes only comparable pairs in the headline", () => {
   expect(typicalText(1.02, "peakPssMB")).toBe("typically about even (1.02×)");
 });
 
-it("fits the speedup chart's log scale to the comparable ratios", async () => {
-  const { ratioScale } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
-  const scale = ratioScale([1.2, 1.5, 2.19]);
-  expect(scale.low).toBeLessThan(0.8);
-  expect(scale.high).toBeGreaterThan(2.19);
-  expect(scale.ticks).toContain(1);
-  expect(scale.position(1.5) - scale.position(1.2)).toBeGreaterThan(10);
-  // Reciprocals sit the same distance from parity, and off-scale values are clamped.
-  const even = ratioScale([0.5, 2]);
-  expect(even.position(2) - even.position(1)).toBeCloseTo(even.position(1) - even.position(0.5));
-  expect(scale.position(800)).toBe(100);
-  expect(ratioScale([1.2, 1.5, 2.19], 18).ticks.length).toBeLessThan(scale.ticks.length);
-});
-
 it("uses the feed's A/A tie and indicative flags when present", () => {
   const base = rows[0];
   // 1.29× but inside a wide A/A band: a tie, not a win.
@@ -212,4 +198,28 @@ it("links a project's CPU profiles only from its own run's downloads", async () 
     projects: [{ ...run.projects[0], profiles: "https://example.com/x" }]
   };
   expect(profilesLink(elsewhere, { project: "svelte" }, "main")).toBeUndefined();
+});
+
+it("lays every comparison out as column groups, preferring the matched realmPool baseline", async () => {
+  const { matrixGroups, cellStep } = await import(
+    new URL("../dashboard/dashboard.js", import.meta.url).href
+  );
+  const e2e = { ...rows[0], group: "realm", pool: "realmPool" };
+  const titles = (groups: { title: string; endToEnd: boolean }[]) =>
+    groups.map(({ title, endToEnd }) => `${title}${endToEnd ? " (e2e)" : ""}`);
+  expect(titles(matrixGroups([...rows, e2e], "suite"))).toEqual([
+    "Wall time",
+    "Peak memory",
+    "DOM + setup",
+    "realmPool wall time (e2e)"
+  ]);
+  const matched = { ...rows[0], group: "realm-matched", pool: "realmPool" };
+  expect(titles(matrixGroups([...rows, e2e, matched], "suite"))[3]).toBe("realmPool wall time");
+  expect(titles(matrixGroups(rows, "browser"))).toEqual([
+    "Wall time",
+    "Peak memory",
+    "realmPool wall time (e2e)",
+    "realmPool memory (e2e)"
+  ]);
+  expect([1.1, 1 / 1.3, 1.6, 2.5, 1 / 4].map(cellStep)).toEqual([1, 2, 3, 4, 5]);
 });

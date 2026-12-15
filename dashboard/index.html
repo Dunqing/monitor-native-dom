@@ -65,72 +65,95 @@
           <summary>Pending, failed, or missing project results</summary>
           <p id="missing-projects"></p>
         </details>
-        <div class="toolbar">
-          <fieldset class="metrics">
-            <legend class="sr-only">Measurement</legend>
-            <label
-              ><input type="radio" name="metric" value="wallMs" checked /><span
-                >Wall time</span
-              ></label
-            >
-            <label
-              ><input type="radio" name="metric" value="peakPssMB" /><span>Peak memory</span></label
-            >
-            <label
-              ><input type="radio" name="metric" value="ownCostMs" /><span>DOM + setup</span></label
-            >
-          </fieldset>
-          <div class="controls">
-            <label
-              ><span class="sr-only">Comparison</span
-              ><select id="group"></select></label
-            ><label class="search"
-              ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                <g fill="none" stroke="currentColor" stroke-width="1.5">
-                  <circle cx="6.7" cy="6.7" r="4.5" />
-                  <path d="m10 10 3.8 3.8" />
-                </g></svg
-              ><span class="sr-only">Filter projects</span
-              ><input id="project" type="search" placeholder="Find project…"
-            /></label>
+        <section id="scorecard" aria-labelledby="scorecard-title">
+          <div class="section-head">
+            <h2 id="scorecard-title">Scorecard</h2>
+            <p>How many comparable projects native-dom wins, and the typical (median) ratio.</p>
           </div>
+          <div class="scroller">
+            <table class="scores">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p id="scorecard-note" class="note-e2e" hidden></p>
+        </section>
+        <div class="toolbar">
+          <ul class="legend" aria-label="How to read a cell">
+            <li>
+              <span class="chip-key is-win step-3">▲ 1.5×</span> native-dom faster / uses less
+            </li>
+            <li>
+              <span class="chip-key is-loss step-3">▼ 1.5×</span> native-dom slower / uses more
+            </li>
+            <li><span class="chip-key is-even">≈ 1.02×</span> even or within A/A noise</li>
+            <li><span class="chip-key is-invalid">n/c</span> not comparable</li>
+            <li><span class="chip-key">~</span> single reading</li>
+          </ul>
+          <label class="search"
+            ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="1.5">
+                <circle cx="6.7" cy="6.7" r="4.5" />
+                <path d="m10 10 3.8 3.8" />
+              </g></svg
+            ><span class="sr-only">Filter projects</span
+            ><input id="project" type="search" placeholder="Find project…"
+          /></label>
         </div>
-        <section id="summary" class="summary" aria-label="Headline" aria-live="polite"></section>
-        <p id="method"></p>
-        <figure
-          id="chart"
-          class="chart"
-          aria-label="native-dom speedup per project"
-          hidden
-        ></figure>
-        <div class="scroller" tabindex="0" role="region" aria-label="Comparison table">
-          <table>
-            <caption class="sr-only">
-              Benchmark comparisons, one row per project
-            </caption>
-            <thead>
-              <tr></tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <p id="no-rows" role="status" hidden>No comparisons match this filter.</p>
+        <section id="suite-matrix" aria-labelledby="suite-title">
+          <div class="section-head">
+            <h2 id="suite-title">Library suites and applications</h2>
+            <p>
+              Each cell is the reference ÷ native-dom. Click a column to sort, a project for its raw
+              numbers, and hover a cell for both values.
+            </p>
+          </div>
+          <div
+            class="scroller matrix-scroller"
+            tabindex="0"
+            role="region"
+            aria-label="Suite comparisons"
+          >
+            <table class="matrix">
+              <caption class="sr-only">
+                Library suites: native-dom against happy-dom and jsdom, every metric
+              </caption>
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+        <section id="browser-matrix" aria-labelledby="browser-title">
+          <div class="section-head">
+            <h2 id="browser-title">Browser projects</h2>
+            <p>native-dom's simulated browser against the project's real Chromium run.</p>
+          </div>
+          <div
+            class="scroller matrix-scroller"
+            tabindex="0"
+            role="region"
+            aria-label="Browser comparisons"
+          >
+            <table class="matrix">
+              <caption class="sr-only">
+                Browser projects: native-dom against Chromium, every metric
+              </caption>
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </section>
+        <p id="no-rows" role="status" hidden>No projects match this filter.</p>
         <p class="notes">
-          Each reference cell says how that DOM did against native-dom:
-          <span class="key is-win">green</span> means native-dom used less,
-          <span class="key is-loss">red</span> means it used more. A ratio inside the job's A/A
-          noise (two installs of the same native-dom build) is a tie. Where a job has no A/A
-          estimate, and for DOM + setup, differences under 5%, and wall times whose fastest–slowest
-          rounds overlap, count as even. Indicative rows (~) are a single reading: one timed round,
-          or no A/A estimate. The headline medians include only comparable pairs. A pair is
-          <span class="key is-invalid">not comparable</span> when either side failed, or the two
-          sides ran different tests; its values stay visible but it is left out of the headline.
-          End-to-end realmPool rows include the pool's own speedup and get no headline. Every side
-          leaves out the same known failures; hover "left out on every side" for the breakdown. The
-          chart plots reference ÷ native-dom on a log scale, so a bar to the right of 1× favors
-          native-dom. The grey band is the ±5% even zone; striped bars are not comparable, and are
-          clipped at the edge when off the scale. Changes vs. an earlier run are shown only for
-          matching benchmarks outside both runs’ A/A noise. They are not regression verdicts.
+          A ratio inside the job's A/A noise (two installs of the same native-dom build) is a tie.
+          Where a job has no A/A estimate, and for DOM + setup, differences under 5%, and wall times
+          whose fastest–slowest rounds overlap, count as even. Darker cells mean a bigger difference
+          (1.25×, 1.5×, 2×, 3×). A pair is not comparable when either side failed, or the two sides
+          ran different tests; the scorecard leaves it out, and its reason is in the cell's tooltip
+          and the project's details. realmPool columns use the matched baseline (happy-dom and jsdom
+          with isolation off) when the run has one; otherwise they are end-to-end and include
+          realmPool's own speedup. DOM + setup is environment setup plus DOM CPU time, not total
+          runner CPU. Changes vs. an earlier run are not regression verdicts.
         </p>
       </section>
       <details class="directory" open>
