@@ -115,7 +115,7 @@ describe("day-to-day change", () => {
     );
   });
 
-  it("follows realmPool, the default pool, where a suite has it, and the project pool otherwise", () => {
+  it("follows the project pool, the DOM comparison, even where a suite has realmPool rows", () => {
     const realm = (r: ReturnType<typeof row>) => ({
       ...r,
       group: "realm-matched",
@@ -133,28 +133,29 @@ describe("day-to-day change", () => {
       nativeCommit: "b",
       rows: [row("jsdom", 100, 200), realm(row("jsdom", 57.5, 200)), jest(row("jsdom", 115, 200))]
     };
-    expect(leadGroup(after.rows, "suite", "query")).toBe("realm-matched");
+    expect(leadGroup(after.rows, "suite", "query")).toBe("main");
     expect(leadGroup(after.rows, "suite", "mantine")).toBe("main");
-    expect(leadGroup(after.rows, "browser", "query")).toBe("browser");
-    // Browser projects lead with realmPool too: Chromium has no realmPool baseline.
+    expect(leadGroup(after.rows, "browser", "query")).toBe("browser-realm");
+    // Browser projects follow the project pool too, and realmPool only without it.
     const browser = (r: ReturnType<typeof row>, pool: string) => ({ ...r, group: "browser", pool });
     const browserRows = [
       browser(row("chromium", 50, 100), "realmPool"),
       browser(row("chromium", 100, 100), "threads")
     ];
-    expect(leadGroup(browserRows, "browser", "query")).toBe("browser-realm");
+    expect(leadGroup(browserRows, "browser", "query")).toBe("browser");
+    expect(leadGroup(browserRows.slice(0, 1), "browser", "query")).toBe("browser-realm");
     const changes = runChanges(after, before, "suite");
     expect(
       changes.map(({ project, group }: { project: string; group: string }) => [project, group])
     ).toEqual([
       ["mantine", "main"],
-      ["query", "realm-matched"]
+      ["query", "main"]
     ]);
     expect(
       changes.map((change: { metrics: { wallMs: { kind: string } } }) => change.metrics.wallMs.kind)
-    ).toEqual(["slower", "slower"]);
-    // The sparkline follows the same rows: realmPool's ratio, 200 / 57.5.
+    ).toEqual(["slower", "same"]);
+    // The sparkline follows the same rows: the project pool's ratio, 200 / 100.
     const points = series([after, before], "suite", "query", "jsdom", "wallMs");
-    expect(points.at(-1).ratio).toBeCloseTo(200 / 57.5);
+    expect(points.at(-1).ratio).toBeCloseTo(200 / 100);
   });
 });

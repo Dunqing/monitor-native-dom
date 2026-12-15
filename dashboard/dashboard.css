@@ -534,11 +534,27 @@ tbody th {
   display: grid;
   gap: 16px;
 }
-.score-pool {
+.score-pool-head {
   margin: 0 0 8px;
+}
+.score-pool {
+  margin: 0;
   font-size: 13px;
   font-weight: 620;
   color: var(--ink);
+}
+.score-blurb {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 70ch;
+}
+.summary {
+  margin: 16px 0 4px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  max-width: 80ch;
 }
 /* Same column width in every pool's row, even one with a single card. */
 .score-row {

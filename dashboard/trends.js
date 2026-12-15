@@ -17,23 +17,23 @@ export const changeWords = {
 const positive = (value) => Number.isFinite(value) && value > 0;
 
 /**
- * The comparison a project's trend follows. realmPool is native-dom's default pool, so a suite
- * follows its like-for-like realmPool rows when the run has them, and otherwise the project pool
- * (Jest suites have no realmPool). Browser projects follow realmPool too: Chromium can't run on
- * it, so its end-to-end rows are the only realmPool comparison they will ever have.
+ * The comparison a project's trend follows: the project pool, the DOM comparison every project
+ * has (Jest suites have no realmPool, and the isolation-off baseline is opt-in), and the first
+ * column group of its table. A project without project-pool rows follows realmPool end-to-end.
  */
 export function leadGroup(rows, kind, project) {
   const has = (inView) => rows.some((row) => inView(row) && row.project === project);
-  if (kind === "browser") return has(viewOf(kind, "browser-realm")) ? "browser-realm" : "browser";
-  return has(viewOf(kind, "realm-matched")) ? "realm-matched" : "main";
+  if (kind === "browser") return has(viewOf(kind, "browser")) ? "browser" : "browser-realm";
+  return has(viewOf(kind, "main")) ? "main" : "realm";
 }
 
 /** How the changes table names the comparison a project follows. */
 export const poolNames = {
-  "realm-matched": "realmPool (default)",
   main: "Project pool",
-  "browser-realm": "Browser · realmPool (default)",
-  browser: "Browser · project pool"
+  realm: "realmPool vs project pool",
+  "realm-matched": "realmPool vs isolation off",
+  browser: "Browser · project pool",
+  "browser-realm": "Browser · realmPool vs project pool"
 };
 
 /** Rows of one comparison group. */
@@ -323,7 +323,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       create(
         "p",
         count("nc") === all.length
-          ? "Nothing to compare: the previous run used a different setup."
+          ? "Nothing to compare: the previous run measured differently (other sides, rounds, runner CPU or project revision), so its numbers would not line up."
           : "No project moved beyond its noise.",
         "changes-empty"
       )

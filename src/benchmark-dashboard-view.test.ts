@@ -200,34 +200,33 @@ it("links a project's CPU profiles only from its own run's downloads", async () 
   expect(profilesLink(elsewhere, { project: "svelte" }, "main")).toBeUndefined();
 });
 
-it("leads with realmPool's matched baseline when some project has it, and always keeps the end-to-end column", async () => {
+it("leads with the project pool, then realmPool end-to-end, then the isolation-off diagnostic", async () => {
   const { matrixGroups, cellStep } = await import(
     new URL("../dashboard/dashboard.js", import.meta.url).href
   );
   const e2e = { ...rows[0], group: "realm", pool: "realmPool" };
-  const titles = (groups: { title: string; endToEnd: boolean }[]) =>
-    groups.map(({ title, endToEnd }) => `${title}${endToEnd ? " (e2e)" : ""}`);
-  // End-to-end rows include realmPool's own speedup, so they never lead.
+  const titles = (groups: { title: string; note?: string }[]) =>
+    groups.map(({ title, note }) => `${title}${note ? ` (${note})` : ""}`);
   expect(titles(matrixGroups([...rows, e2e], "suite"))).toEqual([
     "Project pool · wall time",
     "Project pool · memory",
     "Project pool · DOM + setup",
-    "realmPool (default) · wall time (e2e)"
+    "realmPool vs project pool · wall time (end-to-end)"
   ]);
   const matched = { ...rows[0], group: "realm-matched", pool: "realmPool" };
   expect(titles(matrixGroups([...rows, e2e, matched], "suite"))).toEqual([
-    "realmPool (default) · wall time",
-    "realmPool (default) · memory",
     "Project pool · wall time",
     "Project pool · memory",
     "Project pool · DOM + setup",
-    "realmPool (default) · wall time (e2e)"
+    "realmPool vs project pool · wall time (end-to-end)",
+    "realmPool vs isolation off · wall time (diagnostic)",
+    "realmPool vs isolation off · memory (diagnostic)"
   ]);
   expect(titles(matrixGroups(rows, "browser"))).toEqual([
-    "realmPool (default) · wall time (e2e)",
-    "realmPool (default) · memory (e2e)",
     "Project pool · wall time",
-    "Project pool · memory"
+    "Project pool · memory",
+    "realmPool vs project pool · wall time (end-to-end)",
+    "realmPool vs project pool · memory (end-to-end)"
   ]);
   expect([1.1, 1 / 1.3, 1.6, 2.5, 1 / 4].map(cellStep)).toEqual([1, 2, 3, 4, 5]);
 });

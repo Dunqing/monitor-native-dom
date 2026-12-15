@@ -420,10 +420,11 @@ describe("benchmark-summary", () => {
     expect(combined).toContain("## Benchmarks");
     expect(combined).toContain("preact (realmPool, end-to-end) | chromium");
     const [overview, details] = report.split("<details>");
-    // realmPool, native-dom's default pool, leads.
-    expect(overview).toContain("### realmPool (default) vs references with isolation off");
-    expect(overview).toContain("1.00 s | 4.00 s | 4.00x | OK");
-    expect(report).toContain("2.00 s | 4.00 s | 2.00x | OK");
+    // The project pool, the DOM comparison, leads; the isolation-off diagnostic follows.
+    expect(overview).toContain("### Project pool (every DOM on the project's pool)");
+    expect(overview).toContain("2.00 s | 4.00 s | 2.00x | OK");
+    expect(report).toContain("### realmPool vs isolation off (diagnostic)");
+    expect(report).toContain("1.00 s | 4.00 s | 4.00x | OK");
     expect(overview).not.toContain("Peak PSS");
     expect(details).toContain("Peak PSS");
     for (const line of report.split("\n").filter((line) => line.startsWith("| "))) {
@@ -661,7 +662,7 @@ describe("benchmark-summary", () => {
     const [main, matched, realm] = ["main", "realm-matched", "realm"].map((group) =>
       all.find((row) => row.group === group)!
     );
-    expect(all[0].group).toBe("realm-matched");
+    expect(all[0].group).toBe("main");
     expect(main).toMatchObject({
       group: "main",
       baseline: "project pool",

@@ -7,38 +7,43 @@ const source =
   "https://raw.githubusercontent.com/Dunqing/monitor-native-dom/benchmark-data/results.json";
 // Browser rows mix two native-dom pools against one Chromium run, so each pool gets its own view
 // and every table row stays one project.
-// realmPool is native-dom's default pool, so its like-for-like comparison leads.
+// Each view is named by where each side runs. The project pool, the same pool for every DOM, is
+// the DOM comparison and leads; realmPool is native-dom's own pool, compared end-to-end against
+// the others on the project's pool, and, for opted-in projects, against them with isolation off.
 const views = {
-  "realm-matched": {
-    group: "realm-matched",
-    label: "realmPool (default)",
-    description:
-      "native-dom on realmPool; happy-dom and jsdom with Vitest isolation off, on the same job."
-  },
   main: {
     group: "main",
     label: "Project pool",
-    description: "Every DOM on the project's own pool, or Jest."
+    description: "Every DOM on the project's own pool and settings, or Jest: a DOM comparison."
   },
   realm: {
     group: "realm",
-    label: "realmPool (default) · end-to-end",
+    label: "realmPool vs project pool",
+    note: "end-to-end",
     endToEnd: true,
     description:
-      "native-dom on realmPool; happy-dom and jsdom on the project's pool. Includes realmPool's own speedup, so not a DOM comparison."
+      "native-dom on realmPool, its own pool; happy-dom and jsdom on the project's pool. What switching to native-dom gets you, including realmPool's own speedup, so not a DOM comparison."
+  },
+  "realm-matched": {
+    group: "realm-matched",
+    label: "realmPool vs isolation off",
+    note: "diagnostic",
+    description:
+      "native-dom on realmPool; happy-dom and jsdom with Vitest isolation off, which shares one environment between files and breaks most suites. Shows what realmPool's per-file isolation still costs. Only projects that opt in."
   },
   browser: {
     group: "browser",
-    label: "Browser mode · project pool",
+    label: "Project pool",
     description: "native-dom's browser mode against Chromium, both on the project's pool.",
     pool: (pool) => pool !== "realmPool"
   },
   "browser-realm": {
     group: "browser",
-    label: "Browser mode · realmPool (default) · end-to-end",
+    label: "realmPool vs project pool",
+    note: "end-to-end",
     endToEnd: true,
     description:
-      "native-dom's browser mode on realmPool against Chromium on the project's pool. Includes realmPool's own speedup.",
+      "native-dom's browser mode on realmPool, its own pool, against Chromium on the project's pool. Includes realmPool's own speedup.",
     pool: (pool) => pool === "realmPool"
   },
   vm: {
@@ -378,36 +383,40 @@ export function orderedRuns(runs, now = Date.now()) {
 
 /**
  * Every comparison on one page. Each table column group is one comparison and metric; its
- * sub-columns are the references. The isolation-off baseline is opt-in per project, so the
- * matched realmPool columns cover only those projects; the end-to-end realmPool column, labelled
- * as such, follows the project pool so every project has a realmPool comparison.
+ * sub-columns are the references. The project pool, a DOM comparison, leads; realmPool against
+ * the project pool (end-to-end) follows for every project; realmPool against isolation off, a
+ * diagnostic only opted-in projects have, comes last.
  */
 export function matrixGroups(rows, kind) {
   const has = (view) => projectRows(rows, view).length > 0;
   const group = (view, metric, title, extra = {}) =>
-    has(view) ? [{ view, metric, title, endToEnd: Boolean(views[view].endToEnd), ...extra }] : [];
+    has(view)
+      ? [
+          {
+            view,
+            metric,
+            title,
+            endToEnd: Boolean(views[view].endToEnd),
+            note: views[view].note,
+            ...extra
+          }
+        ]
+      : [];
   if (kind === "browser")
     return [
-      // Chromium can't run on realmPool, so its end-to-end rows lead, as realmPool does above.
-      ...group("browser-realm", "wallMs", "realmPool (default) · wall time"),
-      ...group("browser-realm", "peakPssMB", "realmPool (default) · memory"),
       ...group("browser", "wallMs", "Project pool · wall time"),
-      ...group("browser", "peakPssMB", "Project pool · memory")
+      ...group("browser", "peakPssMB", "Project pool · memory"),
+      ...group("browser-realm", "wallMs", "realmPool vs project pool · wall time"),
+      ...group("browser-realm", "peakPssMB", "realmPool vs project pool · memory")
     ];
-  // realmPool leads when the run has its like-for-like baseline. End-to-end rows include the
-  // pool's own speedup, so without that baseline the project pool leads and realmPool follows.
-  const pool = [
+  return [
     ...group("main", "wallMs", "Project pool · wall time"),
     ...group("main", "peakPssMB", "Project pool · memory"),
-    ...group("main", "ownCostMs", "Project pool · DOM + setup")
-  ];
-  const vm = group("vm", "wallMs", "vmForks · wall time");
-  return [
-    ...group("realm-matched", "wallMs", "realmPool (default) · wall time"),
-    ...group("realm-matched", "peakPssMB", "realmPool (default) · memory"),
-    ...pool,
-    ...group("realm", "wallMs", "realmPool (default) · wall time"),
-    ...vm
+    ...group("main", "ownCostMs", "Project pool · DOM + setup"),
+    ...group("realm", "wallMs", "realmPool vs project pool · wall time"),
+    ...group("realm-matched", "wallMs", "realmPool vs isolation off · wall time"),
+    ...group("realm-matched", "peakPssMB", "realmPool vs isolation off · memory"),
+    ...group("vm", "wallMs", "vmForks · wall time")
   ];
 }
 
@@ -566,63 +575,98 @@ export function renderDashboard(root, feed) {
     return item;
   }
 
+  // One row of cards per comparison, in the matrix's order: the DOM comparison first.
+  const scoreGroups = [
+    ["Project pool", "main", ["happy-dom", "jsdom"]],
+    ["Project pool", "browser", ["chromium"]],
+    ["realmPool vs project pool", "realm", ["happy-dom", "jsdom"]],
+    ["realmPool vs project pool", "browser-realm", ["chromium"]],
+    ["realmPool vs isolation off", "realm-matched", ["happy-dom", "jsdom"]],
+    ["vmForks", "vm", ["happy-dom", "jsdom"]]
+  ];
+  const scoreBlurbs = {
+    "Project pool": "Every DOM on the project's own pool and settings: the DOM comparison.",
+    "realmPool vs project pool":
+      "native-dom on realmPool, its own pool; the others on the project's pool. End-to-end: what switching gets you, including realmPool's own speedup.",
+    "realmPool vs isolation off":
+      "Diagnostic, opted-in projects only: the others with Vitest isolation off, sharing one environment between files, which breaks most suites. Shows what realmPool's per-file isolation still costs.",
+    vmForks: "Every DOM on Vitest's vmForks pool."
+  };
+
+  /** Plain sentences on the DOM comparison and on switching, for the top of the page. */
+  function summaryText() {
+    const phrases = (view) =>
+      ["happy-dom", "jsdom"].flatMap((reference, index) => {
+        const counts = headline(projectRows(run.rows, view), reference, "wallMs");
+        if (!counts.comparable) return [];
+        return [
+          `${index ? "" : "faster than "}${referenceLabel(reference)} on ${counts.win} of ${counts.comparable}${index ? "" : " comparable projects"} (${typicalText(counts.typical, "wallMs")})`
+        ];
+      });
+    const sentence = (lead, view, tail) => {
+      const parts = phrases(view);
+      if (!parts.length) return [];
+      if (parts.length === 2 && !parts[1].startsWith("faster"))
+        parts[1] = `faster than ${parts[1]}`;
+      return [`${lead} ${parts.join(", and ")}${tail}.`];
+    };
+    return [
+      ...sentence("With every DOM on the project's own pool, native-dom is", "main", ""),
+      ...sentence(
+        "With native-dom on realmPool, its own pool, and the others on the project's pool, it is",
+        "realm",
+        ""
+      )
+    ].join(" ");
+  }
+
   function renderScorecard() {
-    const lines = [
-      ["realmPool (default)", "realm-matched", "happy-dom"],
-      ["realmPool (default)", "realm-matched", "jsdom"],
-      ["realmPool (default)", "realm", "happy-dom"],
-      ["realmPool (default)", "realm", "jsdom"],
-      ["realmPool (default)", "browser-realm", "chromium"],
-      ["Project pool", "main", "happy-dom"],
-      ["Project pool", "main", "jsdom"],
-      ["Project pool", "browser", "chromium"],
-      ["vmForks", "vm", "happy-dom"],
-      ["vmForks", "vm", "jsdom"]
-    ].filter(([, view, reference]) =>
-      projectRows(run.rows, view).some((project) => project.pairs[reference])
+    const lines = scoreGroups.flatMap(([pool, view, references]) =>
+      references
+        .filter((reference) =>
+          projectRows(run.rows, view).some((project) => project.pairs[reference])
+        )
+        .map((reference) => [pool, view, reference])
     );
-    const card = (view, reference) => {
+    const card = (pool, view, reference) => {
       const card = create("article", undefined, "score-card");
       const head = create("header");
       const title = create("h4");
       title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
+      title.setAttribute("aria-label", `${pool}: vs ${referenceLabel(reference)}`);
       head.append(title);
-      const tagText = views[view].endToEnd
-        ? "end-to-end"
-        : view === "realm-matched" && "isolation off";
-      // The pool can have two cards per reference; the heading names which comparison it is.
-      title.setAttribute(
-        "aria-label",
-        `vs ${referenceLabel(reference)}${tagText ? `, ${tagText}` : ""}`
-      );
-      if (tagText) {
-        const tag = create("span", tagText, "score-tag");
-        tag.title = views[view].description;
-        head.append(tag);
-      }
       const metrics = create("div", undefined, "score-metrics");
       metrics.append(
         ...["wallMs", "peakPssMB"].map((metric) => scoreItem(view, reference, metric))
       );
-      card.append(head, metrics, scoreItem(view, reference, "ownCostMs"));
-      card.lastChild.classList.add("score-minor");
+      card.append(head, metrics);
+      const own = scoreItem(view, reference, "ownCostMs");
+      if (!own.classList.contains("is-empty")) {
+        own.classList.add("score-minor");
+        card.append(own);
+      }
       return card;
     };
     const names = [...new Set(lines.map(([pool]) => pool))];
-    // One row of cards per pool, under the pool's name.
     const pools = names.map((pool) => {
       const group = create("section", undefined, "score-group");
       const row = create("div", undefined, "score-row");
       row.append(
         ...lines
           .filter(([name]) => name === pool)
-          .map(([, view, reference]) => card(view, reference))
+          .map(([, view, reference]) => card(pool, view, reference))
       );
-      group.append(create("h3", pool, "score-pool"), row);
+      const head = create("div", undefined, "score-pool-head");
+      head.append(create("h3", pool, "score-pool"));
+      if (scoreBlurbs[pool]) head.append(create("p", scoreBlurbs[pool], "score-blurb"));
+      group.append(head, row);
       return group;
     });
     get("#scorecard .score-grid").replaceChildren(...pools);
     get("#scorecard").hidden = !lines.length;
+    const summary = summaryText();
+    get("#summary").textContent = summary;
+    get("#summary").hidden = !summary;
   }
 
   function cell(pair, group, reference, project) {
@@ -637,7 +681,7 @@ export function renderDashboard(root, feed) {
     td.classList.add(`is-${result.kind}`);
     const native = format(pair.native?.[metric], metric);
     const other = format(pair.other?.[metric], metric);
-    const lines = [`${project.project} · ${group.title}${group.endToEnd ? " (end-to-end)" : ""}`];
+    const lines = [`${project.project} · ${group.title}${group.note ? ` (${group.note})` : ""}`];
     lines.push(`native-dom ${native} · ${referenceLabel(reference)} ${other}`);
     if (result.kind === "invalid") {
       td.append(create("span", "n/c", "chip"));
@@ -668,7 +712,7 @@ export function renderDashboard(root, feed) {
       const entry = group.projects.get(project.project);
       if (!entry) continue;
       const box = create("div", undefined, "detail");
-      box.append(create("h3", `${group.title}${group.endToEnd ? " · end-to-end" : ""}`));
+      box.append(create("h3", `${group.title}${group.note ? ` · ${group.note}` : ""}`));
       const values = [["native-dom", entry.native]].concat(
         group.references.map((reference) => [reference, entry.pairs[reference]?.other])
       );
@@ -796,15 +840,12 @@ export function renderDashboard(root, feed) {
     groups.forEach((group) => {
       // "Pool · metric" titles put the metric on a second line to keep the columns narrow.
       const [pool, metric] = group.title.split(" · ");
-      const th = create("th", pool, `group${group.endToEnd ? " is-e2e" : ""}`);
+      const th = create("th", pool, `group${group.note ? " is-e2e" : ""}`);
       if (metric) th.append(create("span", metric, "metric"));
       th.colSpan = group.references.length;
       th.scope = "colgroup";
-      if (group.endToEnd) {
-        th.append(create("span", "end-to-end", "secondary"));
-        th.title =
-          "native-dom on realmPool against references on the project's pool: includes realmPool's own speedup.";
-      }
+      if (group.note) th.append(create("span", group.note, "secondary"));
+      th.title = views[group.view].description;
       top.append(th);
     });
     for (const { group, index, reference } of columns) {
@@ -818,7 +859,7 @@ export function renderDashboard(root, feed) {
       const button = create("button", undefined, "sort");
       button.type = "button";
       button.append(swatch(reference), referenceLabel(reference));
-      button.title = `Sort by ${group.title}${group.endToEnd ? " (end-to-end)" : ""} vs ${referenceLabel(reference)}`;
+      button.title = `Sort by ${group.title}${group.note ? ` (${group.note})` : ""} vs ${referenceLabel(reference)}`;
       button.addEventListener("click", () => {
         sorting[kind] = key;
         renderMatrix(kind);
@@ -955,8 +996,8 @@ export function renderDashboard(root, feed) {
       : run.projects.length;
     const failed = run.projects.filter(({ status }) => status === "failure").length;
     const progress = run.inProgress
-      ? `${finished} of ${run.projects.length} finished`
-      : `${got} / ${run.projects.length} reported`;
+      ? `${finished} of ${run.projects.length} projects finished`
+      : `${got} of ${run.projects.length} projects reported`;
     const revision = encodeURIComponent(run.nativeCommit);
     get("#coverage").replaceChildren(
       `${progress}${failed ? ` · ${failed} failed` : ""} · native-dom `,
@@ -991,8 +1032,14 @@ export function renderDashboard(root, feed) {
         kind === "browser" ? `${name} (browser)` : name
       ]);
     }
-    get("#missing summary").textContent =
-      `${details.length} ${details.length === 1 ? "project" : "projects"} failed or missing`;
+    const noResults = details.length - failed;
+    get("#missing summary").textContent = [
+      failed && `${failed} failed`,
+      noResults &&
+        `${noResults} ${run.inProgress ? "pending or with no results" : "with no results"}`
+    ]
+      .filter(Boolean)
+      .join(", ");
     get("#missing-projects").replaceChildren(
       ...[...buckets].map(([label, names]) => {
         const line = create("li");

@@ -124,7 +124,7 @@ function card(experiment, { create, link }) {
       name.rowSpan = rows.filter(({ project }) => project === row.project).length;
       tr.append(name);
     }
-    tr.append(create("td", row.pool === "realm" ? "realmPool (default)" : "Project pool"));
+    tr.append(create("td", row.pool === "realm" ? "realmPool" : "Project pool"));
     for (const [metric, from, to] of [
       ["wall", seconds(row.wall?.baseMs), seconds(row.wall?.headMs)],
       ["memory", megabytes(row.memory?.baseMB), megabytes(row.memory?.headMB)]

@@ -395,12 +395,13 @@ function issues(native: Measure | undefined, other: Measure | undefined, samePoo
   return [...reasons];
 }
 
-// realmPool is native-dom's default pool, so its like-for-like comparison comes first.
+// The project pool, the DOM comparison, comes first; then realmPool, native-dom's own pool,
+// end-to-end against the project pool; then the opt-in isolation-off diagnostic.
 export const comparisonGroups = [
-  ["realm-matched", "realmPool (default) vs references with isolation off"],
-  ["main", "Project pool"],
+  ["main", "Project pool (every DOM on the project's pool)"],
+  ["realm", "realmPool vs project pool (end-to-end, not a DOM comparison)"],
+  ["realm-matched", "realmPool vs isolation off (diagnostic)"],
   ["vm", "Matched vmForks"],
-  ["realm", "End-to-end: realmPool (default) vs project pool (not a DOM comparison)"],
   ["browser", "Browser mode vs Chromium"]
 ] as const;
 
