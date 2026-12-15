@@ -87,25 +87,24 @@ headline counts and medians, which use only comparable pairs.
 Historical wall-time and memory changes are shown only for matched reports outside both runs' A/A
 noise. Those changes are not regression verdicts.
 
-### Flamegraphs
+### CPU breakdown and flamegraphs
 
-Open a project on the dashboard to see **Where CPU time goes**: one stacked bar per DOM, showing how
-much of the test workers' CPU time went to the DOM, the test runner, the tests and app, Node and
-GC, and a flame chart per DOM (click to zoom, hover for times). The measure job builds it with
-`src/benchmark-flamegraph.ts`: it merges every test worker's profile per DOM, folds frames under
-0.2% of the time, and keeps only function names and package-relative paths (about 100 KB per
-project). The publish job rebuilds the file from the expected shape and stores it on
-`benchmark-data` as `flamegraphs/<run id>/<entry>.json`, pruned with the run. Libraries a DOM
-calls (jsdom's parse5, cssstyle and so on) count as that DOM. The profiler slows code down, so
-compare shares, not totals with the timed results.
+Open a project on the dashboard to see **Where CPU time goes**: one stacked bar per DOM showing how
+much of the test workers' CPU time ran the DOM, the test runner, the tests and app, other
+dependencies, Node and GC. The measure job counts it from the saved profiles with
+`src/benchmark-cpu-breakdown.ts`; the publish job rebuilds the file from the expected shape (a
+few numbers per DOM) and stores it on `benchmark-data` as `cpu-breakdown/<run id>/<entry>.json`,
+pruned with the run. A library a DOM calls directly (jsdom's parse5, cssstyle and so on) counts as
+that DOM. The profiler slows code down, so compare shares, not totals with the timed results.
 
 The raw profiles are also uploaded, as a 7-day `profiles-<project>` download; dispatch with
 `-f upload-profiles=false` to skip both. The repository is public, so anyone signed in to GitHub
 can download them, and they name native-dom's JS functions and source files (not its source, and
-no test output). The project's details link **Raw CPU profiles ↓**: drop a `.cpuprofile` from
-`profiles/<side>/<suite>-<dom>/` on [speedscope](https://www.speedscope.app) or load it in Chrome
-DevTools' Performance panel. Profiles are collected only where the round plan profiles DOM +
-setup, so the large suites also need `profile-large`, and browser projects have none.
+no test output). For a flamegraph, follow the project's **Raw CPU profiles ↓** link and drop a
+`.cpuprofile` from `profiles/<side>/<suite>-<dom>/` on [speedscope](https://www.speedscope.app)
+or load it in Chrome DevTools' Performance panel. Profiles are collected only where the round
+plan profiles DOM + setup, so the large suites also need `profile-large`, and browser projects
+have none.
 
 ### Paired regression reports
 

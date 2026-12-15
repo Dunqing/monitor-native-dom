@@ -5,11 +5,11 @@ set -euo pipefail
 branch=benchmark-data
 ref="refs/heads/$branch"
 source=$1
-# Optional: a project's flamegraph file and its path on the branch (flamegraphs/<run>/<entry>.json).
-flamegraph=${3:-}
-flamegraph_path=${4:-}
-if [ -n "$flamegraph" ] && ! [[ "$flamegraph_path" =~ ^flamegraphs/[0-9]+/[A-Za-z0-9][A-Za-z0-9._-]*\.json$ ]]; then
-  echo "Invalid flamegraph path: $flamegraph_path" >&2
+# Optional: a project's CPU breakdown file and its path on the branch (cpu-breakdown/<run>/<entry>.json).
+breakdown=${3:-}
+breakdown_path=${4:-}
+if [ -n "$breakdown" ] && ! [[ "$breakdown_path" =~ ^cpu-breakdown/[0-9]+/[A-Za-z0-9][A-Za-z0-9._-]*\.json$ ]]; then
+  echo "Invalid CPU breakdown path: $breakdown_path" >&2
   exit 1
 fi
 for attempt in {1..10}; do
@@ -23,15 +23,15 @@ for attempt in {1..10}; do
     git worktree add --orphan -b "$branch-$attempt" "$feed"
   fi
 
-  if [ -n "$flamegraph" ]; then
-    mkdir -p "$feed/$(dirname "$flamegraph_path")"
-    cp "$flamegraph" "$feed/$flamegraph_path"
+  if [ -n "$breakdown" ]; then
+    mkdir -p "$feed/$(dirname "$breakdown_path")"
+    cp "$breakdown" "$feed/$breakdown_path"
   fi
-  # Also prunes the flamegraphs of runs the feed no longer lists.
+  # Also prunes the CPU breakdowns of runs the feed no longer lists.
   node scripts/update-benchmark-feed.mjs "$feed/results.json" "$source"
   git -C "$feed" add -A results.json
-  if [ -d "$feed/flamegraphs" ] || git -C "$feed" ls-files --error-unmatch flamegraphs >/dev/null 2>&1; then
-    git -C "$feed" add -A flamegraphs
+  if [ -d "$feed/cpu-breakdown" ] || git -C "$feed" ls-files --error-unmatch cpu-breakdown >/dev/null 2>&1; then
+    git -C "$feed" add -A cpu-breakdown
   fi
   if git -C "$feed" diff --cached --quiet; then exit 0; fi
   git -C "$feed" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

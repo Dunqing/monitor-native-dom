@@ -55,12 +55,13 @@ export function profilesUrl(value: string | undefined, runId: number) {
 }
 
 /**
- * Where the publish job stores a project's flamegraph on the data branch, beside results.json.
- * The dashboard fetches it from there, so only a plain file name inside the run's folder.
+ * Where the publish job stores a project's CPU breakdown on the data branch, beside
+ * results.json. The dashboard fetches it from there, so only a plain file name in the run's
+ * folder.
  */
-export function flamegraphPath(entryId: string, runId: number) {
+export function cpuBreakdownPath(entryId: string, runId: number) {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(entryId) && !entryId.includes("..")
-    ? `flamegraphs/${runId}/${entryId}.json`
+    ? `cpu-breakdown/${runId}/${entryId}.json`
     : undefined;
 }
 
@@ -72,7 +73,7 @@ export function dashboardRun(
   entries: EntrySummary[],
   matrix: DashboardEntry[],
   metadata: RunMetadata,
-  progress?: { id: string; status: ProjectStatus; profiles?: string; flamegraph?: string }
+  progress?: { id: string; status: ProjectStatus; profiles?: string; cpuBreakdown?: string }
 ) {
   if (progress && !matrix.some(({ id }) => progress.id === id)) {
     throw new Error(`Project ${progress.id} is not in the benchmark plan`);
@@ -177,7 +178,7 @@ export function dashboardRun(
           ? {
               status: progress.status,
               ...(progress.profiles ? { profiles: progress.profiles } : {}),
-              ...(progress.flamegraph ? { flamegraph: progress.flamegraph } : {})
+              ...(progress.cpuBreakdown ? { cpuBreakdown: progress.cpuBreakdown } : {})
             }
           : {})
       };
@@ -197,7 +198,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ENTRY_ID,
     ENTRY_STATUS,
     PROFILES_URL,
-    FLAMEGRAPH_FILE
+    CPU_BREAKDOWN_FILE
   } = process.env;
   if (!NATIVE_COMMIT || !/^[0-9a-f]{40}$/.test(NATIVE_COMMIT)) {
     throw new Error("benchmark-dashboard: missing or invalid native-dom SHA");
@@ -225,10 +226,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       id: ENTRY_ID,
       status,
       profiles: profilesUrl(PROFILES_URL, metadata.id),
-      // Set when the publish job prepared the project's flamegraph file.
-      flamegraph:
-        FLAMEGRAPH_FILE && existsSync(FLAMEGRAPH_FILE)
-          ? flamegraphPath(ENTRY_ID, metadata.id)
+      // Set when the publish job prepared the project's CPU breakdown file.
+      cpuBreakdown:
+        CPU_BREAKDOWN_FILE && existsSync(CPU_BREAKDOWN_FILE)
+          ? cpuBreakdownPath(ENTRY_ID, metadata.id)
           : undefined
     };
   }
