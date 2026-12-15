@@ -201,7 +201,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # Opt-in: the repository is public, and profiles name native-dom's JS functions and files.
+      # On by default. The repository is public, so anyone signed in can download these; they
+      # name native-dom's JS functions and source files, not its source or test output.
       - name: Upload the CPU profiles
         id: profiles
         if: always() && inputs.upload-profiles && inputs.baseline == ''
