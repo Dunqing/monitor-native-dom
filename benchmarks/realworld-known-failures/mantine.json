@@ -101,6 +101,15 @@
       "tests": [
         "@mantine/core/Toolbar > keeps the tab stop on the focused item when an item is inserted before it"
       ]
+    },
+    {
+      "reason": "flaky on happy-dom: failed one timed round in benchmark run #15 and passed the warmup; native-dom and jsdom pass",
+      "tests": [
+        "@mantine/core/Toolbar > moves the tab stop to a remaining item when the active item unmounts without Toolbar re-render",
+        "@mantine/core/Toolbar > moves the tab stop to the first enabled item when the active item becomes disabled",
+        "@mantine/hooks/use-mutation-observer-target > observes the new element when target changes"
+      ],
+      "doms": ["happy-dom"]
     }
   ]
 }

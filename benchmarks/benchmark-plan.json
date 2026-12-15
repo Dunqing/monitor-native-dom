@@ -26,7 +26,7 @@
     "tanstack-lit-query": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": false },
     "react-hook-form": { "rounds": 5, "aaOwnCost": true },
     "radix-ui": { "rounds": 5, "aaOwnCost": true },
-    "tldraw-ui": { "aaOwnCost": true },
+    "tldraw-ui": { "aaOwnCost": true, "isolateOffBaseline": false },
     "element-plus": { "aaOwnCost": true },
     "mui-material": { "aaOwnCost": true },
     "nuxt-ui": { "aaOwnCost": true },
