@@ -903,12 +903,13 @@ tbody th {
     border: 1px solid CanvasText;
   }
 }
+.row-meta {
+  max-width: 11rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .row-warn {
-  display: block;
-  max-width: 13rem;
-  margin-left: 14px;
-  font-size: 11px;
-  line-height: 1.35;
   color: var(--warn-ink);
 }
 
