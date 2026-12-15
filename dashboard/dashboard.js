@@ -299,6 +299,7 @@ export function projectRows(rows, viewKey) {
         project: row.project,
         pool: row.pool,
         rounds: row.rounds,
+        parts: row.parts,
         native: row.native,
         excluded: row.excluded,
         endToEnd: Boolean(view.endToEnd || row.endToEnd),
@@ -698,6 +699,10 @@ export function renderDashboard(root, feed) {
     const left = excludedText(first?.excluded);
     const bits = [];
     if (left) bits.push(left.detail);
+    if (first?.parts > 1)
+      bits.push(
+        `Split into ${first.parts} parts, one job each: wall time is the parts' sum, peak memory the largest part's`
+      );
     const versions = groups
       .flatMap((group) =>
         group.references.map((reference) => [

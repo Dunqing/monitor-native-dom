@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ import {
   suiteSides
 } from "./benchmark.js";
 import { dashboardRun } from "./benchmark-dashboard.js";
+import { mergeParts } from "./benchmark-merge.js";
 import { withRealmPool } from "./benchmark-pool.js";
 import { markdown, median, summarize } from "./benchmark-summary.js";
 import { jsdomVmVitestEnvironment, suites } from "./realworld-suites.js";
@@ -97,7 +98,7 @@ describe("benchmark", () => {
       );
       expect(Boolean(suitePlan(plan, suite.name)), suite.name).toBe(doms.length > 1);
     }
-    expect(suitePlan(plan, "n8n")).toMatchObject({ rounds: 1, ownCostRuns: 0 });
+    expect(suitePlan(plan, "n8n")).toMatchObject({ rounds: 3, ownCostRuns: 0, shards: 12 });
   });
 });
 
@@ -140,7 +141,22 @@ describe("suite schedule", () => {
     expect(caches.size).toBe(sides.length);
     expect(existsSync(jsdomVmVitestEnvironment)).toBe(true);
     expect(schedule("reka-ui-core").sides).toHaveLength(8);
-    expect(schedule("n8n").sides.map((item) => item.side)).not.toContain("noisolate-jsdom");
+    // n8n runs whole now, in parts: the matched baseline too.
+    expect(schedule("n8n").sides.map((item) => item.side)).toContain("noisolate-jsdom");
+  });
+
+  it("runs one part of a split suite on every side, without profiles", () => {
+    const part = schedule("element-web", "--shard=2/2");
+    expect(part.shard).toEqual({ index: 2, count: 2 });
+    expect(part.sides.length).toBe(schedule("element-web").sides.length);
+    for (const side of part.sides) {
+      expect(side.args).toContain("--shard=2/2");
+      expect(side.ownCostRuns).toBe(0);
+    }
+    expect(() =>
+      parse(["--project=vueuse", "--main=/main", "--aa=/aa", "--out=/out", "--shard=1/2"])
+    ).toThrow(/suites only/);
+    expect(() => schedule("vueuse", "--shard=3/2")).toThrow(/--shard/);
   });
 
   it.each(["reka-ui-core", "ariakit", "directus", "element-web", "mattermost"])(
@@ -165,7 +181,7 @@ describe("suite schedule", () => {
     const jest = schedule("mattermost", "--vm-forks");
     expect(jest.sides.map((item) => item.side)).toEqual(["main", "jsdom", "aa"]);
     for (const side of jest.sides) expect(side.args).not.toContain("--runner-arg=--no-cache");
-    expect(schedule("n8n").warmup).toBe(false);
+    expect(schedule("n8n").warmup).toBe(true);
     expect(() => schedule("vueuse", "--rounds=0")).toThrow(/rounds/);
   });
 });
@@ -302,6 +318,32 @@ describe("benchmark-summary", () => {
         .join("\n");
     return { dir, plan, write, row, path, omit };
   }
+
+  it("summarizes a suite merged from its parts like one measured whole", () => {
+    const parts = [1, 2].map((index) => {
+      const { dir } = fixture();
+      for (const file of readdirSync(dir)) {
+        // Split suites leave own cost out.
+        if (file.endsWith("-profile.json")) {
+          rmSync(join(dir, file));
+          continue;
+        }
+        const data = JSON.parse(readFileSync(join(dir, file), "utf8"));
+        data.shard = { index, count: 2 };
+        if (file.endsWith("-plan.json")) for (const side of data.sides) side.ownCostRuns = 0;
+        writeFileSync(join(dir, file), JSON.stringify(data));
+      }
+      return dir;
+    });
+    const out = join(mkdtempSync(join(tmpdir(), "merged-")), "results");
+    mergeParts(out, parts);
+    const [suite] = summarize(out);
+    expect(suite.plan?.shards).toBe(2);
+    // Each side's rounds summed over the parts: twice one part's.
+    expect(suite.sides.main["native-dom"]).toMatchObject({ wallMs: 4000, rounds: 2, issues: [] });
+    expect(suite.sides.main["happy-dom"]).toMatchObject({ wallMs: 8000, issues: [] });
+    expect(markdown([suite])).toContain("4.00 s | 8.00 s | 2.00x | OK");
+  });
 
   it("reports medians, spread, profile costs and baseline-only A/A without warmups", () => {
     const { dir, row } = fixture();

@@ -25,6 +25,11 @@ export interface MatrixEntry {
   tier?: string;
   /** Changes when the checkout's pin or setup script changes. */
   setupKey: string;
+  /**
+   * Benchmark matrices: the parts the entry is measured in, one job each: 1..n for a suite
+   * the plan splits, [0] (one job, the whole suite) otherwise.
+   */
+  parts?: number[];
 }
 
 /** The browser-mode projects and their checkouts, as browser-mode.ts lists them. */
@@ -85,8 +90,18 @@ export function matrix(selection: string, benchmark = false): MatrixEntry[] {
   const plan = benchmark ? readPlan() : undefined;
   const measured = (entry: MatrixEntry) =>
     !plan || entry.kind === "browser" || suitePlan(plan, entry.name) !== undefined;
+  const withParts = (entries: MatrixEntry[]) =>
+    plan
+      ? entries.map((entry) => {
+          const shards = entry.kind === "suite" ? suitePlan(plan, entry.name)?.shards : undefined;
+          return {
+            ...entry,
+            parts: shards && shards > 1 ? Array.from({ length: shards }, (_, i) => i + 1) : [0]
+          };
+        })
+      : entries;
   if (names.length === 0 || names.includes("all")) {
-    return all.filter(measured);
+    return withParts(all.filter(measured));
   }
   const selected = all.filter((entry) =>
     names.some((name) => name === entry.name || name === `${entry.kind}:${entry.name}`)
@@ -99,7 +114,7 @@ export function matrix(selection: string, benchmark = false): MatrixEntry[] {
       `Unknown suite(s) ${unknown.join(", ")}; known: ${all.map((entry) => `${entry.kind}:${entry.name}`).join(", ")}`
     );
   }
-  return selected.filter(measured);
+  return withParts(selected.filter(measured));
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split(sep).pop()!)) {

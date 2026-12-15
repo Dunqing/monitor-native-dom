@@ -49,19 +49,29 @@ env:
 
 jobs:
   measure:
-    name: Measure
+    # A suite the plan splits runs as one job per part (part 0: the whole suite in one job).
+    name: ${{ matrix.part == 0 && 'Measure' || format('Measure part {0}', matrix.part) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.entry).parts || fromJSON('[0]') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       report-id: ${{ steps.reports.outputs.artifact-id }}
       profiles-url: ${{ steps.profiles.outputs.artifact-url }}
-    # GitHub stops a hosted job after 6 hours; n8n, the longest, plans about 4.
+    # GitHub stops a hosted job after 6 hours; the plan splits suites to keep jobs near 1.5.
     timeout-minutes: 350
     env:
       ENTRY_KIND: ${{ fromJSON(inputs.entry).kind }}
       ENTRY_NAME: ${{ fromJSON(inputs.entry).name }}
       CHECKOUT: ${{ fromJSON(inputs.entry).checkout }}
+      PART: ${{ matrix.part }}
+      PARTS: ${{ toJSON(fromJSON(inputs.entry).parts || fromJSON('[0]')) }}
+      # Where this job's reports go: the whole suite's artifact, or one part's for the merge job.
+      REPORT_NAME: ${{ matrix.part == 0 && format('benchmark-{0}', fromJSON(inputs.entry).id) || format('part-{0}-{1}', fromJSON(inputs.entry).id, matrix.part) }}
+      SUFFIX: ${{ matrix.part != 0 && format('-part-{0}', matrix.part) || '' }}
     steps:
       - name: Free disk space
         if: fromJSON(inputs.entry).tier == 'apps'
@@ -171,7 +181,9 @@ jobs:
         if: inputs.baseline == ''
         run: |
           if [ "$ENTRY_KIND" = suite ]; then entry=--suite=$ENTRY_NAME; else entry=--project=$ENTRY_NAME; fi
-          pnpm -s benchmark "$entry" ${{ inputs.vm-forks && '--vm-forks' || '' }} \
+          shard=()
+          if [ "$PART" != 0 ]; then shard=("--shard=$PART/$(jq length <<< "$PARTS")"); fi
+          pnpm -s benchmark "$entry" "${shard[@]}" ${{ inputs.vm-forks && '--vm-forks' || '' }} \
             ${{ !inputs.profile-large && '--skip-deferred-profiles' || '' }} \
             --save-profiles=profiles --main="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install" \
             --aa="$NATIVE_DOM_REALWORLD_ROOT/.native-dom-install-aa" --out=results
@@ -198,7 +210,7 @@ jobs:
         run: |
           mkdir -p results
           if ! compgen -G 'results/*.json' > /dev/null; then
-            echo "No benchmark reports for $ENTRY_KIND $ENTRY_NAME. Check the preceding steps." | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
+            echo "No benchmark reports for $ENTRY_KIND $ENTRY_NAME$SUFFIX. Check the preceding steps." | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           pnpm -s benchmark:summary results "$SHA" | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
@@ -208,7 +220,7 @@ jobs:
         if: always() && inputs.baseline == ''
         uses: actions/upload-artifact@v7
         with:
-          name: benchmark-${{ fromJSON(inputs.entry).id }}
+          name: ${{ env.REPORT_NAME }}
           overwrite: true
           path: |
             results/*.json
@@ -224,7 +236,7 @@ jobs:
         if: always() && inputs.upload-profiles && inputs.baseline == ''
         uses: actions/upload-artifact@v7
         with:
-          name: profiles-${{ fromJSON(inputs.entry).id }}
+          name: profiles-${{ fromJSON(inputs.entry).id }}${{ env.SUFFIX }}
           # A re-run job uploads under the same name.
           overwrite: true
           path: profiles/
@@ -235,16 +247,65 @@ jobs:
         if: always() && inputs.upload-logs
         uses: actions/upload-artifact@v7
         with:
-          name: logs-${{ fromJSON(inputs.entry).id }}
+          name: logs-${{ fromJSON(inputs.entry).id }}${{ env.SUFFIX }}
           path: |
             tmp/realworld/*.log
             tmp/browser-mode
           if-no-files-found: ignore
           retention-days: 7
 
+  # A split suite: combine the parts' reports into the whole suite's, as one job would have
+  # written them. Reads the parts' artifacts as data and runs no suite.
+  merge:
+    name: Merge parts
+    needs: measure
+    if: ${{ !cancelled() && inputs.baseline == '' && (fromJSON(inputs.entry).parts || fromJSON('[0]'))[0] != 0 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      report-id: ${{ steps.reports.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part-${{ fromJSON(inputs.entry).id }}-*
+          path: ${{ runner.temp }}/parts
+      - name: Merge
+        env:
+          ENTRY_KIND: ${{ fromJSON(inputs.entry).kind }}
+          ENTRY_NAME: ${{ fromJSON(inputs.entry).name }}
+          SHA: ${{ inputs.head }}
+        run: |
+          mkdir -p results "$RUNNER_TEMP/parts"
+          if pnpm -s exec tsx src/benchmark-merge.ts results "$RUNNER_TEMP"/parts/*/ | tee -a "$GITHUB_STEP_SUMMARY"; then
+            pnpm -s benchmark:summary results "$SHA" | tee -a "results/$ENTRY_KIND-$ENTRY_NAME.md" "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Could not merge the parts of $ENTRY_KIND $ENTRY_NAME: a part has no reports. Check its job." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - name: Upload the reports
+        id: reports
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-${{ fromJSON(inputs.entry).id }}
+          overwrite: true
+          path: |
+            results/*.json
+            results/*.md
+          if-no-files-found: ignore
+          retention-days: 30
+
   publish:
     name: Publish project results
-    needs: measure
+    needs: [measure, merge]
     if: ${{ !cancelled() && inputs.publish && inputs.baseline == '' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -262,10 +323,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Download the project report
-        if: needs.measure.outputs.report-id != ''
+        if: (needs.merge.outputs.report-id || needs.measure.outputs.report-id) != ''
         uses: actions/download-artifact@v8
         with:
-          artifact-ids: ${{ needs.measure.outputs.report-id }}
+          artifact-ids: ${{ needs.merge.outputs.report-id || needs.measure.outputs.report-id }}
           path: ${{ runner.temp }}/project-report
       - name: Prepare public results
         env:
@@ -273,7 +334,8 @@ jobs:
           FULL_MATRIX: ${{ inputs.full-matrix }}
           MATRIX: ${{ inputs.matrix }}
           ENTRY_ID: ${{ fromJSON(inputs.entry).id }}
-          ENTRY_STATUS: ${{ needs.measure.result }}
+          # A split suite fails if any part or the merge failed.
+          ENTRY_STATUS: ${{ needs.measure.result == 'success' && needs.merge.result != 'failure' && 'success' || (needs.measure.result == 'success' && 'failure' || needs.measure.result) }}
           PROFILES_URL: ${{ needs.measure.outputs.profiles-url }}
           CPU_BREAKDOWN_FILE: ${{ runner.temp }}/cpu-breakdown.json
         run: |
