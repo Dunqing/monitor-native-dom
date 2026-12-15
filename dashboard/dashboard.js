@@ -3,9 +3,13 @@ const source =
   "https://raw.githubusercontent.com/Dunqing/monitor-native-dom/benchmark-data/results.json";
 const groups = {
   main: ["Project pool / Jest", "Competing DOMs use the project's worker settings or Jest runner."],
+  "realm-matched": [
+    "realmPool (matched)",
+    "native-dom uses realmPool; happy-dom and jsdom run with Vitest's isolation off."
+  ],
   realm: [
-    "realmPool",
-    "native-dom uses realmPool; the reference keeps the project's worker settings."
+    "realmPool (end-to-end)",
+    "native-dom uses realmPool; the reference keeps the project's worker settings, so this includes the pool's own speedup."
   ],
   browser: ["Browser mode", "native-dom's simulated browser runs are compared with real Chromium."],
   vm: ["Matched vmForks", "All DOMs use Vitest’s vmForks pool. This is an optional benchmark."]
@@ -184,6 +188,8 @@ export function renderDashboard(root, feed) {
         }
         const notices = [...row.reasons];
         if (metric === "ownCostMs" && row.invalidProfile) notices.push("Invalid CPU profile");
+        if (ratio !== undefined && row.tie?.[metric]) notices.push("Within A/A noise (tie)");
+        if (ratio !== undefined && row.indicative) notices.push("Indicative");
         const status = create(
           "td",
           notices.join(", ") || (ratio === undefined ? "Not measured" : "Comparable"),
