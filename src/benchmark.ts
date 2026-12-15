@@ -281,6 +281,30 @@ export function saveProfilesArgs(root: string | undefined, side: string, round: 
   return root && round === 1 && savedSides.has(side) ? [`--save-profiles=${join(root, side)}`] : [];
 }
 
+function browserRunOf(file: string): { exitCode?: number | null; failedTests?: string[] } {
+  return (
+    (JSON.parse(readFileSync(file, "utf8")) as { runs?: { exitCode?: number | null }[] })
+      .runs?.[0] ?? {}
+  );
+}
+
+/**
+ * Whether a round's failures stop the job: a native-dom side that fails the
+ * job failed. In browser mode, a native-dom run whose failing tests Chromium
+ * also failed in the same round doesn't count, so flaky tests and Chromium's
+ * own failures don't stop it; one that failed with no test named does.
+ */
+export function stopsJob(failures: { side: string; dom: string; failedTests?: string[] }[]) {
+  const chromium = failures.find((failure) => failure.dom === "chromium");
+  const reference = new Set(chromium?.failedTests ?? []);
+  return failures.some(
+    (failure) =>
+      failure.dom === "native-dom" &&
+      failsJob(failure.side) &&
+      (!failure.failedTests?.length || failure.failedTests.some((test) => !reference.has(test)))
+  );
+}
+
 function benchmark(options: ReturnType<typeof parse>) {
   const entry = options.suite ? `suite-${options.suite}` : `browser-${options.project}`;
   const { rounds, warmup, sides, runner, shard } = options.suite
@@ -323,8 +347,9 @@ function benchmark(options: ReturnType<typeof parse>) {
     file: string;
     label: string;
   }[] = [];
-  let nativeFailed = false;
   for (let round = warmup ? 0 : 1; round <= rounds; round++) {
+    // This round's failed sides, and the tests each browser run failed.
+    const failures: { side: string; dom: string; failedTests?: string[] }[] = [];
     const position = Math.floor(Math.max(0, round - 1) * Math.max(1, sides.length / rounds)) + 1;
     for (const { side, dom, install, args, ownCostRuns } of rotated(sides, position)) {
       const prefix = join(options.out, `${entry}-${side}-${round}`);
@@ -337,13 +362,13 @@ function benchmark(options: ReturnType<typeof parse>) {
         label
       );
       let ok = passed;
+      const browserRun = options.project && existsSync(file) ? browserRunOf(file) : undefined;
+      if (browserRun?.failedTests?.length)
+        failures.push({ side, dom, failedTests: browserRun.failedTests });
       if (!existsSync(file)) {
         console.error(`Missing report: ${file}`);
         ok = false;
-      } else if (
-        options.project &&
-        JSON.parse(readFileSync(file, "utf8")).runs?.[0]?.exitCode !== 0
-      ) {
+      } else if (browserRun && browserRun.exitCode !== 0) {
         ok = false;
       } else if (passed && round && ownCostRuns) {
         profiles.push({
@@ -361,7 +386,7 @@ function benchmark(options: ReturnType<typeof parse>) {
       }
       if (!ok) {
         fail(side, label);
-        if (dom === "native-dom" && failsJob(side)) nativeFailed = true;
+        if (!failures.some((failure) => failure.side === side)) failures.push({ side, dom });
       }
     }
     // A native-dom failure ends the job after this round: every side has run
@@ -369,7 +394,7 @@ function benchmark(options: ReturnType<typeof parse>) {
     // the rounds left out. A reference DOM's failure still fails the job but
     // doesn't stop it: it marks only that reference's rows, and the others
     // still publish.
-    if (nativeFailed) {
+    if (stopsJob(failures)) {
       if (round < rounds)
         console.log(
           `${entry}: native-dom failed in this round; stopping before the remaining rounds`

@@ -162,7 +162,8 @@ ran without isolation. They are closer, not identical: realmPool still starts ea
 realm. Any failing side fails the Actions job, except the optional vm pools, whose failures only
 mark their rows not comparable. When native-dom fails, the job stops after that round, with no CPU
 profiles: every side has run once more, so its log lists each side's failures, and the summary
-marks the project's rounds incomplete. A reference DOM's failure doesn't stop the job: it marks
+marks the project's rounds incomplete. In browser mode, a test Chromium also failed in the same
+round doesn't count, so flaky tests and Chromium's own failures don't stop the job. A reference DOM's failure doesn't stop the job: it marks
 only that reference's rows, and the rest still publish.
 
 Every side skips the same tests, so a row covers only part of a suite. The summary's "Left out on
