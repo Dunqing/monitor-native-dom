@@ -505,7 +505,7 @@ tbody th {
 }
 .matrix {
   min-width: 0;
-  width: auto;
+  width: 100%;
 }
 .score-grid {
   display: flex;
@@ -560,11 +560,9 @@ tbody th {
 }
 .score-metric {
   display: block;
-  font-size: 11.5px;
-  font-weight: 550;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .score-main {
   display: block;
@@ -686,7 +684,9 @@ tbody th {
   color: var(--warn-ink);
 }
 .matrix thead th.group .secondary {
+  display: block;
   font-size: 11px;
+  font-weight: 500;
   color: var(--warn-ink);
 }
 .matrix thead th.ref {
@@ -728,6 +728,7 @@ tbody th {
   z-index: 1;
   background: var(--surface);
   text-align: left;
+  width: 10rem;
   padding: 6px 14px 6px 12px;
   min-width: 10rem;
   border-right: 1px solid var(--line);
@@ -1037,17 +1038,18 @@ tbody th {
 }
 .changes-empty,
 .changes-note {
+  margin: 8px 0 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 13px;
 }
 table.changes {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 13px;
 }
 table.changes th,
 table.changes td {
-  padding: 0.55rem 0.75rem;
+  padding: 9px 12px;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: middle;
@@ -1055,7 +1057,7 @@ table.changes td {
 table.changes thead th {
   color: var(--muted);
   font-weight: 500;
-  font-size: 0.8rem;
+  font-size: 12px;
 }
 table.changes tbody th {
   font-weight: 600;
@@ -1065,16 +1067,16 @@ table.changes tbody th .secondary {
   font-weight: 400;
 }
 .change-chip {
-  font: 600 0.82rem var(--mono);
   white-space: nowrap;
 }
 .change-chip.is-loss {
-  color: var(--loss-ink);
-  background: var(--loss-bg);
+  background: var(--loss-2);
 }
 .change-chip.is-win {
-  color: var(--win-ink);
-  background: var(--win-bg);
+  background: var(--win-2);
+}
+table.changes td .change-chip + .secondary {
+  margin-left: 2px;
 }
 .change-ratios div {
   white-space: nowrap;
@@ -1120,10 +1122,7 @@ table.changes tbody th .secondary {
   padding: 4px 10px;
   border-left: 1px solid var(--line);
 }
-.matrix th.trend-head .secondary {
-  display: block;
-  font-weight: 400;
-}
+
 #missing {
   margin-top: 12px;
 }
@@ -1131,6 +1130,20 @@ table.changes tbody th .secondary {
   cursor: pointer;
   width: fit-content;
 }
-#missing p {
+#missing ul {
   margin: 6px 0 0;
+  padding-left: 18px;
+}
+#missing li + li {
+  margin-top: 2px;
+}
+#missing strong,
+.notes strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+ul.notes {
+  margin: 18px 0 0;
+  padding-left: 18px;
+  line-height: 1.55;
 }
