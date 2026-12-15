@@ -21,6 +21,8 @@ type Run = Record<string, unknown> & {
   shard?: string;
   tests?: TestCounts;
   timeouts?: number;
+  realmLeakWarnings?: number;
+  realmLeakCapped?: boolean;
   workload?: Workload;
 };
 
@@ -137,6 +139,10 @@ function mergeRun(a: Run, b: Run): Run {
     if (values.length > 0) run[key] = Math.max(...values);
   }
   if (a.timeouts || b.timeouts) run.timeouts = (a.timeouts ?? 0) + (b.timeouts ?? 0);
+  if (a.realmLeakWarnings || b.realmLeakWarnings) {
+    run.realmLeakWarnings = (a.realmLeakWarnings ?? 0) + (b.realmLeakWarnings ?? 0);
+    run.realmLeakCapped = Boolean(a.realmLeakCapped || b.realmLeakCapped);
+  }
   // Which tests ran: the parts' digests chained in shard order, their counts summed and their
   // pools together. A part without one leaves the whole unverified.
   if (a.workload || b.workload) {

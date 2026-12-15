@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  countRealmLeakWarnings,
   countTimeouts,
   failedJestTests,
   failedVitestTests,
@@ -142,6 +143,22 @@ describe("stripFailureSuffix", () => {
         [{ test: "form > refreshes", runInPlace: true }]
       )
     ).toEqual({ unexpected: [], accepted: ["src/form.test.ts > form > refreshes"] });
+  });
+});
+
+describe("countRealmLeakWarnings", () => {
+  it("counts the warnings and flags a worker that stopped reporting", () => {
+    const warning = "[NATIVE_DOM_REALM_LEAK] a realm is still alive after its file finished";
+    expect(countRealmLeakWarnings(["ok", warning, warning].join("\n"))).toEqual({
+      count: 2,
+      lowerBound: false
+    });
+    expect(
+      countRealmLeakWarnings(
+        `${warning}\n${warning} Further retained realms in this worker aren't reported.`
+      )
+    ).toEqual({ count: 2, lowerBound: true });
+    expect(countRealmLeakWarnings("nothing here")).toEqual({ count: 0, lowerBound: false });
   });
 });
 
