@@ -32,8 +32,8 @@ export function leadGroup(rows, kind, project) {
 export const poolNames = {
   "realm-matched": "realmPool (default)",
   main: "Project pool",
-  "browser-realm": "realmPool (default), end-to-end",
-  browser: "Project pool"
+  "browser-realm": "Browser · realmPool (default)",
+  browser: "Browser · project pool"
 };
 
 /** Rows of one comparison group. */
