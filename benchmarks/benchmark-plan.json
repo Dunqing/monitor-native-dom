@@ -35,7 +35,7 @@
     "reka-ui-core": { "rounds": 5, "aaOwnCost": true, "profileOnDemand": true },
     "lexical": { "aaOwnCost": true },
     "svelte": { "aaOwnCost": true },
-    "directus": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
+    "directus": { "rounds": 3, "profileOnDemand": true, "shards": 2, "isolateOffBaseline": false },
     "chatwoot": { "rounds": 3 },
     "element-web": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "mattermost": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
