@@ -445,13 +445,17 @@ export function renderDashboard(root, feed) {
     get("#results").hidden = false;
   }
 
-  function scoreCell(view, reference, metric) {
-    const td = create("td", undefined, "score");
+  const scoreTitles = { wallMs: "Wall time", peakPssMB: "Peak memory", ownCostMs: "DOM + setup" };
+
+  function scoreItem(view, reference, metric) {
+    const item = create("div", undefined, "score");
+    item.append(create("span", scoreTitles[metric], "score-metric"));
     const counts = headline(projectRows(run.rows, view), reference, metric);
     if (!counts.comparable) {
-      td.append(create("span", "–", "score-empty"));
-      td.title = "No comparable measurements";
-      return td;
+      item.classList.add("is-empty");
+      item.append(create("span", "Not measured", "score-empty"));
+      item.title = "No comparable measurements";
+      return item;
     }
     const words = metricText[metric];
     const tone =
@@ -460,18 +464,18 @@ export function renderDashboard(root, feed) {
         : counts.typical > 1
           ? "win"
           : "loss";
-    td.classList.add(`is-${tone}`);
+    item.classList.add(`is-${tone}`);
     const main = create("span", undefined, "score-main");
     main.append(create("strong", `${counts.win}/${counts.comparable}`), ` ${words.less}`);
-    td.append(main, create("span", typicalText(counts.typical, metric), "score-typical"));
+    item.append(main, create("span", typicalText(counts.typical, metric), "score-typical"));
     const extra = [];
     if (counts.loss) extra.push(`${counts.loss} ${words.more}`);
     if (counts.even) extra.push(`${counts.even} even`);
     if (counts.invalid) extra.push(`${counts.invalid} n/c`);
     if (counts.indicative) extra.push(`${counts.indicative} ~`);
-    if (extra.length) td.append(create("span", extra.join(" · "), "score-extra"));
-    td.title = `${words.win} than ${referenceLabel(reference)} on ${counts.win} of ${counts.comparable} comparable projects; ${counts.even} even or tied, ${counts.loss} ${words.more}. ${counts.invalid} not comparable and ${counts.missing} not measured are left out.`;
-    return td;
+    if (extra.length) item.append(create("span", extra.join(" · "), "score-extra"));
+    item.title = `${words.win} than ${referenceLabel(reference)} on ${counts.win} of ${counts.comparable} comparable projects; ${counts.even} even or tied, ${counts.loss} ${words.more}. ${counts.invalid} not comparable and ${counts.missing} not measured are left out.`;
+    return item;
   }
 
   function renderScorecard() {
@@ -486,27 +490,21 @@ export function renderDashboard(root, feed) {
     ].filter(([, view, reference]) =>
       projectRows(run.rows, view).some((project) => project.pairs[reference])
     );
-    const table = get("#scorecard table");
-    const head = create("tr");
-    head.append(
-      create("th", "native-dom vs"),
-      ...["Wall time", "Peak memory", "DOM + setup"].map((title) =>
-        Object.assign(create("th", title), { scope: "col" })
-      )
-    );
-    const body = lines.map(([label, view, reference]) => {
-      const tr = create("tr");
-      const th = create("th");
-      th.scope = "row";
-      th.append(swatch(reference), referenceLabel(reference), create("span", label, "secondary"));
-      tr.append(
-        th,
-        ...["wallMs", "peakPssMB", "ownCostMs"].map((metric) => scoreCell(view, reference, metric))
+    const cards = lines.map(([label, view, reference]) => {
+      const card = create("article", undefined, "score-card");
+      const head = create("header");
+      const title = create("h3");
+      title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
+      head.append(title, create("span", label, "secondary"));
+      const metrics = create("div", undefined, "score-metrics");
+      metrics.append(
+        ...["wallMs", "peakPssMB"].map((metric) => scoreItem(view, reference, metric))
       );
-      return tr;
+      card.append(head, metrics, scoreItem(view, reference, "ownCostMs"));
+      card.lastChild.classList.add("score-minor");
+      return card;
     });
-    table.tHead.replaceChildren(head);
-    table.tBodies[0].replaceChildren(...body);
+    get("#scorecard .score-grid").replaceChildren(...cards);
     const notes = [];
     if (!projectRows(run.rows, "realm-matched").length && projectRows(run.rows, "realm").length)
       notes.push(
