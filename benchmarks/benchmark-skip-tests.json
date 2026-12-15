@@ -1,0 +1,37 @@
+{
+  "directus": [
+    "should hide items not matching search value > object items",
+    "should hide items not matching search value > string items",
+    "keepInlineStyles on: style attribute > link survives round-trip unchanged",
+    "round-trip: div with inline content becomes a paragraph > keeps dir and alignment",
+    "legacy attributes > works together with inline styles"
+  ],
+  "lexical": [
+    "LexicalEventHelpers > Expect initial output to be a block with no text",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML h1 element (#1)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML h2 element (#2)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML h3 element (#3)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML ul element (#4)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from pasted HTML ol element (#5)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from pasted DOM Text Node (#6)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML b element (#7)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML i element (#8)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML em element (#9)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML u element (#10)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from pasted heading node followed by a DOM Text Node (#11)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted HTML anchor element (#12)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted combination of an HTML text node followed by an anchor node (#13)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should produce the correct editor state from a pasted combination of HTML anchor elements and text nodes (#14)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should ignore DOM node types that do not have transformers, but still process their children. (#15)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should ignore multiple levels of DOM node types that do not have transformers, but still process their children. (#16)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should preserve formatting from HTML tags on deeply nested text nodes. (#17)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should preserve formatting from HTML tags on deeply nested and top level text nodes. (#18)",
+    "LexicalEventHelpers > onPasteForRichText > baseline > should preserve multiple types of formatting on deeply nested text nodes and top level text nodes (#19)",
+    "LexicalEventHelpers > onPasteForRichText > Google Docs > should produce the correct editor state from Normal text (#1)",
+    "LexicalEventHelpers > onPasteForRichText > Google Docs > should produce the correct editor state from bold text (#2)",
+    "LexicalEventHelpers > onPasteForRichText > Google Docs > should produce the correct editor state from italic text (#3)",
+    "LexicalEventHelpers > onPasteForRichText > Google Docs > should produce the correct editor state from strikethrough text (#4)",
+    "LexicalParagraphNode tests > ParagraphNode.insertNewAfter()"
+  ],
+  "svelte": ["spread-element-input-select (dom)", "spread-element-input-select (hydrate)"]
+}

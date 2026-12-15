@@ -153,6 +153,7 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   const doms = comparedDoms.filter((dom) => suite.commands[dom]);
   if (doms.length < 2) throw new Error(`benchmark: ${name} runs on ${doms.join(", ")} only`);
   const runner = suiteRunner(suite);
+  const skipTests = join(projectRoot, "benchmarks", "benchmark-skip-tests.json");
   const participant = (side: string, dom: string, vm = false) => {
     const install = side === "aa" ? options.aa : options.main;
     return {
@@ -164,6 +165,7 @@ export function suiteSides(options: ReturnType<typeof parse>) {
         `--suite=${name}`,
         `--dom=${dom}`,
         `--known-failures-for=${doms.join(",")}`,
+        `--skip-tests=${skipTests}`,
         `--runner-arg=${runner.moduleCacheArg(install, `${name}-${side}`)}`,
         ...(runner.name === "vitest"
           ? [
