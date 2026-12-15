@@ -221,7 +221,7 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   if (runner.name === "vitest") {
     // realmPool's own A/A control: the noise band for the realmPool rows.
     sides.push(participant("realm", "native-dom"), participant("realm-aa", "native-dom"));
-    if (planned?.isolateOffBaseline ?? true)
+    if (planned?.isolateOffBaseline ?? false)
       sides.push(
         ...doms
           .filter((dom) => dom !== "native-dom")

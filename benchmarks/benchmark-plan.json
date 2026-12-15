@@ -5,7 +5,7 @@
     "profileOnDemand: skip these CPU profiles in Actions unless profile-large is enabled; timed rounds and warmups stay the same.",
     "shards: split the suite's test files into this many parts, each measured in its own job on every side, then merged (times summed, peak memory the largest part's). Every test still runs. Split suites leave own cost out.",
     "Split the large suites so each part's job takes about 60-100 minutes with three rounds and a warmup: n8n in 12 parts (about 5 hours a round whole), Directus, Element Web and Mattermost in 2. Suites with one DOM (tanstack-query-core) aren't compared.",
-    "isolateOffBaseline: Vitest suites also run happy-dom and jsdom with --no-isolate, the matched reference for realmPool (which turns isolation off and reuses workers)."
+    "isolateOffBaseline: Vitest suites also run happy-dom and jsdom with --no-isolate, the matched reference for realmPool (which turns isolation off and reuses workers). Off by default: most projects' tests share state between files and fail on happy-dom and jsdom without isolation. On only where both pass without skipping any test."
   ],
   "notBenchmarked": {
     "ariakit": "Removed from the benchmark on 2026-12-15; still in Compatibility runs."
@@ -15,41 +15,46 @@
     "ownCostRuns": 1,
     "aaOwnCost": false,
     "warmup": true,
-    "isolateOffBaseline": true
+    "isolateOffBaseline": false
   },
   "suites": {
-    "tanstack-solid-query": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
-    "tanstack-react-query": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
-    "tldraw-editor": {
+    "tanstack-solid-query": {
       "rounds": 5,
       "ownCostRuns": 2,
       "aaOwnCost": true,
-      "isolateOffBaseline": false
+      "isolateOffBaseline": true
     },
-    "vueuse": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": false },
-    "gitbutler": { "rounds": 5, "aaOwnCost": true },
-    "tanstack-lit-query": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": false },
-    "react-hook-form": { "rounds": 5, "aaOwnCost": true },
-    "radix-ui": { "rounds": 5, "aaOwnCost": true },
-    "tldraw-ui": { "aaOwnCost": true, "isolateOffBaseline": false },
-    "element-plus": { "aaOwnCost": true, "isolateOffBaseline": false },
-    "mui-material": { "aaOwnCost": true },
-    "nuxt-ui": { "aaOwnCost": true, "isolateOffBaseline": false },
-    "mantine": { "aaOwnCost": true },
-    "tiptap": { "aaOwnCost": true },
-    "reka-ui-core": {
+    "tanstack-react-query": {
       "rounds": 5,
+      "ownCostRuns": 2,
       "aaOwnCost": true,
-      "profileOnDemand": true,
-      "isolateOffBaseline": false
+      "isolateOffBaseline": true
     },
-    "lexical": { "aaOwnCost": true },
+    "tldraw-editor": { "rounds": 5, "ownCostRuns": 2, "aaOwnCost": true },
+    "vueuse": { "rounds": 5, "aaOwnCost": true },
+    "gitbutler": { "rounds": 5, "aaOwnCost": true },
+    "tanstack-lit-query": { "rounds": 5, "aaOwnCost": true },
+    "react-hook-form": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": true },
+    "radix-ui": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": true },
+    "tldraw-ui": { "aaOwnCost": true },
+    "element-plus": { "aaOwnCost": true },
+    "mui-material": { "aaOwnCost": true, "isolateOffBaseline": true },
+    "nuxt-ui": { "aaOwnCost": true },
+    "mantine": { "aaOwnCost": true, "isolateOffBaseline": true },
+    "tiptap": { "aaOwnCost": true },
+    "reka-ui-core": { "rounds": 5, "aaOwnCost": true, "profileOnDemand": true },
+    "lexical": { "aaOwnCost": true, "isolateOffBaseline": true },
     "svelte": { "aaOwnCost": true },
-    "directus": { "rounds": 3, "profileOnDemand": true, "shards": 2, "isolateOffBaseline": false },
-    "chatwoot": { "rounds": 3, "isolateOffBaseline": false },
-    "element-web": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
-    "mattermost": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
-    "n8n": { "rounds": 3, "ownCostRuns": 0, "shards": 12, "isolateOffBaseline": false }
+    "directus": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
+    "chatwoot": { "rounds": 3 },
+    "element-web": {
+      "rounds": 3,
+      "profileOnDemand": true,
+      "shards": 2,
+      "isolateOffBaseline": true
+    },
+    "mattermost": { "rounds": 3, "profileOnDemand": true, "shards": 2, "isolateOffBaseline": true },
+    "n8n": { "rounds": 3, "ownCostRuns": 0, "shards": 12 }
   },
   "browser": { "rounds": 5, "warmup": true }
 }

@@ -1021,14 +1021,6 @@ export const suites: Suite[] = [
       {
         glob: "src/components/shared/AppUpdater.test.ts",
         reason: "calls vi.mock outside the module's top level, which Vitest 5 rejects"
-      },
-      // Svelte's async-update fixtures: with isolation off, happy-dom and jsdom fail one or
-      // another of them in some rounds (benchmark runs #15 and #18). Their tests are all named
-      // "Component", so the benchmark skip list can't single them out.
-      {
-        glob: "src/components/test/change-during-async-*/Component.svelte.test.ts",
-        reason: "flaky on happy-dom and jsdom with isolation off (benchmark runs #15 and #18)",
-        doms: ["happy-dom", "jsdom"]
       }
     ]
   },
