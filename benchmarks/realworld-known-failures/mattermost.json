@@ -139,6 +139,13 @@
       "reason": "flaky on jsdom: failed the warmup of benchmark run #15 and passed its timed rounds; native-dom passes",
       "tests": ["components/channel_header/components/HeaderIconWrapper > should be accessible"],
       "doms": ["jsdom"]
+    },
+    {
+      "reason": "flaky on jsdom: failed one timed round of benchmark run #18 and passed the others; native-dom passes",
+      "tests": [
+        "TestChannelPicker > searches public and private channels and renders a row per result"
+      ],
+      "doms": ["jsdom"]
     }
   ]
 }
