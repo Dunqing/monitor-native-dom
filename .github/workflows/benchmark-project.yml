@@ -178,12 +178,16 @@ jobs:
       # The dashboard's in-page flamegraph: every worker's profile merged per DOM and pruned to
       # about 100 KB. Function names and package-relative paths only, as the profiles show.
       - name: Shrink the CPU profiles into a flamegraph
-        if: always() && inputs.upload-profiles && inputs.baseline == '' && hashFiles('profiles/**') != ''
+        if: always() && inputs.upload-profiles && inputs.baseline == ''
         # Extra: the dashboard just shows no flamegraph for the project.
         continue-on-error: true
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-        run: mkdir -p results && pnpm exec tsx src/benchmark-flamegraph.ts profiles results/flamegraph.json
+        run: |
+          if [ -d profiles ]; then
+            mkdir -p results
+            pnpm exec tsx src/benchmark-flamegraph.ts profiles results/flamegraph.json
+          fi
 
       - name: Project results
         if: always() && inputs.baseline == ''
