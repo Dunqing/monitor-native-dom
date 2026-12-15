@@ -373,10 +373,11 @@ export function matrixGroups(rows, kind) {
     has(view) ? [{ view, metric, title, endToEnd: Boolean(views[view].endToEnd), ...extra }] : [];
   if (kind === "browser")
     return [
-      ...group("browser", "wallMs", "Project pool · wall time"),
-      ...group("browser", "peakPssMB", "Project pool · memory"),
+      // Chromium can't run on realmPool, so its end-to-end rows lead, as realmPool does above.
       ...group("browser-realm", "wallMs", "realmPool (default) · wall time"),
-      ...group("browser-realm", "peakPssMB", "realmPool (default) · memory")
+      ...group("browser-realm", "peakPssMB", "realmPool (default) · memory"),
+      ...group("browser", "wallMs", "Project pool · wall time"),
+      ...group("browser", "peakPssMB", "Project pool · memory")
     ];
   // realmPool leads when the run has its like-for-like baseline. End-to-end rows include the
   // pool's own speedup, so without that baseline the project pool leads and realmPool follows.
@@ -499,9 +500,10 @@ export function renderDashboard(root, feed) {
     const lines = [
       ["realmPool (default)", "realm-matched", "happy-dom"],
       ["realmPool (default)", "realm-matched", "jsdom"],
+      ["realmPool (default), end-to-end", "browser-realm", "chromium"],
       ["Project pool", "main", "happy-dom"],
       ["Project pool", "main", "jsdom"],
-      ["Browser mode", "browser", "chromium"],
+      ["Project pool", "browser", "chromium"],
       ["vmForks", "vm", "happy-dom"],
       ["vmForks", "vm", "jsdom"]
     ].filter(([, view, reference]) =>
@@ -525,7 +527,7 @@ export function renderDashboard(root, feed) {
     const notes = [];
     if (!projectRows(run.rows, "realm-matched").length && projectRows(run.rows, "realm").length)
       notes.push(
-        "No realmPool score: this run has no isolation-off baseline. Its realmPool column below is end-to-end, not a DOM comparison."
+        "No realmPool score against happy-dom or jsdom: this run has no isolation-off baseline."
       );
     get("#scorecard-note").textContent = notes.join(" ");
     get("#scorecard-note").hidden = !notes.length;

@@ -223,10 +223,10 @@ it("leads with realmPool when it has its matched baseline, and the project pool 
     "Project pool · DOM + setup"
   ]);
   expect(titles(matrixGroups(rows, "browser"))).toEqual([
-    "Project pool · wall time",
-    "Project pool · memory",
     "realmPool (default) · wall time (e2e)",
-    "realmPool (default) · memory (e2e)"
+    "realmPool (default) · memory (e2e)",
+    "Project pool · wall time",
+    "Project pool · memory"
   ]);
   expect([1.1, 1 / 1.3, 1.6, 2.5, 1 / 4].map(cellStep)).toEqual([1, 2, 3, 4, 5]);
 });
