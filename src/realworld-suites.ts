@@ -1143,6 +1143,19 @@ export const suites: Suite[] = [
         glob: "src/features/ndv/parameters/components/ParameterInput.test.ts",
         reason: "happy-dom 20.9's MutationObserver throws on a Vue proxy (unhandled error)",
         doms: ["happy-dom"]
+      },
+      // Async work that settles after the file ends: on the default pool the worker exits
+      // first; on a vm pool (realmPool) it lands after Vitest's teardown, as with Directus's
+      // login.test.ts. Excluded from every run so all sides run the same tests (native-dom t640).
+      {
+        glob: "src/features/credentials/components/CredentialIcon.test.ts",
+        reason:
+          "Icon.vue's unawaited import('./node-icons') settles after the file's module runner closes on vm pools (realmPool): 2 unhandled errors, \"Vite module runner has been closed\"; excluded everywhere so every side runs the same tests"
+      },
+      {
+        glob: "src/features/ai/assistant/assistant.store.test.ts",
+        reason:
+          "spies on chatWithAssistant without a mock, so a real fetch to localhost:3000 is refused after the file's teardown on vm pools (realmPool), in some runs: up to 3 unhandled errors; excluded everywhere so every side runs the same tests"
       }
     ]
   },
