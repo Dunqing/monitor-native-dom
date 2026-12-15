@@ -245,7 +245,8 @@ jobs:
   publish-dashboard:
     name: Publish dashboard data
     needs: summary
-    if: github.ref == 'refs/heads/main' && (!inputs.ref || inputs.ref == 'main')
+    # Publish a successful summary even if one or more benchmark jobs failed.
+    if: ${{ !cancelled() && needs.summary.result == 'success' && github.ref == 'refs/heads/main' && (!inputs.ref || inputs.ref == 'main') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
