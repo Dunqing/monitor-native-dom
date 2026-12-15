@@ -339,6 +339,17 @@
         "window-bind-scroll-update-2 (dom)",
         "window-bind-scroll-update-2 (hydrate)"
       ]
+    },
+    {
+      "reason": "fails on happy-dom 20.9.0 in benchmark runs #5 and #11: transition-css-iframe expects a truthy value and gets null, omit-scoping-attribute-attribute-selector differs in the serialized video element, and spread-element-input-select failed in run #5 only",
+      "doms": ["happy-dom"],
+      "tests": [
+        "transition-css-iframe (dom)",
+        "transition-css-iframe (hydrate)",
+        "omit-scoping-attribute-attribute-selector",
+        "spread-element-input-select (dom)",
+        "spread-element-input-select (hydrate)"
+      ]
     }
   ]
 }

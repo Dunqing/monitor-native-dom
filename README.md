@@ -68,7 +68,9 @@ Actions job passes.
 pool's own speedup. The matched rows run happy-dom and jsdom with `--no-isolate` on the same job
 (`isolateOffBaseline` in the round plan) and check from the reporter that every side's DOM files
 ran without isolation. They are closer, not identical: realmPool still starts each file in a fresh
-realm.
+realm. A failure in these extra pools (`realmPool`, isolation off, vm pools) marks their rows not
+comparable but does not fail the Actions job; a failure in the project pool, the A/A control or
+Chromium does.
 
 Every side skips the same tests, so a row covers only part of a suite. The summary's "Left out on
 every side" table and the feed's `excluded` counts split them into tests native-dom fails, tests a

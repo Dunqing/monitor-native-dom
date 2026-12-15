@@ -125,6 +125,15 @@
       "tests": [
         "components/Markdown > ordered lists > should start lists at the correct number and set padding based on the final number"
       ]
+    },
+    {
+      "reason": "jsdom-calibrated computed style: the test expects toHaveStyle({background: '#cc0500'}), but getComputedStyle serializes the background shorthand in full (the color, then \"none repeat scroll 0% 0% / auto padding-box border-box\"), as Chromium does (checked in Playwright's Chromium); jsdom returns the specified color. Started failing in benchmark run #11 (native-dom a3a93b09)",
+      "tests": ["EntityCardView > uses FIRST CVSS qualitative colors for the severity chrome"]
+    },
+    {
+      "reason": "fails on jsdom 29.1.1 in some rounds only (1 of 2 in benchmark run #11)",
+      "doms": ["jsdom"],
+      "tests": ["components/LatexInline > should render"]
     }
   ]
 }
