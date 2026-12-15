@@ -512,6 +512,15 @@
         "CanvasHandlePlus > should render with default props",
         "CanvasNodeStickyNote > should render node correctly"
       ]
+    },
+    {
+      "reason": "Vitest vm-pool timing: the test asserts after fixed ticks while the stream runs, since sendMessage resolves on 'accepted'; fails on jsdom and happy-dom vmThreads too, and on native-dom only on realmPool (native-dom t640)",
+      "tests": [
+        "useAgentChatStream — queued submissions > keeps B and C out of the conversation, stops only A, and removes pending C"
+      ],
+      "patterns": [
+        "useAgentChatStream.* > keeps a dismissed warning hidden until a new chat composable is created"
+      ]
     }
   ]
 }
