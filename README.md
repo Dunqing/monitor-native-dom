@@ -94,8 +94,9 @@ much of the test workers' CPU time ran the DOM, the test runner, the tests and a
 dependencies, Node and GC. The measure job counts it from the saved profiles with
 `src/benchmark-cpu-breakdown.ts`; the publish job rebuilds the file from the expected shape (a
 few numbers per DOM) and stores it on `benchmark-data` as `cpu-breakdown/<run id>/<entry>.json`,
-pruned with the run. A library a DOM calls directly (jsdom's parse5, cssstyle and so on) counts as
-that DOM. The profiler slows code down, so compare shares, not totals with the timed results.
+pruned with the run. As in own cost, native code (native-dom's Rust), V8 builtins and Node's own
+modules count toward the file that called them, and "node" is what no file called; a library a
+DOM calls directly (jsdom's parse5, cssstyle and so on) counts as that DOM. The profiler slows code down, so compare shares, not totals with the timed results.
 
 The raw profiles are not uploaded by default. For a flamegraph, dispatch a run with
 `-f upload-profiles=true`: each project then gets a 7-day `profiles-<project>` download, linked
