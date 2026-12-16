@@ -73,6 +73,11 @@ jobs:
       REPORT_NAME: ${{ matrix.part == 0 && format('benchmark-{0}', fromJSON(inputs.entry).id) || format('part-{0}-{1}', fromJSON(inputs.entry).id, matrix.part) }}
       SUFFIX: ${{ matrix.part != 0 && format('-part-{0}', matrix.part) || '' }}
     steps:
+      # The benchmark stops a run that hangs, and a job whose rounds can't finish, by this time:
+      # 15 minutes before timeout-minutes (350 above) ends the job, to leave time for its uploads.
+      - name: Set the benchmark's deadline
+        run: echo "BENCHMARK_DEADLINE=$(( $(date +%s) + (350 - 15) * 60 ))" >> "$GITHUB_ENV"
+
       - name: Free disk space
         if: fromJSON(inputs.entry).tier == 'apps'
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL

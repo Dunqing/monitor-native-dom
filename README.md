@@ -145,6 +145,11 @@ VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer f
 benchmark-only exclusions do not apply to standalone compatibility runs. Every browser mode of
 bits-ui, compatibility runs included, skips two pin-input tests that are flaky on native-dom
 (bits-ui's selection-sync timers race `selectionchange`).
+In CI each run has a time limit: three times the same side's first run, at least 10 minutes,
+and never past a deadline 15 minutes before the job's own limit. After every round the job also
+projects the rounds left and the profiled runs; if they can't finish by the deadline, it stops
+there and says so. A hung run or a runner far slower than usual then fails in minutes, not at
+the job's limit hours later; re-run the job, or give the suite more parts.
 Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
 Actions job passes.
 

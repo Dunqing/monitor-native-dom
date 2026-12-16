@@ -141,23 +141,77 @@ export function parse(args: string[]) {
 
 let failed = false;
 
-function run(script: string, args: string[], install: string | undefined, label: string) {
+/**
+ * The job's deadline in epoch ms, from BENCHMARK_DEADLINE (epoch seconds), which the workflow
+ * sets a margin before the job's own time limit. Without it (local runs) nothing is limited.
+ */
+export function deadlineOf(env: NodeJS.ProcessEnv = process.env) {
+  const seconds = Number(env.BENCHMARK_DEADLINE);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
+}
+
+const minute = 60_000;
+
+/**
+ * One run's time limit in ms: three times the same side's warmup, at least 10 minutes, and never
+ * past the deadline. Before a side's warmup is known only the deadline limits it.
+ */
+export function runLimit(now: number, deadline: number | undefined, warmupMs?: number) {
+  const left = deadline === undefined ? undefined : Math.max(deadline - now, minute);
+  const own = warmupMs === undefined ? undefined : Math.max(3 * warmupMs, 10 * minute);
+  if (left === undefined) return own;
+  return own === undefined ? left : Math.min(own, left);
+}
+
+/**
+ * Whether the job can still finish before the deadline: the rounds left at the pace of the round
+ * just run, then the profiled runs (each side's own-cost runs per round, at its warmup's pace
+ * with half again for the profiler). A slow runner or a part too big fails here, minutes in,
+ * instead of at the job's time limit hours later.
+ */
+export function projectedEnd(
+  now: number,
+  roundMs: number,
+  roundsLeft: number,
+  rounds: number,
+  sideMs: { ms: number; ownCostRuns: number }[]
+) {
+  const profiles = sideMs.reduce((sum, { ms, ownCostRuns }) => sum + ms * ownCostRuns * 1.5, 0);
+  return now + roundMs * roundsLeft + profiles * rounds;
+}
+
+// GNU timeout signals its whole process group, so the DOM's test workers stop with the run.
+const hasTimeout = process.platform === "linux" && spawnSync("timeout", ["--version"]).status === 0;
+
+function run(
+  script: string,
+  args: string[],
+  install: string | undefined,
+  label: string,
+  limitMs?: number
+) {
   console.log(`${new Date().toISOString().slice(11, 19)} ${label}`);
-  const child = spawnSync(
-    process.execPath,
-    ["--import", "tsx", join(projectRoot, "src", script), ...args],
-    {
-      cwd: projectRoot,
-      env: {
-        ...process.env,
-        ...(install ? { NATIVE_DOM_REALWORLD_INSTALL: install } : {}),
-        INIT_CWD: undefined
-      },
-      stdio: "inherit"
-    }
-  );
-  if (child.status !== 0) console.log(`${label} exited ${child.status ?? child.signal}`);
-  return child.status === 0;
+  const node = [process.execPath, "--import", "tsx", join(projectRoot, "src", script), ...args];
+  const wrapped = limitMs !== undefined && hasTimeout;
+  const [command, ...commandArgs] = wrapped
+    ? ["timeout", "--kill-after=30", `${Math.ceil(limitMs / 1000)}s`, ...node]
+    : node;
+  const child = spawnSync(command!, commandArgs, {
+    cwd: projectRoot,
+    env: {
+      ...process.env,
+      ...(install ? { NATIVE_DOM_REALWORLD_INSTALL: install } : {}),
+      INIT_CWD: undefined
+    },
+    stdio: "inherit",
+    ...(limitMs !== undefined && !wrapped ? { timeout: limitMs } : {})
+  });
+  const timedOut =
+    (wrapped && (child.status === 124 || child.status === 137)) ||
+    (child.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
+  if (timedOut) console.log(`${label} timed out after ${Math.round((limitMs ?? 0) / minute)} min`);
+  else if (child.status !== 0) console.log(`${label} exited ${child.status ?? child.signal}`);
+  return { passed: child.status === 0 && !timedOut, timedOut };
 }
 
 // realmPool is native-dom's default pool, so its sides fail the job like the
@@ -381,20 +435,36 @@ function benchmark(options: ReturnType<typeof parse>) {
     file: string;
     label: string;
   }[] = [];
+  const deadline = deadlineOf();
+  // Each side's first run, warmup or round 1: the pace its later runs are held to.
+  const firstMs = new Map<string, number>();
   for (let round = warmup ? 0 : 1; round <= rounds; round++) {
     // This round's failed sides, and the tests each browser run failed.
     const failures: { side: string; dom: string; failedTests?: string[] }[] = [];
+    const roundStart = Date.now();
     const position = Math.floor(Math.max(0, round - 1) * Math.max(1, sides.length / rounds)) + 1;
     for (const { side, dom, install, args, ownCostRuns } of rotated(sides, position)) {
       const prefix = join(options.out, `${entry}-${side}-${round}`);
       const file = `${prefix}.json`;
       const label = `${entry} ${side} ${round ? `round ${round}/${rounds}` : "warmup"}`;
-      const passed = run(
+      const started = Date.now();
+      const { passed, timedOut } = run(
         options.suite ? "realworld.ts" : "browser-mode.ts",
         [...args, "--runs=1", `--json=${file}`],
         install,
-        label
+        label,
+        runLimit(started, deadline, firstMs.get(side))
       );
+      if (!firstMs.has(side)) firstMs.set(side, Date.now() - started);
+      if (timedOut) {
+        // A hung run or a runner far slower than this side's first run: the rounds left
+        // would take as long, so the job stops here and names the run.
+        console.log(
+          `${entry}: ${label} hit its time limit (three times this side's first run, or the job's deadline); stopping. The run hung or the runner slowed down; re-run the job.`
+        );
+        fail(side, label);
+        return;
+      }
       let ok = passed;
       const browserRun = options.project && existsSync(file) ? browserRunOf(file) : undefined;
       if (browserRun?.failedTests?.length)
@@ -443,9 +513,32 @@ function benchmark(options: ReturnType<typeof parse>) {
       }
       return;
     }
+    if (deadline !== undefined && round < rounds) {
+      const end = projectedEnd(
+        Date.now(),
+        Date.now() - roundStart,
+        rounds - round,
+        rounds,
+        sides.map(({ side, ownCostRuns }) => ({ ms: firstMs.get(side) ?? 0, ownCostRuns }))
+      );
+      if (end > deadline) {
+        const minutes = (ms: number) => Math.round(ms / minute);
+        console.log(
+          `${entry}: this round took ${minutes(Date.now() - roundStart)} min, so the ${rounds - round} left and the profiles need about ${minutes(end - Date.now())} min, but the job has ${minutes(deadline - Date.now())} min left; stopping. The runner is slow or the part is too big: re-run the job, or give the suite more parts.`
+        );
+        failed = true;
+        return;
+      }
+    }
   }
   for (const { args, install, side, file, label } of profiles) {
-    const passed = run("realworld.ts", [...args, `--json=${file}`], install, label);
+    const { passed } = run(
+      "realworld.ts",
+      [...args, `--json=${file}`],
+      install,
+      label,
+      runLimit(Date.now(), deadline)
+    );
     if (!existsSync(file)) console.error(`Missing report: ${file}`);
     if (!passed || !existsSync(file)) fail(side, label);
   }

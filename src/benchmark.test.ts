@@ -3,7 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  deadlineOf,
   failsJob,
+  projectedEnd,
+  runLimit,
   nativeOnlyFailures,
   sameTest,
   parse,
@@ -713,5 +716,35 @@ describe("benchmark-summary", () => {
   it("takes the middle of an even count as the mean of the two", () => {
     expect(median([4, 1, 3, 2])).toBe(2.5);
     expect(median([])).toBeUndefined();
+  });
+});
+
+describe("time limits", () => {
+  const minute = 60_000;
+  it("reads the deadline the workflow sets, and none outside CI", () => {
+    expect(deadlineOf({ BENCHMARK_DEADLINE: "1700000000" })).toBe(1_700_000_000_000);
+    expect(deadlineOf({})).toBeUndefined();
+    expect(deadlineOf({ BENCHMARK_DEADLINE: "soon" })).toBeUndefined();
+  });
+
+  it("limits a run to three times its side's first run, at least 10 minutes, within the deadline", () => {
+    expect(runLimit(0, undefined)).toBeUndefined();
+    expect(runLimit(0, undefined, 2 * minute)).toBe(10 * minute);
+    expect(runLimit(0, undefined, 17 * minute)).toBe(51 * minute);
+    expect(runLimit(0, 300 * minute)).toBe(300 * minute);
+    expect(runLimit(280 * minute, 300 * minute, 17 * minute)).toBe(20 * minute);
+    // Past the deadline a run still gets a minute, so it reports instead of failing to start.
+    expect(runLimit(400 * minute, 300 * minute)).toBe(minute);
+  });
+
+  it("projects the rounds left and the profiles, so a slow runner stops after its first round", () => {
+    // Run #21's n8n part 10: a 99-minute warmup round, 5 rounds left, about 250 minutes to go.
+    const end = projectedEnd(0, 99 * minute, 5, 5, [{ ms: 17 * minute, ownCostRuns: 0 }]);
+    expect(end).toBe(495 * minute);
+    expect(end > 250 * minute).toBe(true);
+    // A healthy part: 15-minute rounds and one profiled side.
+    expect(projectedEnd(0, 15 * minute, 5, 5, [{ ms: 2 * minute, ownCostRuns: 1 }])).toBe(
+      (75 + 15) * minute
+    );
   });
 });
