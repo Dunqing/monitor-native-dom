@@ -39,6 +39,7 @@
     "tldraw-ui": { "aaOwnCost": true },
     "element-plus": { "aaOwnCost": true },
     "mui-material": { "aaOwnCost": true, "isolateOffBaseline": true },
+    "antd": { "aaOwnCost": true },
     "nuxt-ui": { "aaOwnCost": true },
     "mantine": { "aaOwnCost": true, "isolateOffBaseline": true },
     "tiptap": { "aaOwnCost": true },

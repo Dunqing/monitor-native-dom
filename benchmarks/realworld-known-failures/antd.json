@@ -1,0 +1,128 @@
+{
+  "source": "Failures at ant-design 2e65ea2e with native-dom 674dc5dc (release binding) and happy-dom 20.9.0; jsdom passes every test.",
+  "groups": [
+    {
+      "reason": "compares a computed transform with toHaveStyle; getComputedStyle serializes transforms as matrix(), as in Chromium (jsdom echoes the specified value)",
+      "tests": [
+        "Collapse.Semantic > should support function-based classNames and styles",
+        "Drawer > custom MultiDrawer push distance",
+        "Drawer > custom MultiDrawer push with true",
+        "Drawer > render MultiDrawer is child in unmount",
+        "Drawer > render left MultiDrawer",
+        "Drawer > render right MultiDrawer",
+        "Drawer > render top MultiDrawer"
+      ]
+    },
+    {
+      "reason": "inline-style snapshot recorded with jsdom's cssstyle serialization (outline: medium, translate(0px)); native-dom keeps outline: none and translate(0px, 0px), as Chromium does",
+      "tests": [
+        "Card > correct pass tabList props",
+        "Carousel > should works for dotPosition > bottom",
+        "Carousel > should works for dotPosition > left",
+        "Carousel > should works for dotPosition > right",
+        "Carousel > should works for dotPosition > top"
+      ]
+    },
+    {
+      "reason": "assumes rc-motion's leave transition never ends on its own, as in jsdom; native-dom runs the CSS transition and fires transitionend, as Chromium does",
+      "tests": [
+        "Alert > should not close while closable.disabled is true and close after it is false",
+        "App > should work as message and notification config configured in app"
+      ]
+    },
+    {
+      "reason": "reads getComputedStyle right after a rerender changes an inline style on an element with antd's 'transition: all'; native-dom returns the transition's start value, as Chromium does (jsdom has no transitions)",
+      "tests": [
+        "Button.Semantic > should apply dynamic classNames and styles from props function",
+        "Drawer.Semantic > should apply custom classnames & styles function to Drawer",
+        "FloatButton.Semantic > should update classNames when props change (Group)",
+        "Input.OTP > support function classNames and styles",
+        "Input.Search > support function classNames and styles",
+        "Input.Semantic > should apply dynamic classNames and styles from props function",
+        "InputNumber useMergeSemantic > should support function for styles based on size",
+        "Progress classNames & styles function > should apply dynamic classNames and styles from props function",
+        "Segmented.Semantic > support function classNames and styles",
+        "Tree.Semantic > should support function-based classNames and styles",
+        "Typography.Semantic > should support classNames and styles for root, actions, and action"
+      ]
+    },
+    {
+      "reason": "happy-dom 20.9: window.scrollY/pageXOffset are getter-only, so the tests' assignments throw",
+      "doms": ["happy-dom"],
+      "tests": [
+        "BackTop > should scroll to top after click it",
+        "BackTop > should scroll to top immediately when reduced motion is enabled",
+        "Test ScrollTo function > preserves the target window horizontal offset (duration 0)",
+        "Test ScrollTo function > preserves the target window horizontal offset (duration 450)",
+        "Test ScrollTo function > test callback - option",
+        "Test ScrollTo function > test cancel scroll animation",
+        "Test ScrollTo function > test cancel scroll animation with callback",
+        "Test ScrollTo function > test multiple scrollTo calls with cancellation",
+        "Test ScrollTo function > test scrollTo",
+        "getScroll > getScroll window"
+      ]
+    },
+    {
+      "reason": "happy-dom 20.9: inline-style snapshots differ from the jsdom-recorded ones",
+      "doms": ["happy-dom"],
+      "tests": [
+        "Badge > render Badge status/color when contains children",
+        "Badge > should be compatible with borderColor style",
+        "Badge > should display custom color and number is 0",
+        "Badge > should support offset when count is a ReactNode",
+        "Drawer > style/drawerStyle/headerStyle/bodyStyle should work",
+        "Image > Default Group preview props",
+        "Table > renders empty table with fixed columns > should work",
+        "Tree checkable node align (debug) > RTL: checkbox still uses block-axis margin (not swapped with inline)",
+        "Tree checkable node align (debug) > blockNode + checkable + wrapping parent (flex stretch on content)",
+        "Tree checkable node align (debug) > custom component token titleHeight (larger row): margin offset scales",
+        "Tree checkable node align (debug) > custom component token titleHeight (tight row)",
+        "Tree checkable node align (debug) > default token: multi-line parent and child",
+        "Tree checkable node align (debug) > default token: single-line parent"
+      ]
+    },
+    {
+      "reason": "happy-dom 20.9: getComputedStyle returns named or hex colors instead of rgb()",
+      "doms": ["happy-dom"],
+      "tests": [
+        "App > support style",
+        "DatePicker.Semantic > should support semantic styles",
+        "InputNumber allowClear > merges clear semantic classes and styles from ConfigProvider and props",
+        "List Item Layout > List.Item support styles and classNames",
+        "Menu.Semantic > support MenuItem style",
+        "Space.Semantic > should support styles as function",
+        "Space.Semantic > should support styles as object",
+        "Tag.Semantic > support classNames and styles as functions",
+        "Tag.Semantic > support classNames and styles as objects",
+        "Typography.Semantic > should support classNames and styles for textarea in editing mode"
+      ]
+    },
+    {
+      "reason": "happy-dom 20.9: getComputedStyle misses inline styles or resolves CSS variables differently",
+      "doms": ["happy-dom"],
+      "tests": [
+        "Alert.Semantic > should support classNames and styles as functions",
+        "App > should respect notification placement config from props in priority",
+        "Badge.Semantic > should support classNames and styles",
+        "Card.Semantic > should support useMergeSemantic with mergedProps",
+        "Form.Semantic > should support useMergeSemantic with mergedProps",
+        "Pagination.Semantic > support function classNames and styles",
+        "TimeLine > support classNames and styles as objects",
+        "Tour.Semantic > support custom styles as function",
+        "Upload.Semantic > should work with styles function",
+        "prefix and suffix > should apply colorText token to filled variant without affix",
+        "prefix and suffix > should support colorErrorAffix token for error status affix",
+        "prefix and suffix > should support colorWarningAffix token for warning status affix",
+        "useBreakpoint > preserves the null default used by responsive gutters during hydration"
+      ]
+    },
+    {
+      "reason": "happy-dom 20.9: a click on a label dispatches the change handler twice",
+      "doms": ["happy-dom"],
+      "tests": [
+        "Checkbox > event bubble should not trigger twice",
+        "Radio > event bubble should not trigger twice"
+      ]
+    }
+  ]
+}

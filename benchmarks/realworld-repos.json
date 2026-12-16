@@ -158,6 +158,11 @@
       "dir": "base-ui-solid",
       "url": "https://github.com/ZerNico/base-ui-solid",
       "commit": "7110af2ca04074ad4c8339e49ce46c89a78260b8"
+    },
+    {
+      "dir": "antd",
+      "url": "https://github.com/ant-design/ant-design",
+      "commit": "2e65ea2e21643f26f0c78c12a4a29c7a2b04b78b"
     }
   ]
 }

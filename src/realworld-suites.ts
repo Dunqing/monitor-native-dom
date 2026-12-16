@@ -841,6 +841,24 @@ export const suites: Suite[] = [
     commands: vitestCommands([])
   },
   {
+    name: "antd",
+    ecosystem: "react",
+    tier: "extended",
+    cwd: join(defaultRoot, "antd"),
+    // vitest.config.ts is ant-design's Vitest port of its Jest suite; it leaves out
+    // the demo, image, a11y and node tests and the files not yet ported.
+    description:
+      "Ant Design's component tests (React 19) at 2e65ea2e on its Vitest config, overriding its default jsdom.",
+    excludedFiles: [
+      {
+        glob: "components/timeline/__tests__/semantic.test.tsx",
+        reason: "never finishes on happy-dom 20.9: its worker spins at 100% CPU",
+        doms: ["happy-dom"]
+      }
+    ],
+    commands: vitestCommands([])
+  },
+  {
     name: "lexical",
     ecosystem: "react",
     tier: "extended",
