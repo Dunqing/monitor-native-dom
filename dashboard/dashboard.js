@@ -381,12 +381,6 @@ export function orderedRuns(runs, now = Date.now()) {
   return [...runs].sort((a, b) => priority(b) - priority(a) || b.number - a.number);
 }
 
-/**
- * Every comparison on one page. Each table column group is one comparison and metric; its
- * sub-columns are the references. The project pool, a DOM comparison, leads; realmPool against
- * the project pool (end-to-end) follows for every project; realmPool against isolation off, a
- * diagnostic only opted-in projects have, comes last.
- */
 /** The metrics the tables can show, by their name in the URL (?metric=memory). */
 export const tableMetrics = { wall: "wallMs", memory: "peakPssMB", "dom-setup": "ownCostMs" };
 
@@ -396,7 +390,13 @@ export function metricFromUrl(href) {
   return Object.hasOwn(tableMetrics, name ?? "") ? tableMetrics[name] : "wallMs";
 }
 
-/** The column groups of a table, every metric, or only `only`'s when given. */
+/**
+ * Every comparison on one page. Each table column group is one comparison and metric; its
+ * sub-columns are the references. The project pool, a DOM comparison, leads; realmPool against
+ * the project pool (end-to-end) follows for every project; realmPool against isolation off, a
+ * diagnostic only opted-in projects have, comes last. Every metric, or only
+ * `only`'s when given.
+ */
 export function matrixGroups(rows, kind, only) {
   const has = (view) => projectRows(rows, view).length > 0;
   const group = (view, metric, title, extra = {}) =>
@@ -548,18 +548,22 @@ export function renderDashboard(root, feed) {
   // The metric both tables show; the URL keeps it (?metric=memory) so a link opens the same view.
   let metric = metricFromUrl(root.ownerDocument.location.href);
   const metricInputs = [...root.querySelectorAll('input[name="metric"]')];
+  function setMetric(next) {
+    metric = next;
+    for (const input of metricInputs) input.checked = input.value === metric;
+    // Column indexes differ per metric, so a kept sort key would point at another column.
+    for (const kind of Object.keys(sorting)) delete sorting[kind];
+    const url = new URL(root.ownerDocument.location.href);
+    const name = Object.keys(tableMetrics).find((key) => tableMetrics[key] === metric);
+    if (metric === "wallMs") url.searchParams.delete("metric");
+    else url.searchParams.set("metric", name);
+    root.ownerDocument.defaultView?.history.replaceState(null, "", url);
+  }
   for (const input of metricInputs) {
     input.checked = input.value === metric;
     input.addEventListener("change", () => {
       if (!input.checked) return;
-      metric = input.value;
-      // Column indexes differ per metric, so a kept sort key would point at another column.
-      for (const kind of Object.keys(sorting)) delete sorting[kind];
-      const url = new URL(root.ownerDocument.location.href);
-      const name = Object.keys(tableMetrics).find((key) => tableMetrics[key] === metric);
-      if (metric === "wallMs") url.searchParams.delete("metric");
-      else url.searchParams.set("metric", name);
-      root.ownerDocument.defaultView?.history.replaceState(null, "", url);
+      setMetric(input.value);
       if (run) renderRows();
     });
   }
@@ -1066,11 +1070,13 @@ export function renderDashboard(root, feed) {
     });
     const shown = renderMatrix("suite") + renderMatrix("browser");
     for (const scroller of root.querySelectorAll(".matrix-scroller")) markScroll(scroller);
+    // A table already saying it has no figures for the metric needs no second message.
+    const metricEmpty = [...root.querySelectorAll(".metric-empty")].some((note) => !note.hidden);
     get("#no-rows").textContent =
       run.inProgress && !run.rows.length
         ? "No project has published measurements yet."
         : "No projects match this filter.";
-    get("#no-rows").hidden = shown > 0;
+    get("#no-rows").hidden = shown > 0 || (metricEmpty && !filter.value.trim());
   }
 
   function renderRun() {
@@ -1160,6 +1166,11 @@ export function renderDashboard(root, feed) {
     const [, kind, slug] = match;
     const name = projectNames(run.rows, kind).find((name) => slugOf(name) === slug);
     if (!name) return;
+    // A project the shown metric has no figures for is in the wall-time table.
+    const inMetric = matrixGroups(run.rows, kind, metric).some(({ view }) =>
+      projectRows(run.rows, view).some(({ project }) => project === name)
+    );
+    if (!inMetric) setMetric("wallMs");
     target = hash;
     open.add(`${kind}:${name}`);
     if (!name.toLowerCase().includes(filter.value.trim().toLowerCase())) filter.value = "";
