@@ -535,6 +535,13 @@
         "AgentSkillViewer > ignores a late image load event after the theme changes",
         "AgentSkillViewer > ignores a late image error event after the theme changes"
       ]
+    },
+    {
+      "reason": "Chromium-same (native-dom t687): the test pastes a File holding the bytes \"image\" as image/png, so the attachment preview's <img src=blob:...> fails to decode and fires error, and N8nAttachment then drops the <img> (hasPreviewError), which the test's getByRole('img', { name: 'context.png' }) looks for. Chromium 158 fires that error about 9 ms after src is set; the test spends about 50-65 ms between the paste and its last assertion, so in Chromium the preview is gone before then. native-dom fires it since b72e402a (blob: images load outside browser mode), 55-290 ms after the paste, so whether a case fails depends on timing (on main f529ff3 the first case fails in the full file and passes alone; b72e402a^ passes both). jsdom and happy-dom never load the image",
+      "tests": [
+        "InstanceAiEmptyView > keeps a pasted attachment and text Build me an invoice automation after failure",
+        "InstanceAiEmptyView > keeps a pasted attachment and text A new prompt after failure"
+      ]
     }
   ]
 }
