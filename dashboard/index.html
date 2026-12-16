@@ -151,15 +151,33 @@
             <li><span class="chip-key is-invalid">n/c</span> not comparable</li>
             <li><span class="chip-key">~</span> single reading</li>
           </ul>
-          <label class="search"
-            ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-              <g fill="none" stroke="currentColor" stroke-width="1.5">
-                <circle cx="6.7" cy="6.7" r="4.5" />
-                <path d="m10 10 3.8 3.8" />
-              </g></svg
-            ><span class="sr-only">Filter projects</span
-            ><input id="project" type="search" placeholder="Find project…"
-          /></label>
+          <div class="controls">
+            <fieldset class="metrics">
+              <legend class="sr-only">Metric shown in the tables</legend>
+              <label
+                ><input type="radio" name="metric" value="wallMs" checked /><span
+                  >Wall time</span
+                ></label
+              >
+              <label
+                ><input type="radio" name="metric" value="peakPssMB" /><span>Memory</span></label
+              >
+              <label
+                ><input type="radio" name="metric" value="ownCostMs" /><span
+                  >DOM + setup</span
+                ></label
+              >
+            </fieldset>
+            <label class="search"
+              ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <g fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="6.7" cy="6.7" r="4.5" />
+                  <path d="m10 10 3.8 3.8" />
+                </g></svg
+              ><span class="sr-only">Filter projects</span
+              ><input id="project" type="search" placeholder="Find project…"
+            /></label>
+          </div>
         </div>
         <section id="suite-matrix" aria-labelledby="suite-title">
           <div class="section-head">
@@ -175,7 +193,7 @@
           >
             <table class="matrix">
               <caption class="sr-only">
-                Library suites: native-dom against happy-dom and jsdom, every metric
+                Library suites: native-dom against happy-dom and jsdom, the selected metric
               </caption>
               <thead></thead>
               <tbody></tbody>
@@ -196,7 +214,7 @@
           >
             <table class="matrix">
               <caption class="sr-only">
-                Browser projects: native-dom against Chromium, every metric
+                Browser projects: native-dom against Chromium, the selected metric
               </caption>
               <thead></thead>
               <tbody></tbody>

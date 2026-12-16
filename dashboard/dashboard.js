@@ -387,10 +387,20 @@ export function orderedRuns(runs, now = Date.now()) {
  * the project pool (end-to-end) follows for every project; realmPool against isolation off, a
  * diagnostic only opted-in projects have, comes last.
  */
-export function matrixGroups(rows, kind) {
+/** The metrics the tables can show, by their name in the URL (?metric=memory). */
+export const tableMetrics = { wall: "wallMs", memory: "peakPssMB", "dom-setup": "ownCostMs" };
+
+/** The table metric a URL asks for; wall time unless it names another. */
+export function metricFromUrl(href) {
+  const name = new URL(href).searchParams.get("metric");
+  return Object.hasOwn(tableMetrics, name ?? "") ? tableMetrics[name] : "wallMs";
+}
+
+/** The column groups of a table, every metric, or only `only`'s when given. */
+export function matrixGroups(rows, kind, only) {
   const has = (view) => projectRows(rows, view).length > 0;
   const group = (view, metric, title, extra = {}) =>
-    has(view)
+    has(view) && (!only || metric === only)
       ? [
           {
             view,
@@ -535,6 +545,24 @@ export function renderDashboard(root, feed) {
   let linkedRun = new URL(root.ownerDocument.location.href).searchParams.get("run");
   // Per table: the column to sort by, as "<group index>:<reference>".
   const sorting = {};
+  // The metric both tables show; the URL keeps it (?metric=memory) so a link opens the same view.
+  let metric = metricFromUrl(root.ownerDocument.location.href);
+  const metricInputs = [...root.querySelectorAll('input[name="metric"]')];
+  for (const input of metricInputs) {
+    input.checked = input.value === metric;
+    input.addEventListener("change", () => {
+      if (!input.checked) return;
+      metric = input.value;
+      // Column indexes differ per metric, so a kept sort key would point at another column.
+      for (const kind of Object.keys(sorting)) delete sorting[kind];
+      const url = new URL(root.ownerDocument.location.href);
+      const name = Object.keys(tableMetrics).find((key) => tableMetrics[key] === metric);
+      if (metric === "wallMs") url.searchParams.delete("metric");
+      else url.searchParams.set("metric", name);
+      root.ownerDocument.defaultView?.history.replaceState(null, "", url);
+      if (run) renderRows();
+    });
+  }
   const open = new Set();
   // The project row the URL hash points at, as "<kind>-<slug>", e.g. "suite-vueuse".
   let target;
@@ -817,7 +845,8 @@ export function renderDashboard(root, feed) {
 
   function renderMatrix(kind) {
     const section = get(`#${kind}-matrix`);
-    const groups = matrixGroups(run.rows, kind).map((group) => {
+    // Every metric's groups feed a project's opened details; the columns show the chosen metric.
+    const allGroups = matrixGroups(run.rows, kind).map((group) => {
       const rows = projectRows(run.rows, group.view);
       return {
         ...group,
@@ -825,11 +854,22 @@ export function renderDashboard(root, feed) {
         references: referencesIn(rows)
       };
     });
+    const groups = allGroups.filter((group) => group.metric === metric);
     const query = filter.value.trim().toLowerCase();
     const names = [...new Set(groups.flatMap((group) => [...group.projects.keys()]))].filter(
       (name) => name.toLowerCase().includes(query)
     );
-    section.hidden = groups.length === 0;
+    section.hidden = allGroups.length === 0;
+    const table = section.querySelector("table");
+    let empty = section.querySelector(".metric-empty");
+    if (!empty) {
+      empty = create("p", undefined, "metric-empty");
+      section.querySelector(".section-head").after(empty);
+    }
+    const label = { wallMs: "wall time", peakPssMB: "memory", ownCostMs: "DOM + setup" }[metric];
+    empty.textContent = `No ${label} figures for these projects.`;
+    empty.hidden = groups.length > 0 || allGroups.length === 0;
+    section.querySelector(".scroller").hidden = groups.length === 0;
     if (!groups.length) return 0;
 
     const columns = groups.flatMap((group, index) =>
@@ -857,7 +897,6 @@ export function renderDashboard(root, feed) {
       return b[0] - a[0] || b[1] - a[1] || left.localeCompare(right);
     });
 
-    const table = section.querySelector("table");
     const top = create("tr");
     const corner = create("th", "Project");
     corner.rowSpan = 2;
@@ -896,7 +935,7 @@ export function renderDashboard(root, feed) {
       th.append(button);
       sub.append(th);
     }
-    // Wall time against every reference over the recent full runs, when there are any.
+    // The chosen metric against every reference over the recent full runs, when there are any.
     const history = trendRuns(runs, run);
     const showTrend = history.length > 1;
     if (showTrend) {
@@ -980,17 +1019,17 @@ export function renderDashboard(root, feed) {
       if (showTrend) {
         const lines = groups[0].references.map((reference) => ({
           reference,
-          points: series(history, kind, name, reference, "wallMs")
+          points: series(history, kind, name, reference, metric)
         }));
         const td = create("td", undefined, "trend");
         td.append(sparkline(root.ownerDocument, lines, { width: 112, height: 26 }));
-        td.title = sparkTitle(lines, "Wall time");
+        td.title = sparkTitle(lines, scoreTitles[metric]);
         tr.append(td);
       }
       body.push(tr);
       if (open.has(`${kind}:${name}`))
         body.push(
-          details({ project: name }, groups, columns.length + 1 + (showTrend ? 1 : 0), kind)
+          details({ project: name }, allGroups, columns.length + 1 + (showTrend ? 1 : 0), kind)
         );
     }
     table.tBodies[0].replaceChildren(...body);

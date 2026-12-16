@@ -231,6 +231,27 @@ it("leads with the project pool, then realmPool end-to-end, then the isolation-o
   expect([1.1, 1 / 1.3, 1.6, 2.5, 1 / 4].map(cellStep)).toEqual([1, 2, 3, 4, 5]);
 });
 
+it("shows one metric at a time, chosen by ?metric= in the URL", async () => {
+  const { matrixGroups, metricFromUrl } = await import(
+    new URL("../dashboard/dashboard.js", import.meta.url).href
+  );
+  const e2e = { ...rows[0], group: "realm", pool: "realmPool" };
+  const titles = (groups: { title: string }[]) => groups.map(({ title }) => title);
+  expect(titles(matrixGroups([...rows, e2e], "suite", "wallMs"))).toEqual([
+    "Project pool · wall time",
+    "realmPool vs project pool · wall time"
+  ]);
+  expect(titles(matrixGroups([...rows, e2e], "suite", "peakPssMB"))).toEqual([
+    "Project pool · memory"
+  ]);
+  expect(titles(matrixGroups(rows, "browser", "ownCostMs"))).toEqual([]);
+  const page = "https://example.test/?run=3";
+  expect(metricFromUrl(page)).toBe("wallMs");
+  expect(metricFromUrl(`${page}&metric=memory`)).toBe("peakPssMB");
+  expect(metricFromUrl(`${page}&metric=dom-setup`)).toBe("ownCostMs");
+  expect(metricFromUrl(`${page}&metric=toString`)).toBe("wallMs");
+});
+
 it("summarizes wall time in plain sentences, leaving out a reference with nothing comparable", async () => {
   const { summaryText } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
   const realm = rows.map((row) => ({ ...row, group: "realm", pool: "realmPool" }));

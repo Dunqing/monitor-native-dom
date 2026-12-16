@@ -269,6 +269,10 @@ select {
 .metrics input:focus-visible + span {
   outline: 2px solid var(--point);
 }
+.metric-empty {
+  color: var(--muted);
+  font-size: 14px;
+}
 .controls {
   gap: 8px;
   font-size: 13px;

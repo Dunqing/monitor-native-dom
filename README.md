@@ -131,7 +131,9 @@ The dashboard leads with the project pool, the comparison every project has and 
 that compares DOMs alone: the scorecard, the tables and the day-to-day trends follow it. The
 end-to-end `realmPool` comparison follows for every Vitest project: what switching to native-dom
 gets you, including `realmPool`'s own speedup. The isolation-off comparison comes last, as a
-diagnostic of what `realmPool`'s per-file isolation still costs.
+diagnostic of what `realmPool`'s per-file isolation still costs. A switch above the tables picks
+the metric they show: wall time, peak memory or DOM + setup (`?metric=memory` or
+`?metric=dom-setup` keeps it in a link). An opened project lists every metric.
 
 The harness adapts the upstream commands and applies the same exclusions to each side. The
 [benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
@@ -193,7 +195,7 @@ headline counts and medians, which use only comparable pairs.
 
 **Day to day.** Each run lands on a different GitHub runner, so the dashboard tracks native-dom's
 ratio against the references that ran beside it rather than raw seconds. Each table's trend column
-draws that ratio over the last 14 full runs, broken where the setup or a reference's version
+draws that ratio, for the metric shown, over the last 14 full runs, broken where the setup or a reference's version
 changed. **Since the previous run** lists projects whose ratio moved, against every comparable
 reference in the same direction, by more than either run's A/A noise and at least 5%. These are
 leads, not verdicts: confirm a library suite with the paired run its row offers, which compares the
