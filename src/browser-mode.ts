@@ -192,6 +192,31 @@ const projects: BrowserProject[] = [
         ],
         reason:
           "flaky on native-dom: bits-ui selection-sync timers race selectionchange (native-dom t642, t653)"
+      },
+      {
+        tests: [
+          "should respect the `interactOutsideBehavior` prop",
+          "should open nested context menus",
+          "singleton: should support imperative tether open/close",
+          "singleton: controlled mode should support programmatic trigger changes"
+        ],
+        reason:
+          "flaky on Chromium (11, 7, 7 and 2 of 12 rounds in benchmark runs #22 and #23): each asserts a popup bits-ui closes moments later (the link preview when the pointer leaves it, the outer context menu once the nested one opens, a moved tooltip after its 10 ms outside-press debounce), and passes only when the assertion runs first. native-dom closes the same popups and passes on timing (native-dom t715)"
+      },
+      {
+        tests: [
+          "singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window"
+        ],
+        reason:
+          "flaky on Chromium (11 of 12 rounds): the mouse left on trigger-2 by the previous test gets pointerenter when the next render puts trigger-2 under it, so the tooltip opens before the test hovers trigger-1, which then opens instant-open. native-dom resets the pointer between tests (native-dom t715)"
+      },
+      {
+        tests: [
+          "Hidden Until Found Behavior > should call onValueChange when beforematch event opens the accordion",
+          "Collapsible  > Hidden Until Found Behavior > should call onOpenChange when beforematch event opens the collapsible"
+        ],
+        reason:
+          "flaky on Chromium (1 of 12 rounds each in benchmark run #23): the test waits a fixed 10 ms for the state update (native-dom t715)"
       }
     ]
   },
