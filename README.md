@@ -157,8 +157,8 @@ and never past a deadline 15 minutes before the job's own limit. After every rou
 projects the rounds left and the profiled runs; if they can't finish by the deadline, it stops
 there and says so. A hung run or a runner far slower than usual then fails in minutes, not at
 the job's limit hours later; re-run the job, or give the suite more parts.
-Known failures marked `runInPlace` still execute and can invalidate a comparison, even when the
-Actions job passes.
+Known failures marked `runInPlace` still execute. Their failures are accepted: a run that fails
+only in tests listed for its DOM still counts, as long as both sides ran the same tests.
 
 - **Wall time** is the median of the timed rounds. The dashboard shows one row per project, with
   native-dom and each reference side by side, and labels each reference with the winner, such as
@@ -193,7 +193,7 @@ noise" in the summary). Rows with one round or no A/A estimate are `indicative`.
 happy-dom's, jsdom's and Chromium's versions (`other.domVersion`); a version that changes between
 rounds invalidates the row.
 
-Ratios require passing, complete, equivalent workloads. Vitest checks test identities and outcomes;
+Ratios require passing, complete, equivalent workloads. Vitest checks which tests ran, by name, and no unlisted test may fail;
 Jest checks counts. A failed reference does not invalidate a valid comparison against another.
 The dashboard flags a pair that is not comparable, with the reason, and leaves it out of the
 headline counts and medians, which use only comparable pairs.

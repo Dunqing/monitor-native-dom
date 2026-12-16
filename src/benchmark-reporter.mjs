@@ -19,7 +19,10 @@ export default class BenchmarkReporter {
         domIsolate.add(isolate !== false);
       }
       for (const test of module.children.allTests()) {
-        tests.push(JSON.stringify([file, test.fullName, test.result().state]));
+        // Which tests ran, not how they ended: failures are judged by name elsewhere, and an
+        // accepted known failure on one side must not make the sides' workloads differ.
+        const { state } = test.result();
+        tests.push(JSON.stringify([file, test.fullName, state === "failed" ? "passed" : state]));
       }
     }
     const digest = createHash("sha256").update(tests.sort().join("\n")).digest("hex");

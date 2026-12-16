@@ -146,7 +146,6 @@ function profileCost(timed: Sample[], name: string, side: string, plan?: Benchma
       if (
         profile.failed ||
         profile.failedTests?.length ||
-        profile.acceptedFailures?.length ||
         profile.missingWorkerProfiles ||
         profile.unreadableWorkerProfiles ||
         !Number.isFinite(profile.domCpuMs) ||
@@ -192,15 +191,14 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     if (participant && participant.dom !== ("dom" in run ? run.dom : run.mode)) {
       issues.add("unexpected environment");
     }
+    // Accepted known failures, listed for this DOM and run in place, don't fail a run; the
+    // workload check below still requires both sides to have run the same tests.
+    const accepted = ("dom" in run && run.acceptedFailures?.length) || 0;
     if (
       run.exitCode !== 0 ||
-      tests?.failed ||
+      (tests?.failed ?? 0) > accepted ||
       ("dom" in run &&
-        (run.unhandledErrors ||
-          run.environmentError ||
-          run.acceptedFailures?.length ||
-          run.failedTests?.length ||
-          run.timeouts))
+        (run.unhandledErrors || run.environmentError || run.failedTests?.length || run.timeouts))
     ) {
       issues.add(round ? "failed tests/run" : "warmup failed");
       if (round) failedRuns++;
@@ -212,11 +210,16 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
       (!workload?.digest || !workload.pools?.length || workload.count !== tests?.total)
     )
       issues.add("unverified tests");
+    // Which tests ran, not how they ended: an accepted failure is still a test that ran.
     if (tests)
       workloads.add(
-        [tests.passed, tests.failed, tests.skipped, tests.todo, tests.total, workload?.digest].join(
-          ":"
-        )
+        [
+          tests.passed + tests.failed,
+          tests.skipped,
+          tests.todo,
+          tests.total,
+          workload?.digest
+        ].join(":")
       );
     const actual = workload?.pools?.join(",");
     if (actual) pools.add(actual);

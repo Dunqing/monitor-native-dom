@@ -494,6 +494,23 @@ describe("benchmark-summary", () => {
     expect(row("threads")).not.toContain("2.00x");
   });
 
+  it("accepts known failures that run in place, but no other failure", () => {
+    const { write, row } = fixture();
+    const accepted = {
+      exitCode: 0,
+      tests: { passed: 8, total: 10, failed: 2, skipped: 0, todo: 0 },
+      acceptedFailures: ["a > one", "a > two"],
+      failedTests: []
+    };
+    for (const round of [0, 1, 2]) write("main", round, accepted);
+    expect(row("forks")).toContain("2.00x");
+    expect(row("forks")).not.toContain("different tests");
+    write("main", 1, { ...accepted, tests: { ...accepted.tests, passed: 7, failed: 3 } });
+    expect(row("forks")).toContain("failed tests/run");
+    write("main", 1, { ...accepted, failedTests: ["b > three"] });
+    expect(row("forks")).toContain("failed tests/run");
+  });
+
   it("compares vmForks to vmForks only, rejecting wrong pools and failed warmups", () => {
     const { write, row } = fixture();
     write("happy-dom", 0, { exitCode: 1 });
