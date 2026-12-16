@@ -28,6 +28,7 @@ import {
   hasUnhandledErrors,
   parseTestCounts,
   parseWorkload,
+  acceptedIn,
   splitFailedTests,
   unhandledErrorOrigins,
   type TestCounts
@@ -303,7 +304,7 @@ export function runSuite(
   );
   const failures = splitFailedTests(
     suiteRunner(suite).failedTests(output),
-    applicableKnownFailures(suite)
+    acceptedIn(applicableKnownFailures(suite), dom)
   );
   return {
     suite: suite.name,

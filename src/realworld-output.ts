@@ -106,6 +106,11 @@ export function countRealmLeakWarnings(output: string): { count: number; lowerBo
  * failures, which fail the run, and the failures of known failures that run in
  * place, which are accepted. Known-failure names leave the file out.
  */
+/** The known failures a run on `dom` accepts: those listing it, and native-dom for entries with none. */
+export function acceptedIn<T extends { doms?: string[] }>(failures: T[], dom: string): T[] {
+  return failures.filter((failure) => (failure.doms ?? ["native-dom"]).includes(dom));
+}
+
 export function splitFailedTests(
   failedTests: string[],
   knownFailures: { test: string; runInPlace?: boolean }[]

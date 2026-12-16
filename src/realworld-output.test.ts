@@ -6,6 +6,7 @@ import {
   failedVitestTests,
   hasUnhandledErrors,
   parseTestCounts,
+  acceptedIn,
   splitFailedTests,
   stripFailureSuffix,
   unhandledErrorOrigins
@@ -225,5 +226,14 @@ describe("countTimeouts", () => {
       )
     ).toBe(3);
     expect(countTimeouts("AssertionError: expected 1 to be 2")).toBe(0);
+  });
+});
+
+describe("acceptedIn", () => {
+  it("accepts a known failure only in the DOMs it lists, native-dom when it lists none", () => {
+    const failures = [{ test: "a" }, { test: "b", doms: ["happy-dom"] }];
+    expect(acceptedIn(failures, "native-dom").map(({ test }) => test)).toEqual(["a"]);
+    expect(acceptedIn(failures, "happy-dom").map(({ test }) => test)).toEqual(["b"]);
+    expect(acceptedIn(failures, "jsdom")).toEqual([]);
   });
 });

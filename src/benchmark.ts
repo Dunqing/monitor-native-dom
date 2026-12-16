@@ -336,11 +336,29 @@ export function saveProfilesArgs(root: string | undefined, side: string, round: 
   return root && round === 1 && savedSides.has(side) ? [`--save-profiles=${join(root, side)}`] : [];
 }
 
-function browserRunOf(file: string): { exitCode?: number | null; failedTests?: string[] } {
+function browserRunOf(file: string): {
+  exitCode?: number | null;
+  failedTests?: string[];
+  acceptedFailures?: string[];
+} {
   return (
     (JSON.parse(readFileSync(file, "utf8")) as { runs?: { exitCode?: number | null }[] })
       .runs?.[0] ?? {}
   );
+}
+
+/**
+ * The tests a browser run failed, for comparing a round's sides. Chromium's accepted failures
+ * count, so native-dom failing a test that is flaky on Chromium too still doesn't stop the job.
+ */
+export function roundFailedTests(
+  dom: string,
+  run: { failedTests?: string[]; acceptedFailures?: string[] } | undefined
+): string[] {
+  return [
+    ...(run?.failedTests ?? []),
+    ...(dom === "chromium" ? (run?.acceptedFailures ?? []) : [])
+  ];
 }
 
 /**
@@ -435,6 +453,7 @@ function benchmark(options: ReturnType<typeof parse>) {
     label: string;
   }[] = [];
   const deadline = deadlineOf();
+  const stopped = new Set<string>();
   // Each side's first run, warmup or round 1: the pace its later runs are held to.
   const firstMs = new Map<string, number>();
   for (let round = warmup ? 0 : 1; round <= rounds; round++) {
@@ -443,6 +462,8 @@ function benchmark(options: ReturnType<typeof parse>) {
     const roundStart = Date.now();
     const position = Math.floor(Math.max(0, round - 1) * Math.max(1, sides.length / rounds)) + 1;
     for (const { side, dom, install, args, ownCostRuns } of rotated(sides, position)) {
+      // A side that doesn't fail the job and hit its time limit sits out the rounds left.
+      if (stopped.has(side)) continue;
       const prefix = join(options.out, `${entry}-${side}-${round}`);
       const file = `${prefix}.json`;
       const label = `${entry} ${side} ${round ? `round ${round}/${rounds}` : "warmup"}`;
@@ -459,15 +480,19 @@ function benchmark(options: ReturnType<typeof parse>) {
         // A hung run or a runner far slower than this side's first run: the rounds left
         // would take as long, so the job stops here and names the run.
         console.log(
-          `${entry}: ${label} hit its time limit (three times this side's first run, or the job's deadline); stopping. The run hung or the runner slowed down; re-run the job.`
+          `${entry}: ${label} hit its time limit (three times this side's first run, or the job's deadline); ${failsJob(side) ? "stopping" : `${side} sits out the rounds left, its rows marked`}. The run hung or the runner slowed down; re-run the job.`
         );
         fail(side, label);
+        if (!failsJob(side)) {
+          stopped.add(side);
+          continue;
+        }
         return;
       }
       let ok = passed;
       const browserRun = options.project && existsSync(file) ? browserRunOf(file) : undefined;
-      if (browserRun?.failedTests?.length)
-        failures.push({ side, dom, failedTests: browserRun.failedTests });
+      const failedTests = roundFailedTests(dom, browserRun);
+      if (failedTests.length) failures.push({ side, dom, failedTests });
       if (!existsSync(file)) {
         console.error(`Missing report: ${file}`);
         ok = false;

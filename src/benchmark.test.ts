@@ -13,6 +13,7 @@ import {
   stopsJob,
   readPlan,
   rotated,
+  roundFailedTests,
   saveProfilesArgs,
   suitePlan,
   suiteSides
@@ -77,6 +78,17 @@ describe("benchmark", () => {
     expect(stopsJob([native("realm-aa")])).toBe(true);
     expect(stopsJob([{ side: "noisolate-jsdom", dom: "jsdom" }])).toBe(false);
     expect(stopsJob([native("vm-native-dom")])).toBe(false);
+    expect(stopsJob([native("noisolate-native-dom")])).toBe(false);
+    // Chromium's accepted failures still excuse native-dom failing the same test.
+    const accepted = { failedTests: [], acceptedFailures: ["a.test.ts > flaky"] };
+    expect(roundFailedTests("chromium", accepted)).toEqual(["a.test.ts > flaky"]);
+    expect(roundFailedTests("native-dom", accepted)).toEqual([]);
+    expect(
+      stopsJob([
+        native("main", ["a.test.ts > flaky"]),
+        { side: "chromium", dom: "chromium", failedTests: roundFailedTests("chromium", accepted) }
+      ])
+    ).toBe(false);
     // Browser mode: Chromium's own failures in the same round don't count.
     expect(stopsJob([native("main", ["a.test.ts > flaky"]), chromium])).toBe(false);
     expect(stopsJob([native("aa", ["a.test.ts > flaky", "b.test.ts > gap"]), chromium])).toBe(true);
