@@ -146,6 +146,11 @@ const projects: BrowserProject[] = [
         ],
         reason:
           "fails in every environment including Chromium: Vitest 5.1.2's toHaveTextContent matches the whole text exactly; remove once Vuetify updates these tests (native-dom t692)"
+      },
+      {
+        tests: ["VInfiniteCarousel > runs the loop the other way when reversed"],
+        reason:
+          "flaky on native-dom: animation frames run on the next macrotask (~1.7 ms apart, sometimes ~0.5 ms; Chromium ~16.7 ms), and the test parks the loop 1 ms before its rollover and assumes two frames pass it; 2 of 60 realm runs time out (native-dom t692)"
       }
     ]
   },
