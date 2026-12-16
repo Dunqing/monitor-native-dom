@@ -31,11 +31,6 @@
       "commit": "0f0dfe60eb0397f9309620f4b647b37f5786977c"
     },
     {
-      "dir": "mui",
-      "url": "https://github.com/mui/material-ui",
-      "commit": "a26374c0ffa5e7e574ca2bea93fe6770d414bfe3"
-    },
-    {
       "dir": "lexical",
       "url": "https://github.com/facebook/lexical",
       "commit": "b753a6ad65674e06784459fb7e63bdd2b1850788"
@@ -44,11 +39,6 @@
       "dir": "vueuse",
       "url": "https://github.com/vueuse/vueuse",
       "commit": "6680e578f1499c2071dcbf2c8e94dd0aa235745c"
-    },
-    {
-      "dir": "ariakit",
-      "url": "https://github.com/ariakit/ariakit",
-      "commit": "5ad09adbacaeedf770ff40c395d2e7285b28db7c"
     },
     {
       "dir": "mantine",

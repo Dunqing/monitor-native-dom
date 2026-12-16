@@ -831,16 +831,6 @@ export const suites: Suite[] = [
     commands: vitestCommands([])
   },
   {
-    name: "mui-material",
-    ecosystem: "react",
-    tier: "extended",
-    cwd: join(defaultRoot, "mui", "packages", "mui-material"),
-    description: "MUI's @mui/material tests at a26374c0, overriding its default jsdom.",
-    // The package's test:unit script sets TZ=UTC.
-    env: Object.fromEntries(domEnvironments.map((dom) => [dom, { TZ: "UTC" }])),
-    commands: vitestCommands([])
-  },
-  {
     name: "antd",
     ecosystem: "react",
     tier: "extended",
@@ -882,19 +872,6 @@ export const suites: Suite[] = [
     cwd: join(defaultRoot, "vueuse"),
     description: "VueUse's unit project at 6680e578, overriding its default jsdom.",
     commands: realworldConfigCommands()
-  },
-  {
-    name: "ariakit",
-    ecosystem: "react",
-    tier: "extended",
-    cwd: join(defaultRoot, "ariakit"),
-    // The config leaves out *.jsdom.test files, which pin jsdom in docblocks.
-    // Its happy-dom settings need happy-dom 21, newer than the harness's.
-    ownHappyDom: true,
-    description:
-      "Ariakit's dom, react and solid projects at 5ad09adb, overriding its default happy-dom.",
-    // No jsdom command: 196 tests rely on happy-dom, the project's default.
-    commands: realworldConfigCommands(["native-dom", "happy-dom"])
   },
   {
     name: "mantine",

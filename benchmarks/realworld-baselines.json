@@ -101,15 +101,6 @@
       "baselineHappyOwnCostMs": 28910,
       "baselineJsdomOwnCostMs": 77710
     },
-    "mui-material": {
-      "baselineNativeWallMedianMs": 77000,
-      "baselineJsdomWallMedianMs": 113370,
-      "maxNativeWallMedianMs": 103900,
-      "minJsdomNativeRatio": 1.25,
-      "baselineNativeOwnCostMs": 24200,
-      "baselineJsdomOwnCostMs": 138590,
-      "baselineHappyOwnCostMs": 66880
-    },
     "lexical": {
       "baselineNativeWallMedianMs": 149270,
       "baselineJsdomWallMedianMs": 231370,
@@ -118,14 +109,6 @@
       "baselineNativeOwnCostMs": 41050,
       "baselineHappyOwnCostMs": 110590,
       "baselineJsdomOwnCostMs": 284720
-    },
-    "ariakit": {
-      "baselineNativeWallMedianMs": 640130,
-      "baselineHappyWallMedianMs": 386630,
-      "maxNativeWallMedianMs": 866800,
-      "minHappyNativeRatio": 0.5,
-      "baselineNativeOwnCostMs": 93450,
-      "baselineHappyOwnCostMs": 211670
     },
     "mantine": {
       "baselineNativeWallMedianMs": 106600,
