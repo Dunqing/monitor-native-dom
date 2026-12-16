@@ -184,8 +184,7 @@
       "tests": ["<AddPrivilegedUsers /> > checks whether form submit works as intended"]
     },
     {
-      "reason": "spreads navigator into a mock ({ ...navigator }); Navigator attributes are prototype accessors in Chromium 158 as in native-dom, so the copy has no userAgent, while happy-dom's are own properties. Whether it fails depends on which earlier test created the platform's cached favicon, so it runs in place",
-      "runInPlace": true,
+      "reason": "spreads navigator into a mock ({ ...navigator }); Navigator attributes are prototype accessors in Chromium 158 as in native-dom, so the copy has no userAgent, while happy-dom's are own properties. Whether it fails depends on which earlier test created the platform's cached favicon; since the suite runs in two parts it fails on every DOM in part 2, and a run with an accepted failure is not comparable, so it is skipped everywhere",
       "tests": ["WebPlatform > should re-render favicon when setting error status"]
     },
     {
