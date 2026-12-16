@@ -146,7 +146,8 @@ them with isolation off without skipping any test. The others show `realmPool` e
 VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer files. These
 benchmark-only exclusions do not apply to standalone compatibility runs. Every browser mode of
 bits-ui, compatibility runs included, skips two pin-input tests that are flaky on native-dom
-(bits-ui's selection-sync timers race `selectionchange`).
+(bits-ui's selection-sync timers race `selectionchange`). Every browser mode of Vuetify skips four
+VAudio and VVideo tests that need the Web Audio API, which native-dom doesn't implement.
 In CI each run has a time limit: three times the same side's first run, at least 10 minutes,
 and never past a deadline 15 minutes before the job's own limit. After every round the job also
 projects the rounds left and the profiled runs; if they can't finish by the deadline, it stops

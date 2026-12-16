@@ -99,7 +99,19 @@ const projects: BrowserProject[] = [
     checkout: "vuetify",
     cwd: "packages/vuetify",
     config: "vitest.package.config.ts",
-    chromiumArgs: ["--project", "browser"]
+    chromiumArgs: ["--project", "browser"],
+    knownFailures: [
+      {
+        tests: [
+          "VAudio > should follow srcObject changes after mount",
+          "decodePeaks > should bucket a whole-file decode by the known duration",
+          "decodePeaks > should skip a whole-file decode when the duration is unknown or too long",
+          "VVideo > should mount and assign a srcObject set after mount"
+        ],
+        reason:
+          "native-dom has no Web Audio API (AudioContext, OfflineAudioContext, BaseAudioContext); out of scope by the user's decision (native-dom t638, t692)"
+      }
+    ]
   },
   {
     name: "bits-ui",
@@ -199,15 +211,14 @@ const excludedFiles = (project: BrowserProject) => [
 const knownFailureNames = (project: BrowserProject) =>
   (project.knownFailures ?? []).flatMap((group) => group.tests);
 
-/** --testNamePattern that skips the project's known failures in every mode, or nothing. */
+/**
+ * --testNamePattern that skips the project's known failures in every mode, or nothing.
+ * Vitest 5 matches it against the describe blocks and test title joined by " > ", as the
+ * names are written, so only regular-expression characters need escaping.
+ */
 function knownFailureArgs(names: string[]): string[] {
   if (names.length === 0) return [];
-  const escaped = names.map((name) =>
-    name
-      .split(" > ")
-      .join(" ")
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  );
+  const escaped = names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   return ["--testNamePattern", `^(?!(?:${escaped.join("|")})$)`];
 }
 
