@@ -123,6 +123,17 @@
         "Checkbox > event bubble should not trigger twice",
         "Radio > event bubble should not trigger twice"
       ]
+    },
+    {
+      "reason": "snapshot of computed align-self recorded with jsdom's flex-start; getComputedStyle reads flex-start as flow-start, as Chromium 158 does (native-dom 4f3047e)",
+      "tests": [
+        "Tree checkable node align (debug) > default token: single-line parent",
+        "Tree checkable node align (debug) > default token: multi-line parent and child",
+        "Tree checkable node align (debug) > custom component token titleHeight (larger row): margin offset scales",
+        "Tree checkable node align (debug) > custom component token titleHeight (tight row)",
+        "Tree checkable node align (debug) > RTL: checkbox still uses block-axis margin (not swapped with inline)",
+        "Tree checkable node align (debug) > blockNode + checkable + wrapping parent (flex stretch on content)"
+      ]
     }
   ]
 }
