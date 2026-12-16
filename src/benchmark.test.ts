@@ -496,6 +496,32 @@ describe("benchmark-summary", () => {
     expect(row("threads")).not.toContain("2.00x");
   });
 
+  it("names the test files behind tests changed and different tests", () => {
+    const { dir, write } = fixture();
+    const workload = (files: Record<string, string>, digest = "abc") => ({
+      workload: { digest, count: 10, pools: ["forks"], domIsolate: [true], files }
+    });
+    for (const side of ["main", "happy-dom"])
+      for (const round of [0, 1, 2])
+        write(side, round, workload({ "a.test.ts": "1", "b.test.ts": "2" }));
+    expect(markdown(summarize(dir))).not.toContain("Which tests differ");
+    write("main", 2, workload({ "a.test.ts": "1", "b.test.ts": "3" }, "abd"));
+    const text = markdown(summarize(dir));
+    expect(text).toContain("### Which tests differ");
+    expect(text).toContain(
+      "- tanstack-react-query (forks), native-dom: tests changed between rounds in `b.test.ts`"
+    );
+    for (const round of [0, 1, 2])
+      write(
+        "main",
+        round,
+        workload({ "a.test.ts": "1", "b.test.ts": "2", "c.test.ts": "4" }, "abe")
+      );
+    expect(markdown(summarize(dir))).toContain(
+      "- tanstack-react-query (forks): native-dom and happy-dom ran different tests in `c.test.ts`"
+    );
+  });
+
   it("accepts known failures that run in place, but no other failure", () => {
     const { write, row } = fixture();
     const accepted = {

@@ -169,7 +169,9 @@ function mergeWorkload(a: Workload, b: Workload): Workload {
     count: a.count + b.count,
     pools: union(a.pools, b.pools)!,
     ...(domPools ? { domPools } : {}),
-    ...(domIsolate ? { domIsolate } : {})
+    ...(domIsolate ? { domIsolate } : {}),
+    // Parts run disjoint files, so their fingerprints combine.
+    ...(a.files && b.files ? { files: { ...a.files, ...b.files } } : {})
   };
 }
 

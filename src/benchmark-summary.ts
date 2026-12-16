@@ -34,6 +34,16 @@ export interface Measure {
   checkout?: string;
   build?: string;
   issues: string[];
+  /** Each test file's fingerprint in the first sample, to name the files two sides differ in. */
+  files?: Record<string, string>;
+  /** Files whose tests changed between this side's samples. */
+  changedFiles?: string[];
+}
+
+/** The files whose fingerprints are not the same in every map, a file missing from some included. */
+export function differingFiles(maps: Record<string, string>[]): string[] {
+  const names = new Set(maps.flatMap((map) => Object.keys(map)));
+  return [...names].filter((name) => new Set(maps.map((map) => map[name])).size > 1).sort();
 }
 
 export interface EntrySummary {
@@ -186,8 +196,10 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
   const versions = new Set<string>();
   const isolation = new Set<string>();
   let failedRuns = 0;
+  const fileMaps: Record<string, string>[] = [];
   for (const { round, run, report } of samples) {
     const { tests, workload } = run;
+    if (workload?.files) fileMaps.push(workload.files);
     if (participant && participant.dom !== ("dom" in run ? run.dom : run.mode)) {
       issues.add("unexpected environment");
     }
@@ -265,7 +277,9 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     ...(isolation.size ? { isolate: [...isolation].join(";") } : {}),
     workload: [...workloads][0],
     checkout: [...checkouts][0],
-    build: [...builds][0]
+    build: [...builds][0],
+    ...(fileMaps.length ? { files: fileMaps[0] } : {}),
+    ...(workloads.size > 1 && fileMaps.length > 1 ? { changedFiles: differingFiles(fileMaps) } : {})
   };
 }
 
@@ -559,6 +573,17 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
     for (const file of entry.invalidArtifacts ?? [])
       lines.push(`Ignored invalid artifact: \`${file}\`.`, "");
   }
+  // Which test files lie behind "tests changed" and "different tests", once per pair of sides.
+  const differences = new Set<string>();
+  const fileList = (files: string[] | undefined) =>
+    !files
+      ? "no per-file fingerprints recorded"
+      : files.length === 0
+        ? "no file differs (the counts changed)"
+        : `${files
+            .slice(0, 10)
+            .map((file) => `\`${file}\``)
+            .join(", ")}${files.length > 10 ? ` and ${files.length - 10} more` : ""}`;
   for (const [group, title] of comparisonGroups) {
     const rows: string[] = [];
     const timing: string[] = [];
@@ -599,6 +624,22 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
       resources.push(
         `${pair} ${seconds(native?.ownCostMs)} / ${seconds(other?.ownCostMs)} | ${cost} | ${native?.peakPssMB?.toFixed(0) ?? "–"} / ${other?.peakPssMB?.toFixed(0) ?? "–"} | ${aa} |`
       );
+      const where = `${entry.name} (${pool}${label})`;
+      for (const [dom, side] of [
+        ["native-dom", native],
+        [ref, other]
+      ] as const) {
+        if (side?.issues.includes("tests changed"))
+          differences.add(
+            `- ${where}, ${dom}: tests changed between rounds in ${fileList(side.changedFiles)}`
+          );
+      }
+      if (reasons.includes("different tests"))
+        differences.add(
+          `- ${where}: native-dom and ${ref} ran different tests in ${fileList(
+            native?.files && other?.files ? differingFiles([native.files, other.files]) : undefined
+          )}`
+        );
     }
     if (rows.length)
       lines.push(
@@ -627,6 +668,15 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
         ""
       );
   }
+  if (differences.size)
+    lines.push(
+      "### Which tests differ",
+      "",
+      "The test files behind each “tests changed” or “different tests”, by their per-file fingerprints.",
+      "",
+      ...differences,
+      ""
+    );
   const excluded = entries.flatMap(({ name, kind, excluded }) => {
     if (!excluded) return [];
     const references =

@@ -202,7 +202,9 @@ noise" in the summary). Rows with one round or no A/A estimate are `indicative`.
 happy-dom's, jsdom's and Chromium's versions (`other.domVersion`); a version that changes between
 rounds invalidates the row.
 
-Ratios require passing, complete, equivalent workloads. Vitest checks which tests ran, by name, and no unlisted test may fail;
+Ratios require passing, complete, equivalent workloads. Vitest checks which tests ran, by name, and no unlisted test may fail (the reporter also
+fingerprints each test file, so the summary names the files behind "tests changed" and
+"different tests");
 Jest checks counts. A failed reference does not invalidate a valid comparison against another.
 The dashboard flags a pair that is not comparable, with the reason, and leaves it out of the
 headline counts and medians, which use only comparable pairs.

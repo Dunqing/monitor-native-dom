@@ -27,7 +27,12 @@ const report = (index: number, dom: string, wallMs: number, passed: number) => (
       wallMs,
       peakPssMB: wallMs / 10,
       tests: { passed, failed: 0, skipped: 0, todo: 0, total: passed },
-      workload: { digest: `${dom}-${index}`, count: passed, pools: ["forks"] }
+      workload: {
+        digest: `${dom}-${index}`,
+        count: passed,
+        pools: ["forks"],
+        files: { [`part${index}.test.ts`]: `${dom}${index}` }
+      }
     }
   ]
 });
@@ -67,6 +72,10 @@ describe("mergeParts", () => {
     const main = JSON.parse(readFileSync(join(out, "suite-n8n-main-1.json"), "utf8")).results[0];
     expect(main).toMatchObject({ wallMs: 3000, peakPssMB: 200, tests: { passed: 20 } });
     expect(main.workload.count).toBe(20);
+    expect(main.workload.files).toEqual({
+      "part1.test.ts": "native-dom1",
+      "part2.test.ts": "native-dom2"
+    });
   });
 
   it("merges parts that ran on different machines, recording each part's environment", () => {
