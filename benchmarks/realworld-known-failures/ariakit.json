@@ -167,6 +167,14 @@
       "reason": "Chromium-same with layout: @ariakit/test's rightClick() and click() dispatch at clientX/clientY 0, so the context menu opens at (0, 0) and the click on body at (0, 0) falls inside the menu's rect, which Ariakit treats as a click on the dialog and ignores. With layout native-dom places the menu at (0, 0) with a 118x108 box, and the test fails at the same assertion in Vitest browser mode on Chromium 158; without layout the menu's rect is empty, so the click counts as outside",
       "bindingFeatures": ["layout"],
       "tests": ["show context menu and hide it by clicking outside"]
+    },
+    {
+      "reason": "Chromium-same: @ariakit/test's press() extends a Shift+Arrow selection itself and, when selectionDirection is \"none\", lets the first arrow choose the direction (macOS behavior, and happy-dom's). Off macOS, Chromium has no directionless text selection: setSelectionRange(1, 5, \"none\") reads \"forward\", so Shift+ArrowLeft moves the end and typing gives \"aXe\" (and \"apXe\" for the combobox's inline completion), as native-dom does since 58eec0ae (checked with Playwright's keyboard on Chromium 158, Linux)",
+      "tests": [
+        "extends the inline completion with Shift+ArrowLeft before replacement",
+        "press ArrowLeft extends a selection without a direction",
+        "press ArrowLeft after a no-op ArrowRight extends a selection without a direction"
+      ]
     }
   ]
 }
