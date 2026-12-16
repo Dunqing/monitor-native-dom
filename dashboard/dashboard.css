@@ -567,6 +567,12 @@ tbody th {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   gap: 10px;
 }
+/* On wide screens the fullest row fills the width (--tile-columns, set by the script). */
+@media (min-width: 900px) {
+  .tile-row {
+    grid-template-columns: repeat(var(--tile-columns, 3), minmax(0, 1fr));
+  }
+}
 .tile {
   --tone: var(--axis);
   display: flex;

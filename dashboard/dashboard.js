@@ -785,6 +785,12 @@ export function renderDashboard(root, feed) {
       parts.push(fold);
     }
     get("#scorecard .score-grid").replaceChildren(...parts);
+    // Wide screens split the width between as many columns as the fullest row has tiles.
+    const widest = Math.max(
+      1,
+      ...names.map((pool) => lines.filter(([name]) => name === pool).length)
+    );
+    get("#scorecard").style.setProperty("--tile-columns", String(widest));
     get("#scorecard").hidden = !lines.length;
     const summary = summaryText(run.rows);
     get("#summary").textContent = summary;
