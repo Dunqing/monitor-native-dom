@@ -850,6 +850,25 @@ tbody th {
 }
 .project-row {
   scroll-margin: 80px;
+  cursor: pointer;
+}
+.details-close {
+  display: block;
+  margin: 12px 0 0 auto;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.details-close::before {
+  content: "▴ ";
+}
+.details-close:hover {
+  color: var(--ink);
 }
 .project-row.is-target .sticky {
   box-shadow: inset 3px 0 0 var(--ink);
@@ -866,12 +885,14 @@ tbody th {
   text-align: left;
 }
 .expand::before {
-  content: "▸ ";
+  content: "▸";
+  display: inline-block;
+  width: 1.1em;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .expand[aria-expanded="true"]::before {
-  content: "▾ ";
+  content: "▾";
 }
 .matrix .sticky .secondary {
   font-size: 11px;

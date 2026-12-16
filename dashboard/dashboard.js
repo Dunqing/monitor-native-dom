@@ -833,7 +833,7 @@ export function renderDashboard(root, feed) {
     return td;
   }
 
-  function details(project, groups, span, kind) {
+  function details(project, groups, span, kind, close) {
     const tr = create("tr", undefined, "details");
     const td = create("td");
     td.colSpan = span;
@@ -913,6 +913,12 @@ export function renderDashboard(root, feed) {
       td.append(box);
     }
     td.append(meta);
+    if (close) {
+      const button = create("button", `Close ${project.project}`, "details-close");
+      button.type = "button";
+      button.addEventListener("click", close);
+      td.append(button);
+    }
     tr.append(td);
     return tr;
   }
@@ -1026,6 +1032,7 @@ export function renderDashboard(root, feed) {
     table.tHead.replaceChildren(top, sub);
 
     const body = [];
+    const flips = new Map();
     for (const name of names) {
       const id = rowId(kind, name);
       const tr = create("tr", undefined, `project-row${id === target ? " is-target" : ""}`);
@@ -1036,12 +1043,28 @@ export function renderDashboard(root, feed) {
       const toggle = create("button", name, "expand");
       toggle.type = "button";
       toggle.setAttribute("aria-expanded", String(open.has(`${kind}:${name}`)));
-      toggle.addEventListener("click", () => {
-        const id = `${kind}:${name}`;
-        if (open.has(id)) open.delete(id);
-        else open.add(id);
+      // Opens or closes the project; closing from below brings its row back into view.
+      const flip = (fromBelow = false) => {
+        const key = `${kind}:${name}`;
+        if (open.has(key)) open.delete(key);
+        else open.add(key);
         renderMatrix(kind);
+        const row = root.ownerDocument.getElementById(id);
+        row?.querySelector(".expand")?.focus({ preventScroll: true });
+        if (fromBelow && row && row.getBoundingClientRect().top < 0)
+          row.scrollIntoView({ block: "start" });
+      };
+      toggle.addEventListener("click", (event) => {
+        event.stopPropagation();
+        flip();
       });
+      // The whole row opens it, apart from its links and while text is being selected.
+      tr.addEventListener("click", (event) => {
+        if (event.target.closest("a, button")) return;
+        if (root.ownerDocument.getSelection()?.toString()) return;
+        flip();
+      });
+      flips.set(id, flip);
       const anchor = link("#", `#${id}`);
       anchor.className = "permalink";
       anchor.title = `Link to ${name}`;
@@ -1140,7 +1163,13 @@ export function renderDashboard(root, feed) {
       body.push(tr);
       if (open.has(`${kind}:${name}`))
         body.push(
-          details({ project: name }, allGroups, columns.length + 1 + (showTrend ? 1 : 0), kind)
+          details(
+            { project: name },
+            allGroups,
+            columns.length + 1 + (showTrend ? 1 : 0),
+            kind,
+            () => flips.get(id)?.(true)
+          )
         );
     }
     table.tBodies[0].replaceChildren(...body);
