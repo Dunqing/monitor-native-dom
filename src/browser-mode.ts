@@ -167,6 +167,15 @@ const projects: BrowserProject[] = [
         runInPlace: true,
         reason:
           "flaky on native-dom: animation frames run on the next macrotask (~1.7 ms apart, sometimes ~0.5 ms; Chromium ~16.7 ms), and the test parks the loop 1 ms before its rollover and assumes two frames pass it; 2 of 60 realm runs time out (native-dom t692)"
+      },
+      {
+        tests: [
+          "VInfiniteCarousel > with motion > pauses in place and keeps its position through a rebuild"
+        ],
+        modes: ["chromium"],
+        runInPlace: true,
+        reason:
+          "timing-dependent carousel motion test, flaky on Chromium (2 of 6 full local Chromium runs in native-dom t692, and monitor run #22)"
       }
     ]
   },
