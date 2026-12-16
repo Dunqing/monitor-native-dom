@@ -270,7 +270,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
 }
 
 const fileName =
-  /^(suite|browser)-(.+?)-(?:plan|(main|aa|chromium|realm|realm-aa|happy-dom|jsdom|noisolate-happy-dom|noisolate-jsdom|vm-native-dom|vm-happy-dom|vm-jsdom)-(\d+))\.json$/;
+  /^(suite|browser)-(.+?)-(?:plan|(main|aa|chromium|realm|realm-aa|happy-dom|jsdom|noisolate-native-dom|noisolate-happy-dom|noisolate-jsdom|vm-native-dom|vm-happy-dom|vm-jsdom)-(\d+))\.json$/;
 
 function validPlan(plan: BenchmarkPlan) {
   return (
@@ -404,6 +404,7 @@ export const comparisonGroups = [
   ["main", "Project pool (every DOM on the project's pool)"],
   ["realm", "realmPool vs project pool (end-to-end, not a DOM comparison)"],
   ["realm-matched", "realmPool vs isolation off (diagnostic)"],
+  ["noisolate", "Isolation off (every DOM on the project's pool, diagnostic)"],
   ["vm", "Matched vmForks"],
   ["browser", "Browser mode vs Chromium"]
 ] as const;
@@ -414,7 +415,8 @@ export const comparisonGroups = [
  * that keeps isolation on, so they include the pool's own speedup.
  */
 export function baselineFor(group: ComparisonGroup, variant: string) {
-  if (group === "realm-matched") return { baseline: "isolation off", endToEnd: false };
+  if (group === "realm-matched" || group === "noisolate")
+    return { baseline: "isolation off", endToEnd: false };
   if (group === "vm") return { baseline: "vmForks", endToEnd: false };
   if (group === "browser") return { baseline: "Chromium", endToEnd: variant === "realm" };
   if (group === "realm") return { baseline: "project pool", endToEnd: true };
@@ -480,7 +482,7 @@ export function* comparisons(entries: EntrySummary[], group: ComparisonGroup, co
       ? sides.chromium
       : group === "vm"
         ? sides.vm
-        : group === "realm-matched"
+        : group === "realm-matched" || group === "noisolate"
           ? sides.noisolate
           : sides.main;
     for (const variant of browser ? ["main", "realm"] : [group]) {
@@ -506,8 +508,11 @@ export function* comparisons(entries: EntrySummary[], group: ComparisonGroup, co
           ? "realmPool"
           : (native?.pools ?? plan?.runner ?? "baseline");
         const invalidProfile = Boolean(native?.invalidProfile || other?.invalidProfile);
+        // No A/A control runs with isolation off, so those ratios stay indicative.
         const noise =
-          variant === "vm" ? {} : entryNoise(entry, variant.startsWith("realm") ? "realm" : "main");
+          variant === "vm" || variant === "noisolate"
+            ? {}
+            : entryNoise(entry, variant.startsWith("realm") ? "realm" : "main");
         const valid = !reasons.length;
         yield {
           entry,
@@ -578,7 +583,8 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
         : [...(tie.wallMs ? ["within A/A noise"] : []), ...(indicative ? ["indicative"] : [])];
       const status =
         [...notes, ...(invalidProfile ? ["invalid CPU profile"] : [])].join(", ") || "OK";
-      const pair = `| ${entry.name} (${pool}${endToEnd ? ", end-to-end" : ""}) | ${ref} |`;
+      const label = endToEnd ? ", end-to-end" : group === "noisolate" ? ", isolation off" : "";
+      const pair = `| ${entry.name} (${pool}${label}) | ${ref} |`;
       const { plan } = entry;
       const rounds = `${plan?.rounds ?? "?"}${plan?.warmup === false ? " no warmup" : ""}`;
       const aa = control

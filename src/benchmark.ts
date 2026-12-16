@@ -18,8 +18,8 @@ export interface PlanEntry {
   aaOwnCost: boolean;
   warmup: boolean;
   /**
-   * Run happy-dom and jsdom a second time with Vitest's isolation off, so realmPool (which turns
-   * isolation off and reuses workers) has a matched reference besides the project pool.
+   * Run every DOM a second time with Vitest's isolation off on the project's pool: happy-dom and
+   * jsdom are realmPool's matched reference, and native-dom is compared with them like for like.
    */
   isolateOffBaseline: boolean;
   /**
@@ -215,10 +215,11 @@ function run(
 }
 
 // realmPool is native-dom's default pool, so its sides fail the job like the
-// project pool's. The optional vm pools are compared in rows of their own,
-// which a failure marks not comparable without failing the job.
+// project pool's. The optional vm pools and native-dom with isolation off are
+// compared in rows of their own, which a failure marks not comparable without
+// failing the job.
 export function failsJob(side: string) {
-  return !side.startsWith("vm-");
+  return !side.startsWith("vm-") && side !== "noisolate-native-dom";
 }
 
 function fail(side: string, label: string) {
@@ -275,12 +276,10 @@ export function suiteSides(options: ReturnType<typeof parse>) {
   if (runner.name === "vitest") {
     // realmPool's own A/A control: the noise band for the realmPool rows.
     sides.push(participant("realm", "native-dom"), participant("realm-aa", "native-dom"));
+    // Every DOM again with isolation off, on the project's pool: realmPool's matched reference,
+    // and native-dom with isolation off compared like for like.
     if (planned?.isolateOffBaseline ?? false)
-      sides.push(
-        ...doms
-          .filter((dom) => dom !== "native-dom")
-          .map((dom) => participant(`noisolate-${dom}`, dom, false, true))
-      );
+      sides.push(...doms.map((dom) => participant(`noisolate-${dom}`, dom, false, true)));
     if (options.vmForks) sides.push(...doms.map((dom) => participant(`vm-${dom}`, dom, true)));
   }
   return {

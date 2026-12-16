@@ -31,6 +31,12 @@ const views = {
     description:
       "native-dom on realmPool; happy-dom and jsdom with Vitest isolation off, which shares one environment between files and breaks most suites. Shows what realmPool's per-file isolation still costs. Only projects that opt in."
   },
+  noisolate: {
+    group: "noisolate",
+    label: "Isolation off",
+    description:
+      "Every DOM on the project's pool with Vitest isolation off, which shares one environment between files and breaks most suites. Like for like, but only projects that opt in."
+  },
   browser: {
     group: "browser",
     label: "Project pool",
@@ -426,6 +432,8 @@ export function matrixGroups(rows, kind, only) {
     ...group("realm", "wallMs", "realmPool vs project pool · wall time"),
     ...group("realm-matched", "wallMs", "realmPool vs isolation off · wall time"),
     ...group("realm-matched", "peakPssMB", "realmPool vs isolation off · memory"),
+    ...group("noisolate", "wallMs", "Isolation off · wall time"),
+    ...group("noisolate", "peakPssMB", "Isolation off · memory"),
     ...group("vm", "wallMs", "vmForks · wall time")
   ];
 }
@@ -617,9 +625,10 @@ export function renderDashboard(root, feed) {
     ["realmPool vs project pool", "realm", ["happy-dom", "jsdom"]],
     ["realmPool vs project pool", "browser-realm", ["chromium"]],
     ["realmPool vs isolation off", "realm-matched", ["happy-dom", "jsdom"]],
+    ["Isolation off", "noisolate", ["happy-dom", "jsdom"]],
     ["vmForks", "vm", ["happy-dom", "jsdom"]]
   ];
-  const diagnosticPools = new Set(["realmPool vs isolation off", "vmForks"]);
+  const diagnosticPools = new Set(["realmPool vs isolation off", "Isolation off", "vmForks"]);
   const scoreBlurbs = {
     "Project pool":
       "Every DOM on the project's own pool and settings. The DOM-against-DOM comparison.",
@@ -627,6 +636,8 @@ export function renderDashboard(root, feed) {
       "native-dom on realmPool, the others on the project's pool. What switching to native-dom gets you, realmPool's own speedup included.",
     "realmPool vs isolation off":
       "Opted-in projects only: happy-dom and jsdom with Vitest isolation off, which most suites can't run. How much realmPool's per-file isolation still costs, not a DOM loss.",
+    "Isolation off":
+      "Opted-in projects only: every DOM on the project's pool with Vitest isolation off. The like-for-like comparison for suites that can run without isolation.",
     vmForks: "Every DOM on Vitest's vmForks pool."
   };
   const toneOf = (typical) =>

@@ -167,6 +167,7 @@ describe("suite schedule", () => {
       "aa",
       "realm",
       "realm-aa",
+      "noisolate-native-dom",
       "noisolate-happy-dom",
       "noisolate-jsdom",
       "vm-native-dom",
@@ -190,7 +191,7 @@ describe("suite schedule", () => {
     }
     expect(caches.size).toBe(sides.length);
     expect(existsSync(jsdomVmVitestEnvironment)).toBe(true);
-    expect(schedule("tanstack-react-query").sides).toHaveLength(8);
+    expect(schedule("tanstack-react-query").sides).toHaveLength(9);
     // The isolation-off baseline is opt-in: a suite without it runs six sides.
     expect(schedule("reka-ui-core").sides).toHaveLength(6);
     expect(schedule("n8n").sides.map((item) => item.side)).not.toContain("noisolate-jsdom");
@@ -253,6 +254,7 @@ describe("benchmark-summary", () => {
               "realm",
               "realm-aa",
               "happy-dom",
+              "noisolate-native-dom",
               "noisolate-happy-dom",
               "vm-native-dom",
               "vm-happy-dom"
@@ -662,6 +664,38 @@ describe("benchmark-summary", () => {
       workload: { digest: "abc", count: 10, pools: ["forks"], domIsolate: [true] }
     });
     expect(row("realmPool")).toContain("isolation mismatch");
+  });
+
+  it("compares native-dom with isolation off like for like, as an indicative diagnostic", () => {
+    const { dir, write } = fixture();
+    const meta = {
+      id: 1,
+      number: 1,
+      attempt: 1,
+      publishedAt: "2026-12-16T00:00:00Z",
+      full: false,
+      nativeCommit: "build"
+    };
+    const matrix = [
+      { id: "suite-tanstack-react-query", name: "tanstack-react-query", kind: "suite" as const }
+    ];
+    const off = () =>
+      dashboardRun(summarize(dir), matrix, meta).rows.find((row) => row.group === "noisolate")!;
+    expect(off()).toMatchObject({
+      reference: "happy-dom",
+      pool: "forks",
+      baseline: "isolation off",
+      endToEnd: false,
+      indicative: true,
+      reasons: []
+    });
+    expect(off().other!.wallMs! / off().native!.wallMs!).toBe(2);
+    expect(markdown(summarize(dir))).toContain("Isolation off (every DOM");
+    expect(markdown(summarize(dir))).toContain("(forks, isolation off) | happy-dom");
+    write("noisolate-native-dom", 2, {
+      workload: { digest: "abc", count: 10, pools: ["forks"], domIsolate: [true] }
+    });
+    expect(off().reasons).toContain("isolation mismatch");
   });
 
   it("publishes what every side left out, reference versions, A/A noise and ties", () => {

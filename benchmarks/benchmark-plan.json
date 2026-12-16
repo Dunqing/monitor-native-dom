@@ -5,7 +5,7 @@
     "profileOnDemand: skip these CPU profiles in Actions unless profile-large is enabled; timed rounds and warmups stay the same.",
     "shards: split the suite's test files into this many parts, each measured in its own job on every side, then merged (times summed, peak memory the largest part's). Every test still runs. Split suites leave own cost out.",
     "Split the large suites so each part's job takes about 60-100 minutes with three rounds and a warmup: n8n in 12 parts (about 5 hours a round whole), Directus, Element Web and Mattermost in 2. n8n runs five rounds for steadier medians, about two hours a part. Suites with one DOM (tanstack-query-core) aren't compared.",
-    "isolateOffBaseline: Vitest suites also run happy-dom and jsdom with --no-isolate, the matched reference for realmPool (which turns isolation off and reuses workers). Off by default: most projects' tests share state between files and fail on happy-dom and jsdom without isolation. On only where both pass without skipping any test."
+    "isolateOffBaseline: Vitest suites also run every DOM with --no-isolate on the project's pool: happy-dom and jsdom are the matched reference for realmPool, and native-dom is compared with them like for like. Off by default: most projects' tests share state between files and fail on happy-dom and jsdom without isolation. On only where both pass without skipping any test."
   ],
   "notBenchmarked": {
     "ariakit": "Removed from the benchmark on 2026-12-15; still in Compatibility runs."

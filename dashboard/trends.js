@@ -32,6 +32,7 @@ export const poolNames = {
   main: "Project pool",
   realm: "realmPool vs project pool",
   "realm-matched": "realmPool vs isolation off",
+  noisolate: "Isolation off",
   browser: "Browser · project pool",
   "browser-realm": "Browser · realmPool vs project pool"
 };

@@ -124,6 +124,7 @@ and the report artifacts carry no output either.
 | Project pool                              | native-dom, happy-dom and/or jsdom on the project's own pool and settings: the DOM comparison |
 | `realmPool` vs project pool (end-to-end)  | native-dom on `realmPool`, its own pool, versus the reference on the project's pool           |
 | `realmPool` vs isolation off (diagnostic) | native-dom on `realmPool` versus happy-dom and jsdom with isolation off; opt-in projects only |
+| Isolation off (diagnostic)                | Every DOM on the project's pool with isolation off, like for like; opt-in projects only       |
 | Browser mode                              | native-dom on `threads` or `realmPool` versus Playwright Chromium                             |
 | Matched `vmForks`                         | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites           |
 
@@ -132,9 +133,10 @@ compares DOMs alone: the at-a-glance tiles, the tables and the day-to-day trends
 tile gives the typical (median) wall-time ratio against one reference, a bar of how many projects
 native-dom wins, ties and loses, and memory and DOM + setup below. The end-to-end `realmPool`
 comparison follows for every Vitest project: what switching to native-dom gets you, including
-`realmPool`'s own speedup. The isolation-off comparison is folded away under Diagnostics and shaded
-neutral in the tables: it measures what `realmPool`'s per-file isolation still costs, not a loss to
-another DOM. A switch above the tables picks the metric they show: wall time, peak memory or DOM +
+`realmPool`'s own speedup. The isolation-off comparisons are folded away under Diagnostics.
+`realmPool` vs isolation off is shaded neutral in the tables: it measures what `realmPool`'s
+per-file isolation still costs, not a loss to another DOM. Isolation off compares native-dom with
+isolation off too, like for like, for suites that can run without it. A switch above the tables picks the metric they show: wall time, peak memory or DOM +
 setup (`?metric=memory` or `?metric=dom-setup` keeps it in a link). An opened project lists every
 metric; a project with nothing comparable gets one line with the reason.
 
@@ -146,6 +148,8 @@ and jsdom fail them with isolation off, from a few flaky tests to over a thousan
 `realmPool` gives each file a fresh realm. Only TanStack Solid Query, TanStack React Query, React
 Hook Form, Radix UI, MUI, Mantine, Lexical and Mattermost run it, because happy-dom and jsdom pass
 them with isolation off without skipping any test. The others show `realmPool` end to end only.
+native-dom runs with isolation off on the same projects; its failures there only mark its rows not
+comparable.
 VueUse's timed browser comparison omits its IndexedDB and WebSocket fake-timer files. These
 benchmark-only exclusions do not apply to standalone compatibility runs. Every browser mode of
 bits-ui, compatibility runs included, skips two pin-input tests that are flaky on native-dom
@@ -173,11 +177,12 @@ only in tests listed for its DOM still counts, as long as both sides ran the sam
   profile suppresses the CPU comparison, not an otherwise valid wall-time comparison.
 
 `realmPool` turns Vitest's isolation off and reuses workers, so the end-to-end rows include the
-pool's own speedup. The matched rows run happy-dom and jsdom with `--no-isolate` on the same job
+pool's own speedup. The matched rows run every DOM with `--no-isolate` on the same job
 (`isolateOffBaseline` in the round plan) and check from the reporter that every side's DOM files
 ran without isolation. They are closer, not identical: realmPool still starts each file in a fresh
-realm. Any failing side fails the Actions job, except the optional vm pools, whose failures only
-mark their rows not comparable. When native-dom fails, the job stops after that round, with no CPU
+realm. Any failing side fails the Actions job, except the optional vm pools and native-dom with isolation
+off, whose failures only mark their rows not comparable. Those rows have no A/A control and stay
+indicative. When native-dom fails, the job stops after that round, with no CPU
 profiles: every side has run once more, so its log lists each side's failures, and the summary
 marks the project's rounds incomplete. In browser mode, a test Chromium also failed in the same
 round doesn't count, so flaky tests and Chromium's own failures don't stop the job. A reference DOM's failure doesn't stop the job: it marks
