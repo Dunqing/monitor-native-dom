@@ -650,40 +650,7 @@ export function renderDashboard(root, feed) {
     title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
     tile.append(title);
     const projects = projectRows(run.rows, view);
-    const wall = headline(projects, reference, "wallMs");
-    if (!wall.comparable) {
-      tile.classList.add("is-empty");
-      tile.append(
-        create(
-          "p",
-          wall.invalid ? `${wall.invalid} measured, none comparable` : "Not measured",
-          "tile-empty"
-        )
-      );
-      return tile;
-    }
-    const tone = diagnostic ? "neutral" : toneOf(wall.typical);
-    tile.classList.add(`is-${tone}`);
-    const [ratio, word] = typicalWords(wall.typical, "wallMs");
-    const big = create("p", undefined, "tile-big");
-    big.append(create("strong", ratio), ` ${word}`);
-    big.title = `Median ratio over ${wall.comparable} comparable projects`;
-    tile.append(big);
-    const bar = create("div", undefined, "tile-bar");
-    bar.setAttribute("aria-hidden", "true");
-    for (const kind of ["win", "even", "loss"])
-      if (wall[kind]) {
-        const part = create("span", undefined, `part is-${kind}`);
-        part.style.flexGrow = String(wall[kind]);
-        bar.append(part);
-      }
-    tile.append(bar);
-    const counts = [`faster on ${wall.win} of ${wall.comparable}`];
-    if (wall.loss) counts.push(`${wall.loss} slower`);
-    if (wall.even) counts.push(`${wall.even} even`);
-    const count = create("p", counts.join(" · "), "tile-count");
-    if (wall.invalid) count.append(create("span", ` · ${wall.invalid} n/c`, "tile-nc"));
-    tile.append(count);
+    // Memory and DOM + setup lines, each on its own comparable projects, whatever wall time has.
     const more = create("dl", undefined, "tile-more");
     for (const metric of ["peakPssMB", "ownCostMs"]) {
       const counts = headline(projects, reference, metric);
@@ -700,6 +667,51 @@ export function renderDashboard(root, feed) {
       value.title = `${metricText[metric].win} than ${referenceLabel(reference)} on ${counts.win} of ${counts.comparable} comparable projects; ${counts.even} even, ${counts.loss} ${metricText[metric].more}, ${counts.invalid} not comparable.`;
       more.append(create("dt", scoreTitles[metric]), value);
     }
+    const wall = headline(projects, reference, "wallMs");
+    if (!wall.comparable) {
+      tile.classList.add("is-empty");
+      tile.append(
+        create(
+          "p",
+          wall.invalid
+            ? `Wall time: ${wall.invalid} measured, none comparable`
+            : "Wall time: not measured",
+          "tile-empty"
+        )
+      );
+      if (more.children.length) tile.append(more);
+      return tile;
+    }
+    tile.classList.add(`is-${diagnostic ? "neutral" : toneOf(wall.typical)}`);
+    const [ratio, word] = typicalWords(wall.typical, "wallMs");
+    const big = create("p", undefined, "tile-big");
+    big.append(create("strong", ratio), ` ${word}`);
+    big.title = `Median wall-time ratio over ${wall.comparable} comparable projects`;
+    tile.append(create("p", "Wall time", "tile-metric"), big);
+    // The bar and the count line list the same parts in the same order: wins, ties, losses.
+    const parts = [
+      ["win", `faster on ${wall.win} of ${wall.comparable}`],
+      ["even", `${wall.even} even`],
+      ["loss", `${wall.loss} slower`]
+    ].filter(([kind]) => wall[kind]);
+    const bar = create("div", undefined, "tile-bar");
+    bar.setAttribute("aria-hidden", "true");
+    for (const [kind] of parts) {
+      const part = create("span", undefined, `part is-${kind}`);
+      part.style.flexGrow = String(wall[kind]);
+      bar.append(part);
+    }
+    tile.append(bar);
+    const count = create("p", undefined, "tile-count");
+    const items = parts.map(([, text]) => text);
+    if (!wall.win) items.unshift(`faster on 0 of ${wall.comparable}`);
+    if (wall.invalid) items.push(`${wall.invalid} n/c`);
+    // Each item stays on one line; the list wraps between items.
+    items.forEach((text, index) => {
+      if (index) count.append(" · ");
+      count.append(create("span", text, "tile-item"));
+    });
+    tile.append(count);
     if (more.children.length) tile.append(more);
     tile.title = `Wall time: faster than ${referenceLabel(reference)} on ${wall.win} of ${wall.comparable} comparable projects; ${wall.even} even, ${wall.loss} slower. ${wall.invalid} not comparable and ${wall.missing} not measured are left out.`;
     return tile;
@@ -722,18 +734,25 @@ export function renderDashboard(root, feed) {
       if (scoreBlurbs[pool]) head.append(create("p", scoreBlurbs[pool]));
       // Which pools "the project's pool" means in this run, most common first.
       if (pool === "Project pool") {
-        const views = new Set(lines.filter(([name]) => name === pool).map(([, view]) => view));
-        const counts = new Map();
-        for (const view of views)
+        // Each project counts once, under the pool its rows name; browser projects apart.
+        const poolList = (view) => {
+          const byProject = new Map();
           for (const project of projectRows(run.rows, view))
-            if (project.pool) counts.set(project.pool, (counts.get(project.pool) ?? 0) + 1);
-        if (counts.size) {
-          const list = [...counts]
+            if (project.pool && !byProject.has(project.project))
+              byProject.set(project.project, project.pool);
+          const counts = new Map();
+          for (const used of byProject.values()) counts.set(used, (counts.get(used) ?? 0) + 1);
+          return [...counts]
             .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
             .map(([used, count]) => `${used} ${count}`)
             .join(" · ");
-          head.append(create("p", `Pools in this run: ${list}`, "glance-pools"));
-        }
+        };
+        const suites = poolList("main");
+        const browser = poolList("browser");
+        const text = [suites && `suites ${suites}`, browser && `browser projects ${browser}`]
+          .filter(Boolean)
+          .join("; ");
+        if (text) head.append(create("p", `Pools in this run: ${text}`, "glance-pools"));
       }
       const row = create("div", undefined, "tile-row");
       row.append(
@@ -751,10 +770,7 @@ export function renderDashboard(root, feed) {
       const fold = create("details", undefined, "glance-diagnostics");
       fold.open = diagnosticsOpen;
       fold.addEventListener("toggle", () => (diagnosticsOpen = fold.open));
-      fold.append(
-        create("summary", `Diagnostics: ${diagnostics.join(", ")}`),
-        ...diagnostics.map(group)
-      );
+      fold.append(create("summary", "Diagnostics"), ...diagnostics.map(group));
       parts.push(fold);
     }
     get("#scorecard .score-grid").replaceChildren(...parts);
@@ -1065,9 +1081,23 @@ export function renderDashboard(root, feed) {
         const td = create("td", undefined, "cell-none first");
         td.colSpan = columns.length;
         const top = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+        // Measured in some metric, just not this one: say that rather than "not measured".
+        const elsewhere = allGroups.some(
+          ({ projects, references, metric: other }) =>
+            other !== metric &&
+            references.some(
+              (reference) =>
+                verdict(projects.get(name)?.pairs[reference], other).ratio !== undefined
+            )
+        );
+        const label = { wallMs: "wall time", peakPssMB: "memory", ownCostMs: "DOM + setup" }[
+          metric
+        ];
         td.textContent = top
           ? `Not comparable: ${top.replace(/ \(.*\)$/, "")}`
-          : "Not measured in this run";
+          : elsewhere
+            ? `No ${label} figures for this project`
+            : "Not measured in this run";
         td.title = [...reasons.keys()].join("\n");
         tr.append(td);
       } else
