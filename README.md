@@ -152,7 +152,7 @@ happy-dom serialization (Lexical) or use `<select>` iteration that happy-dom lac
 The isolation-off baseline is opt-in. Most projects' tests share state between files, so happy-dom
 and jsdom fail them with isolation off, from a few flaky tests to over a thousand, while
 `realmPool` gives each file a fresh realm. Only TanStack Solid Query, TanStack React Query, React
-Hook Form, Radix UI, MUI, Mantine, Lexical and Mattermost run it, because happy-dom and jsdom pass
+Hook Form, Radix UI, Mantine, Lexical and Mattermost run it, because happy-dom and jsdom pass
 them with isolation off without skipping any test. The others show `realmPool` end to end only.
 native-dom runs with isolation off on the same projects; its failures there only mark its rows not
 comparable.

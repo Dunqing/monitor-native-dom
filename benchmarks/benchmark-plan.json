@@ -8,7 +8,8 @@
     "isolateOffBaseline: Vitest suites also run every DOM with --no-isolate on the project's pool: happy-dom and jsdom are the matched reference for realmPool, and native-dom is compared with them like for like. Off by default: most projects' tests share state between files and fail on happy-dom and jsdom without isolation. On only where both pass without skipping any test."
   ],
   "notBenchmarked": {
-    "ariakit": "Removed from the benchmark on 2026-12-15; still in Compatibility runs."
+    "ariakit": "Removed from the benchmark on 2026-12-15; still in Compatibility runs.",
+    "mui-material": "Removed from the benchmark on 2026-12-16; still in Compatibility runs. Its tests pick what to run by the DOM: about 590 skip themselves under jsdom (isJsdom(), which reads the user agent) and some skip on happy-dom by feature checks, so no two DOMs run the same tests and its rows were never comparable. antd replaces it."
   },
   "defaults": {
     "rounds": 2,
@@ -38,7 +39,6 @@
     "radix-ui": { "rounds": 5, "aaOwnCost": true, "isolateOffBaseline": true },
     "tldraw-ui": { "aaOwnCost": true },
     "element-plus": { "aaOwnCost": true },
-    "mui-material": { "aaOwnCost": true, "isolateOffBaseline": true },
     "antd": { "aaOwnCost": true },
     "nuxt-ui": { "aaOwnCost": true },
     "mantine": { "aaOwnCost": true, "isolateOffBaseline": true },
