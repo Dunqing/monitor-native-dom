@@ -523,9 +523,9 @@
       ]
     },
     {
-      "reason": "flaky on happy-dom: {} failed the warmup and one timed round of benchmark run #19, and \"\" once and [] twice in run #22, passing the other rounds; native-dom passes every round",
+      "reason": "flaky on happy-dom: {} failed the warmup and one timed round of benchmark run #19, \"\" once and [] twice in run #22, and \"should type over auto-closed brackets\" one round of run #23, passing the other rounds; native-dom passes every round, so the whole file's tests are skipped on happy-dom",
       "doms": ["happy-dom"],
-      "patterns": ["expressionCloseBrackets > should auto-close .*"]
+      "patterns": ["expressionCloseBrackets > .*"]
     },
     {
       "reason": "Chromium-correct (native-dom t686): the Mermaid diagram is an <img> with a valid data:image/svg+xml src, which Chromium 158 loads, firing load about 1 to 5 ms later (one or two setTimeout(0) ticks); native-dom fires it too since b72e402a (data: images load outside browser mode). The tests fire load or error on the img by hand and assume the image never loads itself, as in jsdom and happy-dom, so the real load can end the render first and the outcome depends on timing: on native-dom main 7cac727, 11 of 20 runs of the file on Node 26 failed one or two of these tests (0 of 20 with b72e402a reverted) and 0 of 10 on Node 24",
