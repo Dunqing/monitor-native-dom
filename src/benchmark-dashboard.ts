@@ -145,6 +145,9 @@ export function dashboardRun(
         rounds: entry.plan?.rounds,
         // Measured in this many parts, one job each: times are the parts' sum.
         ...(plan?.shards && plan.shards > 1 ? { parts: plan.shards } : {}),
+        // The machine it ran on, or each part's when the parts landed on different machines.
+        ...(plan?.machine ? { machine: plan.machine } : {}),
+        ...(plan?.partMachines ? { partMachines: plan.partMachines } : {}),
         // What the reference ran on; endToEnd rows include realmPool's own speedup.
         baseline,
         endToEnd,

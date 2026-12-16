@@ -108,6 +108,12 @@ different CPUs: the merge then records each part's machine, and the project's tr
 from runs on one kind of machine. Split suites skip the CPU profiling passes, and paired runs don't
 take them.
 
+Each job records its machine (CPU model, core count, memory and runner image) in its plan, prints
+it in the job log and shows it in the project's details on the dashboard. GitHub's runners don't
+all have the same CPU, and a faster CPU shrinks every DOM's time but not the fixed setup they
+share, which moves ratios by a few percent: check the machine before reading a small change between
+runs as a native-dom change.
+
 For native-dom `main` runs from monitor `main`, each project publishes to the dashboard when its
 job finishes. The page refreshes about once a minute during an active run; earlier runs remain
 selectable. The final Actions summary archives the matrix. Runs against another branch, tag, or

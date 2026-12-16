@@ -80,16 +80,18 @@ describe("mergeParts", () => {
 
   it("merges parts that ran on different machines, recording each part's environment", () => {
     const root = mkdtempSync(join(tmpdir(), "merge-"));
+    const machine = (cpu: string) => ({ cpu, cores: 4, memoryGB: 16 });
     const withEnvironment = (index: number, environment: string) => ({
       ...plan(index),
-      environment
+      environment,
+      machine: machine(environment === "a" ? "AMD EPYC 7763" : "AMD EPYC 9V74")
     });
     const same = [1, 2].map((index) =>
       part(join(root, "same"), index, { "suite-n8n-plan.json": withEnvironment(index, "a") })
     );
     expect(mergeParts(join(root, "same-out"), same).mixedEnvironments).toBe(false);
     const sameOut = JSON.parse(readFileSync(join(root, "same-out", "suite-n8n-plan.json"), "utf8"));
-    expect(sameOut).toMatchObject({ environment: "a" });
+    expect(sameOut).toMatchObject({ environment: "a", machine: machine("AMD EPYC 7763") });
     expect(sameOut.partEnvironments).toBeUndefined();
 
     const mixed = [2, 1].map((index) =>
@@ -100,6 +102,8 @@ describe("mergeParts", () => {
     expect(mergeParts(join(root, "mixed-out"), mixed).mixedEnvironments).toBe(true);
     const out = JSON.parse(readFileSync(join(root, "mixed-out", "suite-n8n-plan.json"), "utf8"));
     expect(out.partEnvironments).toEqual(["a", "b"]);
+    expect(out.machine).toBeUndefined();
+    expect(out.partMachines).toEqual([machine("AMD EPYC 7763"), machine("AMD EPYC 9V74")]);
     expect(out.environment).toMatch(/^[0-9a-f]{64}$/);
   });
 

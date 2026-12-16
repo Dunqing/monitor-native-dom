@@ -1,8 +1,7 @@
 import { expect, it } from "vitest";
 
-const { verdict, verdictText, projectRows, referencesIn, headline, typicalText } = await import(
-  new URL("../dashboard/dashboard.js", import.meta.url).href
-);
+const { verdict, verdictText, projectRows, referencesIn, headline, typicalText, machineText } =
+  await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
 
 const measure = (wallMs: number, range: [number, number], passed = 10, peakPssMB = 100) => ({
   wallMs,
@@ -264,4 +263,17 @@ it("summarizes wall time in plain sentences, leaving out a reference with nothin
     /^With every DOM on the project's own pool, native-dom is faster than jsdom on \d+ of \d+ comparable projects \(typically .*\)\.$/
   );
   expect(summaryText([])).toBe("");
+});
+
+it("names the machine a project ran on, and each part's when they differ", () => {
+  const epyc = { cpu: "AMD EPYC 7763 64-Core Processor", cores: 4, memoryGB: 16 };
+  const other = { cpu: "AMD EPYC 9V74 80-Core Processor", cores: 4, memoryGB: 16 };
+  expect(machineText({ machine: epyc })).toBe("Ran on AMD EPYC 7763 64-Core Processor ×4, 16 GB");
+  expect(machineText({ partMachines: [epyc, epyc] })).toBe(
+    "Ran on AMD EPYC 7763 64-Core Processor ×4, 16 GB"
+  );
+  expect(machineText({ partMachines: [epyc, other, epyc] })).toBe(
+    "Parts ran on different machines: AMD EPYC 7763 64-Core Processor ×4, 16 GB; AMD EPYC 9V74 80-Core Processor ×4, 16 GB"
+  );
+  expect(machineText({})).toBeUndefined();
 });

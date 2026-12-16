@@ -43,8 +43,12 @@ export function mergeParts(out: string, parts: string[]) {
       `benchmark-merge: expected parts 1..${count ?? "?"} once each, got ${indexes.join(", ")}`
     );
   }
-  const strip = ({ shard: _shard, environment: _environment, ...rest }: BenchmarkPlan) =>
-    JSON.stringify(rest);
+  const strip = ({
+    shard: _shard,
+    environment: _environment,
+    machine: _machine,
+    ...rest
+  }: BenchmarkPlan) => JSON.stringify(rest);
   if (new Set(partPlans.map(strip)).size !== 1) {
     throw new Error("benchmark-merge: the parts ran different plans");
   }
@@ -63,7 +67,11 @@ export function mergeParts(out: string, parts: string[]) {
             environment: createHash("sha256")
               .update(JSON.stringify([...new Set(environments)].sort()))
               .digest("hex"),
-            partEnvironments: environments
+            partEnvironments: environments,
+            machine: undefined,
+            ...(byIndex.every((part) => part.machine)
+              ? { partMachines: byIndex.map((part) => part.machine!) }
+              : {})
           }
         : {})
     })

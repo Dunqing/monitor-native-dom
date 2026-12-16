@@ -284,7 +284,14 @@ describe("benchmark-summary", () => {
       save(file, data);
     };
     const plan = (rounds: number) =>
-      save("plan", { runner, rounds, warmup: true, separateProfiles: true, sides });
+      save("plan", {
+        runner,
+        rounds,
+        warmup: true,
+        separateProfiles: true,
+        sides,
+        machine: { cpu: "AMD EPYC 7763 64-Core Processor", cores: 4, memoryGB: 16 }
+      });
     const write = (side: string, round: number, overrides = {}, profile = {}) => {
       const { dom } = sides.find((item) => item.side === side)!;
       const pool = side.startsWith("realm")
@@ -739,7 +746,8 @@ describe("benchmark-summary", () => {
       baseline: "isolation off",
       endToEnd: false,
       indicative: true,
-      reasons: []
+      reasons: [],
+      machine: { cpu: "AMD EPYC 7763 64-Core Processor", cores: 4, memoryGB: 16 }
     });
     expect(off().other!.wallMs! / off().native!.wallMs!).toBe(2);
     expect(markdown(summarize(dir))).toContain("Isolation off (every DOM");

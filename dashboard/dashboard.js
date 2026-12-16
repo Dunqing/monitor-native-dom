@@ -221,6 +221,19 @@ export function verdict(pair, metric) {
   return { kind, ratio, overlap, indicative };
 }
 
+const describeMachine = ({ cpu, cores, memoryGB }) => `${cpu} ×${cores}, ${memoryGB} GB`;
+
+/** Which machine a project ran on; split projects can land on different ones. */
+export function machineText(project) {
+  if (project?.machine) return `Ran on ${describeMachine(project.machine)}`;
+  const parts = project?.partMachines;
+  if (!parts?.length) return undefined;
+  const unique = [...new Set(parts.map(describeMachine))];
+  return unique.length === 1
+    ? `Ran on ${unique[0]}`
+    : `Parts ran on different machines: ${unique.join("; ")}`;
+}
+
 export function verdictText(result, reference, metric) {
   const name = referenceLabel(reference);
   const words = metricText[metric];
@@ -311,6 +324,8 @@ export function projectRows(rows, viewKey) {
         pool: row.pool,
         rounds: row.rounds,
         parts: row.parts,
+        machine: row.machine,
+        partMachines: row.partMachines,
         native: row.native,
         excluded: row.excluded,
         endToEnd: Boolean(view.endToEnd || row.endToEnd),
@@ -899,6 +914,8 @@ export function renderDashboard(root, feed) {
       bits.push(
         `Versions: ${unique.map(([reference, version]) => `${referenceLabel(reference)} ${version}`).join(", ")}`
       );
+    const machine = machineText(first);
+    if (machine) bits.push(machine);
     meta.append(bits.join(" · "));
     const profiles = profilesLink(run, project, "main");
     if (profiles) {

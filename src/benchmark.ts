@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpus } from "node:os";
+import { cpus, totalmem } from "node:os";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -328,7 +328,27 @@ export type BenchmarkPlan = {
   shards?: number;
   /** A merged plan whose parts ran on different machines: each part's environment, in order. */
   partEnvironments?: string[];
+  /** The machine in readable form; `environment` hashes it with the lockfile. */
+  machine?: Machine;
+  /** A merged plan whose parts ran on different machines: each part's machine, in order. */
+  partMachines?: Machine[];
 };
+
+export type Machine = { cpu: string; cores: number; memoryGB: number; image?: string };
+
+export function currentMachine(): Machine {
+  const { ImageOS, ImageVersion } = process.env;
+  return {
+    cpu: cpus()[0]?.model.trim() ?? "unknown",
+    cores: cpus().length,
+    memoryGB: Math.round(totalmem() / 2 ** 30),
+    ...(ImageOS ? { image: ImageVersion ? `${ImageOS} ${ImageVersion}` : ImageOS } : {})
+  };
+}
+
+export function describeMachine({ cpu, cores, memoryGB, image }: Machine) {
+  return `${cpu} ×${cores}, ${memoryGB} GB${image ? `, ${image}` : ""}`;
+}
 
 // Flamegraphs need one profiled run per DOM of the project-pool comparison: the first round's.
 const savedSides = new Set(["main", ...comparedDoms]);
@@ -424,6 +444,7 @@ function benchmark(options: ReturnType<typeof parse>) {
     runner,
     separateProfiles: true,
     nodeVersion: process.version,
+    machine: currentMachine(),
     environment: createHash("sha256")
       .update(
         JSON.stringify([
@@ -445,6 +466,7 @@ function benchmark(options: ReturnType<typeof parse>) {
     ...(shard ? { shard } : {})
   };
   writeFileSync(join(options.out, `${entry}-plan.json`), JSON.stringify(plan));
+  console.log(`benchmark: ${entry} on ${describeMachine(plan.machine!)}, Node ${process.version}`);
   const profiles: {
     args: string[];
     install: string;
