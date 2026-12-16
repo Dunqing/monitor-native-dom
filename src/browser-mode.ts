@@ -213,7 +213,7 @@ const projects: BrowserProject[] = [
           "singleton: should use instant-open state (no enter animation) when sliding between triggers within skipDelayDuration window"
         ],
         reason:
-          "flaky on Chromium (11 of 12 rounds): the mouse left on trigger-2 by the previous test gets pointerenter when the next render puts trigger-2 under it, so the tooltip opens before the test hovers trigger-1, which then opens instant-open. native-dom resets the pointer between tests (native-dom t715)"
+          "flaky on Chromium (11 of 12 rounds): the mouse left on trigger-2 by the previous test gets pointerenter when the next render puts trigger-2 under it, which starts the tooltip's 50 ms open delay before the test hovers trigger-1, and trigger-1 then opens instant-open when that delay wins. native-dom does the same since 1741019 (t718), but its hover reaches trigger-1 before the delay ends, so it passes on timing (native-dom t715, t718)"
       },
       {
         tests: [
