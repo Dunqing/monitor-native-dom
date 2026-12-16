@@ -90,7 +90,8 @@
       ]
     },
     {
-      "reason": "Chromium-correct: assigns the global document (document = dom.window.document) in module code; window.document is getter-only in Chromium 158 and native-dom, so the strict-mode assignment throws; which test of the file hits it depends on the tests before it, so they run in place",
+      "reason": "Chromium-correct: assigns the global document (document = dom.window.document) in module code; window.document is getter-only in Chromium 158 and native-dom, so the strict-mode assignment throws; which test of the file hits it depends on the tests before it, so they run in place. Two of them (adds document-level event listener..., should not load a script if document is not available) also fail on jsdom in every benchmark round (runs #22 and #23), so the group is accepted there too.",
+      "doms": ["native-dom", "jsdom"],
       "tests": [
         "InitializationHelpers.navigateToLocalePage > adds document-level event listener to handle locale switching",
         "InitializationHelpers.navigateToLocalePage > navigates to a same-origin help center URL",

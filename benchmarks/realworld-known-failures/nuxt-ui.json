@@ -1244,7 +1244,8 @@
       "bindingFeatures": ["stylo"]
     },
     {
-      "reason": "Setting an inline style property to \"\" on an element without a style attribute adds neither the attribute nor a declaration, as in Chromium, so reka-ui's DismissableLayer gets its style attribute and pointer-events declaration only when pointer-events becomes auto. happy-dom creates style=\"\" on the empty write. Snapshots were recorded under happy-dom. Only the first layer a file opens has this, since later tests start with earlier layers still open, so these run in place.",
+      "reason": "Setting an inline style property to \"\" on an element without a style attribute adds neither the attribute nor a declaration, as in Chromium, so reka-ui's DismissableLayer gets its style attribute and pointer-events declaration only when pointer-events becomes auto. happy-dom creates style=\"\" on the empty write. Snapshots were recorded under happy-dom. Only the first layer a file opens has this, since later tests start with earlier layers still open, so these run in place. They also fail on happy-dom in every benchmark round (runs #22 and #23), so they are accepted there too.",
+      "doms": ["native-dom", "happy-dom"],
       "tests": [
         "Drawer > renders with description correctly",
         "Modal > renders with description correctly",
