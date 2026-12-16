@@ -193,12 +193,12 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     }
     // Accepted known failures, listed for this DOM and run in place, don't fail a run; the
     // workload check below still requires both sides to have run the same tests.
-    const accepted = ("dom" in run && run.acceptedFailures?.length) || 0;
+    const accepted = run.acceptedFailures?.length ?? 0;
     if (
       run.exitCode !== 0 ||
       (tests?.failed ?? 0) > accepted ||
-      ("dom" in run &&
-        (run.unhandledErrors || run.environmentError || run.failedTests?.length || run.timeouts))
+      run.failedTests?.length ||
+      ("dom" in run && (run.unhandledErrors || run.environmentError || run.timeouts))
     ) {
       issues.add(round ? "failed tests/run" : "warmup failed");
       if (round) failedRuns++;

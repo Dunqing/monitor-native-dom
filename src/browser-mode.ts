@@ -35,8 +35,10 @@ import {
 } from "./realworld-native-dom.js";
 import {
   failedVitestTests,
+  hasUnhandledErrors,
   parseTestCounts,
   parseWorkload,
+  splitFailedTests,
   type TestCounts
 } from "./realworld-output.js";
 import { type NativeBinding, checkNativeBinding } from "./realworld-install-check.js";
@@ -70,10 +72,22 @@ interface BrowserProject {
   /** Exclusions shared by timed modes, but still exercised by standalone compatibility runs. */
   benchmarkExcludedFiles?: { glob: string; reason: string }[];
   /**
-   * Tests native-dom fails, skipped by full name (describe blocks and title joined by " > ",
-   * without the file) in every mode, so every mode runs the same tests.
+   * Tests that fail for a known reason, by full name (describe blocks and title joined by " > ",
+   * without the file). They are skipped in every mode, so every mode runs the same tests.
    */
-  knownFailures?: { tests: string[]; reason: string }[];
+  knownFailures?: BrowserKnownFailure[];
+}
+
+interface BrowserKnownFailure {
+  tests: string[];
+  reason: string;
+  /** The modes the tests fail in; documents a skip, and scopes an accepted failure. */
+  modes?: Mode[];
+  /**
+   * Run the tests instead of skipping them, and accept their failure in `modes` (every mode when
+   * unset): for flaky tests, which then keep running everywhere else.
+   */
+  runInPlace?: boolean;
 }
 
 const baseUiSolid: BrowserProject = {
@@ -149,6 +163,8 @@ const projects: BrowserProject[] = [
       },
       {
         tests: ["VInfiniteCarousel > runs the loop the other way when reversed"],
+        modes: ["native-dom"],
+        runInPlace: true,
         reason:
           "flaky on native-dom: animation frames run on the next macrotask (~1.7 ms apart, sometimes ~0.5 ms; Chromium ~16.7 ms), and the test parks the loop 1 ms before its rollover and assumes two frames pass it; 2 of 60 realm runs time out (native-dom t692)"
       }
@@ -233,8 +249,10 @@ export interface BrowserRun extends Partial<PeakMemory> {
   /** --shard's "i/n": the run covers only that part of the project's files. */
   shard?: string;
   tests?: TestCounts;
-  /** The failing tests' "file > test" names, as Vitest's FAIL lines give them. */
+  /** The unexpected failing tests' "file > test" names, as Vitest's FAIL lines give them. */
   failedTests?: string[];
+  /** Known failures that ran in place and failed in a mode that accepts them. */
+  acceptedFailures?: string[];
   workload?: ReturnType<typeof parseWorkload>;
   /** Chromium's version for chromium runs, from the project's Playwright. */
   domVersion?: string;
@@ -249,8 +267,16 @@ const excludedFiles = (project: BrowserProject) => [
   ...(project.excludedFiles ?? []),
   ...(pool ? (project.benchmarkExcludedFiles ?? []) : [])
 ];
+// The known failures skipped by name in every mode.
 const knownFailureNames = (project: BrowserProject) =>
-  (project.knownFailures ?? []).flatMap((group) => group.tests);
+  (project.knownFailures ?? []).flatMap((group) => (group.runInPlace ? [] : group.tests));
+// The known failures that run in place and whose failure is accepted in this mode.
+const acceptedInMode = (project: BrowserProject, mode: Mode) =>
+  (project.knownFailures ?? []).flatMap((group) =>
+    group.runInPlace && (!group.modes || group.modes.includes(mode))
+      ? group.tests.map((test) => ({ test, runInPlace: true }))
+      : []
+  );
 
 /**
  * --testNamePattern that skips the project's known failures in every mode, or nothing.
@@ -265,7 +291,10 @@ function knownFailureArgs(names: string[]): string[] {
 
 const runs: BrowserRun[] = [];
 const checkouts: Record<string, ReturnType<typeof suiteCheckout>> = {};
-const exclusions: Record<string, { excludedFiles: number; nativeDom: number }> = {};
+const exclusions: Record<
+  string,
+  { excludedFiles: number; nativeDom: number; runInPlace?: number }
+> = {};
 
 for (const project of options.projects) {
   const cwd = join(realworldRoot, project.checkout, project.cwd);
@@ -291,12 +320,18 @@ for (const project of options.projects) {
     console.log(`  excluded in every mode: ${file.glob} (${file.reason})`);
   }
   for (const group of project.knownFailures ?? []) {
-    for (const test of group.tests)
-      console.log(`  skipped in every mode: ${test} (${group.reason})`);
+    const where = group.runInPlace
+      ? `run in place, failure accepted on ${group.modes?.join(", ") ?? "every mode"}`
+      : "skipped in every mode";
+    for (const test of group.tests) console.log(`  ${where}: ${test} (${group.reason})`);
   }
+  const inPlace = (project.knownFailures ?? []).flatMap((group) =>
+    group.runInPlace ? group.tests : []
+  );
   exclusions[project.name] = {
     excludedFiles: excludedFiles(project).length,
-    nativeDom: knownFailureNames(project).length
+    nativeDom: knownFailureNames(project).length,
+    ...(inPlace.length ? { runInPlace: inPlace.length } : {})
   };
   const browserPackage = options.modes.includes("native-dom")
     ? join(
@@ -425,17 +460,29 @@ function runProject(
     `${project.name}-${mode}-${pool ? `${pool}-` : ""}${index}.log`
   );
   writeFileSync(outputFile, output);
+  const failures = splitFailedTests(failedVitestTests(output), acceptedInMode(project, mode));
+  // A run that failed only in accepted known failures passes; unhandled errors still fail it.
+  const exitCode =
+    result.status !== 0 &&
+    failures.unexpected.length === 0 &&
+    failures.accepted.length > 0 &&
+    !hasUnhandledErrors(output)
+      ? 0
+      : result.status;
+  if (failures.accepted.length)
+    console.log(`  accepted known failures: ${failures.accepted.join(", ")}`);
   return {
     project: project.name,
     mode,
     pool: mode === "native-dom" ? pool : undefined,
     index,
-    exitCode: result.status,
+    exitCode,
     wallMs,
     ...peakMemory,
     ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
-    failedTests: failedVitestTests(output),
+    failedTests: failures.unexpected,
+    ...(failures.accepted.length ? { acceptedFailures: failures.accepted } : {}),
     workload: parseWorkload(output),
     ...(mode === "chromium" ? { domVersion: chromiumVersion(cwd) } : {}),
     outputFile
