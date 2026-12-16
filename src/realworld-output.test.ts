@@ -106,6 +106,12 @@ describe("colored test failures", () => {
     expect(failedVitestTests(line)).toEqual(["src/a.test.ts > menu > opens"]);
   });
 
+  it("leaves out a colored project label", () => {
+    const line =
+      "\u001b[41m\u001b[1m FAIL \u001b[22m\u001b[49m \u001b[30m\u001b[42m browser (chromium) \u001b[49m\u001b[39m src/a.test.ts\u001b[2m > \u001b[22mmenu\u001b[2m > \u001b[22mopens";
+    expect(failedVitestTests(line)).toEqual(["src/a.test.ts > menu > opens"]);
+  });
+
   it("names a file that failed to load", () => {
     const output = [
       " FAIL  |unit| src/b.test.ts [ src/b.test.ts ]",

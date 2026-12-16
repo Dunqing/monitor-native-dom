@@ -130,11 +130,18 @@ export function stripFailureSuffix(name: string): string {
   return name.replace(/ \[ [^\]]+ \]$/, "").replace(attemptSuffix, "");
 }
 
+// With colors on, as in CI, Vitest prints a project's name as black text on a
+// background color (formatProjectName) instead of "|project|"; stripped of its
+// escapes it would read " project  file > test" and match no other run's name.
+const coloredProjectLabel =
+  /\u001b\[30m\u001b\[(?:4[0-7]|10[0-7])m [^\u001b]+ \u001b\[49m\u001b\[39m /g;
+
 // Vitest's summary lists each failure once as " FAIL  [|project| ]file > test",
 // with suffixes that stripFailureSuffix removes.
 export function failedVitestTests(output: string): string[] {
   const failed = new Set<string>();
-  for (const line of stripVTControlCharacters(output).split("\n")) {
+  const plain = stripVTControlCharacters(output.replace(coloredProjectLabel, ""));
+  for (const line of plain.split("\n")) {
     const match = /^ FAIL +(?:\|[^|]+\| )?(.+ > .+)$/.exec(line);
     if (match) {
       failed.add(stripFailureSuffix(match[1].trim()));
