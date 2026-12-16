@@ -110,6 +110,42 @@ const projects: BrowserProject[] = [
         ],
         reason:
           "native-dom has no Web Audio API (AudioContext, OfflineAudioContext, BaseAudioContext); out of scope by the user's decision (native-dom t638, t692)"
+      },
+      {
+        tests: [
+          "VAlert > color > supports default color props",
+          "VAutocomplete > should work with objects when using multiple and item-value",
+          "VBadge > max > should add a suffix if the content value is greater than the max value",
+          "VBtn > color > supports default color props",
+          "VCombobox > prefilled data > should work with objects when using multiple and item-value",
+          "VCommandPalette > Keyboard Navigation > should expose the highlighted item on the search input",
+          "VCommandPalette > Slots > should execute an item rendered from the item slot props on click",
+          "VCommandPalette > Slots > should focus, filter, navigate and execute from a custom input bound to the input slot props",
+          "VDateInput > format hint > should drop a section its locale names with a logogram",
+          "VFileInput > should show number of files",
+          "VFileInput > should show total size of files in counter",
+          "VHotkey.tsx > Component Rendering with Special Keys > should render sequence with literal symbols",
+          'VHotkey.tsx > Key Parsing > should handle "then" keyword in key combinations correctly',
+          "VHotkey.tsx > Key Parsing > should handle case-insensitive sequence patterns",
+          "VHotkey.tsx > Key Parsing > should handle various sequence patterns correctly",
+          "VHotkey.tsx > Key Parsing > should treat - as separator when between alphanumeric characters",
+          'VHotkey.tsx > Platform-specific Rendering > should fall back to text when displayMode is "icon" on non-Mac platforms',
+          "VHotkey.tsx > Space Key Rendering > should fall back to text for space on PC in icon mode",
+          "VHotkey.tsx > Space Key Rendering > should fall back to text for space on PC in symbol mode",
+          'VHotkey.tsx > Space Key Rendering > should render the word "Space" in text mode, not an empty character',
+          "VHotkey.tsx > Text-only Key Configuration > should fallback to text when only text is provided in key config (icon mode)",
+          "VHotkey.tsx > Text-only Key Configuration > should fallback to text when only text is provided in key config (symbol mode)",
+          "VHotkey.tsx > Text-only Key Configuration > should render text value when only text is provided in key config (text mode)",
+          "VHotkey.tsx > Visual Rendering > should handle sequence separators correctly in visual output",
+          "VPagination > should still measure a container that is too small",
+          "VSelect > prefilled data > should work with objects when using multiple and item-value",
+          "VTreeview with plain items and props registration > should return correct isOpen state in prepend slot",
+          "VTreeview with plain items and render registration > should return correct isOpen state in prepend slot",
+          "VTreeview with reactive items and props registration > should return correct isOpen state in prepend slot",
+          "VTreeview with reactive items and render registration > should return correct isOpen state in prepend slot"
+        ],
+        reason:
+          "fails in every environment including Chromium: Vitest 5.1.2's toHaveTextContent matches the whole text exactly; remove once Vuetify updates these tests (native-dom t692)"
       }
     ]
   },
