@@ -156,10 +156,10 @@ bits-ui, compatibility runs included, skips two pin-input tests that are flaky o
 (bits-ui's selection-sync timers race `selectionchange`). Every browser mode of Vuetify skips four
 VAudio and VVideo tests that need the Web Audio API, which native-dom doesn't implement, and 30
 tests that fail on Chromium too, because Vitest 5's `toHaveTextContent` matches the whole text.
-Browser projects' known failures can also run in place, scoped to the modes whose failure is
-accepted: Vuetify's reversed VInfiniteCarousel test still runs everywhere, and a failure is
-accepted on native-dom only, whose animation frames run closer together than Chromium's; its
-timed VInfiniteCarousel motion test does the same with failures accepted on Chromium only.
+It also skips two timing-flaky VInfiniteCarousel tests, so a timed-out round can't skew its
+timing: one flaky on native-dom, whose animation frames run closer together than Chromium's, one
+flaky on Chromium. Browser projects' known failures can also run in place, accepted only in the
+modes they list, like Node suites' (`runInPlace` with `modes`).
 In CI each run has a time limit: three times the same side's first run, at least 10 minutes,
 and never past a deadline 15 minutes before the job's own limit. After every round the job also
 projects the rounds left and the profiled runs; if they can't finish by the deadline, it stops
