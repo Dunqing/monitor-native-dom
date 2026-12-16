@@ -127,13 +127,16 @@ and the report artifacts carry no output either.
 | Browser mode                              | native-dom on `threads` or `realmPool` versus Playwright Chromium                             |
 | Matched `vmForks`                         | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites           |
 
-The dashboard leads with the project pool, the comparison every project has and the only one
-that compares DOMs alone: the scorecard, the tables and the day-to-day trends follow it. The
-end-to-end `realmPool` comparison follows for every Vitest project: what switching to native-dom
-gets you, including `realmPool`'s own speedup. The isolation-off comparison comes last, as a
-diagnostic of what `realmPool`'s per-file isolation still costs. A switch above the tables picks
-the metric they show: wall time, peak memory or DOM + setup (`?metric=memory` or
-`?metric=dom-setup` keeps it in a link). An opened project lists every metric.
+The dashboard leads with the project pool, the comparison every project has and the only one that
+compares DOMs alone: the at-a-glance tiles, the tables and the day-to-day trends follow it. Each
+tile gives the typical (median) wall-time ratio against one reference, a bar of how many projects
+native-dom wins, ties and loses, and memory and DOM + setup below. The end-to-end `realmPool`
+comparison follows for every Vitest project: what switching to native-dom gets you, including
+`realmPool`'s own speedup. The isolation-off comparison is folded away under Diagnostics and shaded
+neutral in the tables: it measures what `realmPool`'s per-file isolation still costs, not a loss to
+another DOM. A switch above the tables picks the metric they show: wall time, peak memory or DOM +
+setup (`?metric=memory` or `?metric=dom-setup` keeps it in a link). An opened project lists every
+metric; a project with nothing comparable gets one line with the reason.
 
 The harness adapts the upstream commands and applies the same exclusions to each side. The
 [benchmark-only test list](benchmarks/benchmark-skip-tests.json) omits tests that assert jsdom or
@@ -241,7 +244,7 @@ and the largest A/A swing; otherwise the change is within noise.
 A paired run started from main publishes as an **experiment**: the dashboard lists it under
 Experiments, with the branch, both commits and each project's result per pool. Experiments are kept
 apart from the daily runs (the feed's `experiments` list, newest 10) and never count toward the
-scorecard or trends. Branch names and commits are public on the page.
+at-a-glance tiles or trends. Branch names and commits are public on the page.
 
 ## Compatibility in Actions
 

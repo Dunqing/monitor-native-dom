@@ -219,8 +219,8 @@ it("leads with the project pool, then realmPool end-to-end, then the isolation-o
     "Project pool · memory",
     "Project pool · DOM + setup",
     "realmPool vs project pool · wall time (end-to-end)",
-    "realmPool vs isolation off · wall time (diagnostic)",
-    "realmPool vs isolation off · memory (diagnostic)"
+    "realmPool vs isolation off · wall time (cost of isolation)",
+    "realmPool vs isolation off · memory (cost of isolation)"
   ]);
   expect(titles(matrixGroups(rows, "browser"))).toEqual([
     "Project pool · wall time",

@@ -27,7 +27,7 @@ const views = {
   "realm-matched": {
     group: "realm-matched",
     label: "realmPool vs isolation off",
-    note: "diagnostic",
+    note: "cost of isolation",
     description:
       "native-dom on realmPool; happy-dom and jsdom with Vitest isolation off, which shares one environment between files and breaks most suites. Shows what realmPool's per-file isolation still costs. Only projects that opt in."
   },
@@ -518,11 +518,6 @@ export function renderDashboard(root, feed) {
     return node;
   };
   const link = (text, href) => Object.assign(create("a", text), { href });
-  // On a phone the reading notes start folded, so the tables follow the scorecard closely.
-  if (root.ownerDocument.defaultView?.matchMedia?.("(max-width: 520px)").matches) {
-    const notes = root.querySelector(".notes-box");
-    if (notes) notes.open = false;
-  }
   const option = (value, text) => Object.assign(create("option", text), { value });
   const swatch = (side) => {
     const mark = create("span", undefined, `swatch side-${side}`);
@@ -615,44 +610,7 @@ export function renderDashboard(root, feed) {
 
   const scoreTitles = { wallMs: "Wall time", peakPssMB: "Peak memory", ownCostMs: "DOM + setup" };
 
-  function scoreItem(view, reference, metric) {
-    const item = create("div", undefined, "score");
-    item.append(create("span", scoreTitles[metric], "score-metric"));
-    const counts = headline(projectRows(run.rows, view), reference, metric);
-    if (!counts.comparable) {
-      item.classList.add("is-empty");
-      // Measured but never comparable keeps its count; never measured is hidden on minor lines.
-      if (!counts.invalid) item.classList.add("is-absent");
-      item.append(
-        create("span", counts.invalid ? `${counts.invalid} n/c` : "Not measured", "score-empty")
-      );
-      item.title = counts.invalid
-        ? `${counts.invalid} measured, none comparable`
-        : "No comparable measurements";
-      return item;
-    }
-    const words = metricText[metric];
-    const tone =
-      counts.typical === undefined || Math.abs(Math.log(counts.typical)) < Math.log(evenBand)
-        ? "even"
-        : counts.typical > 1
-          ? "win"
-          : "loss";
-    item.classList.add(`is-${tone}`);
-    const main = create("span", undefined, "score-main");
-    main.append(create("strong", `${counts.win}/${counts.comparable}`), ` ${words.less}`);
-    item.append(main, create("span", typicalText(counts.typical, metric), "score-typical"));
-    const extra = [];
-    if (counts.loss) extra.push(`${counts.loss} ${words.more}`);
-    if (counts.even) extra.push(`${counts.even} even`);
-    if (counts.invalid) extra.push(`${counts.invalid} n/c`);
-    if (counts.indicative) extra.push(`${counts.indicative} ~`);
-    if (extra.length) item.append(create("span", extra.join(" · "), "score-extra"));
-    item.title = `${words.win} than ${referenceLabel(reference)} on ${counts.win} of ${counts.comparable} comparable projects; ${counts.even} even or tied, ${counts.loss} ${words.more}. ${counts.invalid} not comparable and ${counts.missing} not measured are left out.`;
-    return item;
-  }
-
-  // One row of cards per comparison, in the matrix's order: the DOM comparison first.
+  // The comparisons the page leads with, in the matrix's order; diagnostics fold away below them.
   const scoreGroups = [
     ["Project pool", "main", ["happy-dom", "jsdom"]],
     ["Project pool", "browser", ["chromium"]],
@@ -661,17 +619,91 @@ export function renderDashboard(root, feed) {
     ["realmPool vs isolation off", "realm-matched", ["happy-dom", "jsdom"]],
     ["vmForks", "vm", ["happy-dom", "jsdom"]]
   ];
+  const diagnosticPools = new Set(["realmPool vs isolation off", "vmForks"]);
   const scoreBlurbs = {
-    "Project pool": "Every DOM on the project's own pool and settings: the DOM comparison.",
+    "Project pool":
+      "Every DOM on the project's own pool and settings. The DOM-against-DOM comparison.",
     "realmPool vs project pool":
-      "native-dom on realmPool, its own pool; the others on the project's pool. End-to-end: what switching gets you, including realmPool's own speedup.",
+      "native-dom on realmPool, the others on the project's pool. What switching to native-dom gets you, realmPool's own speedup included.",
     "realmPool vs isolation off":
-      "Diagnostic, opted-in projects only: the others with Vitest isolation off, sharing one environment between files, which breaks most suites. Shows what realmPool's per-file isolation still costs.",
+      "Opted-in projects only: happy-dom and jsdom with Vitest isolation off, which most suites can't run. How much realmPool's per-file isolation still costs, not a DOM loss.",
     vmForks: "Every DOM on Vitest's vmForks pool."
   };
+  const toneOf = (typical) =>
+    typical === undefined || Math.abs(Math.log(typical)) < Math.log(evenBand)
+      ? "even"
+      : typical > 1
+        ? "win"
+        : "loss";
+  // "1.19× faster", or "about even", for a typical ratio.
+  const typicalWords = (typical, metric) => {
+    const words = metricText[metric];
+    if (toneOf(typical) === "even") return ["≈ 1×", "about even"];
+    return typical > 1 ? [ratioText(typical), words.less] : [ratioText(1 / typical), words.more];
+  };
 
-  // Score groups a reader opened on a narrow screen stay open across runs.
-  const openScoreGroups = new Set();
+  // One comparison against one reference: the typical wall-time ratio large, how many projects
+  // native-dom wins as a bar, then memory and DOM + setup as smaller lines.
+  function scoreTile(view, reference, diagnostic) {
+    const tile = create("article", undefined, "tile");
+    const title = create("h4");
+    title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
+    tile.append(title);
+    const projects = projectRows(run.rows, view);
+    const wall = headline(projects, reference, "wallMs");
+    if (!wall.comparable) {
+      tile.classList.add("is-empty");
+      tile.append(
+        create(
+          "p",
+          wall.invalid ? `${wall.invalid} measured, none comparable` : "Not measured",
+          "tile-empty"
+        )
+      );
+      return tile;
+    }
+    const tone = diagnostic ? "neutral" : toneOf(wall.typical);
+    tile.classList.add(`is-${tone}`);
+    const [ratio, word] = typicalWords(wall.typical, "wallMs");
+    const big = create("p", undefined, "tile-big");
+    big.append(create("strong", ratio), ` ${word}`);
+    big.title = `Median ratio over ${wall.comparable} comparable projects`;
+    tile.append(big);
+    const bar = create("div", undefined, "tile-bar");
+    bar.setAttribute("aria-hidden", "true");
+    for (const kind of ["win", "even", "loss"])
+      if (wall[kind]) {
+        const part = create("span", undefined, `part is-${kind}`);
+        part.style.flexGrow = String(wall[kind]);
+        bar.append(part);
+      }
+    tile.append(bar);
+    const counts = [`faster on ${wall.win} of ${wall.comparable}`];
+    if (wall.loss) counts.push(`${wall.loss} slower`);
+    if (wall.even) counts.push(`${wall.even} even`);
+    const count = create("p", counts.join(" · "), "tile-count");
+    if (wall.invalid) count.append(create("span", ` · ${wall.invalid} n/c`, "tile-nc"));
+    tile.append(count);
+    const more = create("dl", undefined, "tile-more");
+    for (const metric of ["peakPssMB", "ownCostMs"]) {
+      const counts = headline(projects, reference, metric);
+      if (!counts.comparable) continue;
+      const tone = toneOf(counts.typical);
+      const [ratio] = typicalWords(counts.typical, metric);
+      const value = create("dd", undefined, `is-${diagnostic ? "neutral" : tone}`);
+      // The term already names the metric, so "less" or "more" is enough.
+      value.append(
+        create("strong", ratio),
+        tone === "even" ? "" : counts.typical > 1 ? " less" : " more",
+        create("span", ` · ${counts.win}/${counts.comparable}`, "tile-of")
+      );
+      value.title = `${metricText[metric].win} than ${referenceLabel(reference)} on ${counts.win} of ${counts.comparable} comparable projects; ${counts.even} even, ${counts.loss} ${metricText[metric].more}, ${counts.invalid} not comparable.`;
+      more.append(create("dt", scoreTitles[metric]), value);
+    }
+    if (more.children.length) tile.append(more);
+    tile.title = `Wall time: faster than ${referenceLabel(reference)} on ${wall.win} of ${wall.comparable} comparable projects; ${wall.even} even, ${wall.loss} slower. ${wall.invalid} not comparable and ${wall.missing} not measured are left out.`;
+    return tile;
+  }
 
   function renderScorecard() {
     const lines = scoreGroups.flatMap(([pool, view, references]) =>
@@ -681,53 +713,58 @@ export function renderDashboard(root, feed) {
         )
         .map((reference) => [pool, view, reference])
     );
-    const card = (pool, view, reference) => {
-      const card = create("article", undefined, "score-card");
-      const head = create("header");
-      const title = create("h4");
-      title.append(swatch(reference), `vs ${referenceLabel(reference)}`);
-      title.setAttribute("aria-label", `${pool}: vs ${referenceLabel(reference)}`);
-      head.append(title);
-      const metrics = create("div", undefined, "score-metrics");
-      metrics.append(
-        ...["wallMs", "peakPssMB"].map((metric) => scoreItem(view, reference, metric))
-      );
-      card.append(head, metrics);
-      const own = scoreItem(view, reference, "ownCostMs");
-      if (!own.classList.contains("is-absent")) {
-        own.classList.add("score-minor");
-        card.append(own);
-      }
-      return card;
-    };
     const names = [...new Set(lines.map(([pool]) => pool))];
-    // Each comparison folds away; on a phone only the first, the DOM comparison, starts open.
-    const narrow = root.ownerDocument.defaultView?.matchMedia?.("(max-width: 520px)").matches;
-    const pools = names.map((pool, index) => {
-      const group = create("details", undefined, "score-group");
-      group.open = !narrow || index === 0 || openScoreGroups.has(pool);
-      group.addEventListener("toggle", () => {
-        if (group.open) openScoreGroups.add(pool);
-        else openScoreGroups.delete(pool);
-      });
-      const row = create("div", undefined, "score-row");
+    const group = (pool) => {
+      const diagnostic = diagnosticPools.has(pool);
+      const box = create("section", undefined, "glance-group");
+      const head = create("div", undefined, "glance-head");
+      head.append(create("h3", pool));
+      if (scoreBlurbs[pool]) head.append(create("p", scoreBlurbs[pool]));
+      // Which pools "the project's pool" means in this run, most common first.
+      if (pool === "Project pool") {
+        const views = new Set(lines.filter(([name]) => name === pool).map(([, view]) => view));
+        const counts = new Map();
+        for (const view of views)
+          for (const project of projectRows(run.rows, view))
+            if (project.pool) counts.set(project.pool, (counts.get(project.pool) ?? 0) + 1);
+        if (counts.size) {
+          const list = [...counts]
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+            .map(([used, count]) => `${used} ${count}`)
+            .join(" · ");
+          head.append(create("p", `Pools in this run: ${list}`, "glance-pools"));
+        }
+      }
+      const row = create("div", undefined, "tile-row");
       row.append(
         ...lines
           .filter(([name]) => name === pool)
-          .map(([, view, reference]) => card(pool, view, reference))
+          .map(([, view, reference]) => scoreTile(view, reference, diagnostic))
       );
-      const head = create("summary", undefined, "score-pool-head");
-      head.append(create("h3", pool, "score-pool"));
-      if (scoreBlurbs[pool]) head.append(create("p", scoreBlurbs[pool], "score-blurb"));
-      group.append(head, row);
-      return group;
-    });
-    get("#scorecard .score-grid").replaceChildren(...pools);
+      box.append(head, row);
+      return box;
+    };
+    const lead = names.filter((pool) => !diagnosticPools.has(pool)).map(group);
+    const diagnostics = names.filter((pool) => diagnosticPools.has(pool));
+    const parts = [...lead];
+    if (diagnostics.length) {
+      const fold = create("details", undefined, "glance-diagnostics");
+      fold.open = diagnosticsOpen;
+      fold.addEventListener("toggle", () => (diagnosticsOpen = fold.open));
+      fold.append(
+        create("summary", `Diagnostics: ${diagnostics.join(", ")}`),
+        ...diagnostics.map(group)
+      );
+      parts.push(fold);
+    }
+    get("#scorecard .score-grid").replaceChildren(...parts);
     get("#scorecard").hidden = !lines.length;
     const summary = summaryText(run.rows);
     get("#summary").textContent = summary;
     get("#summary").hidden = !summary;
   }
+  // The diagnostics fold stays as the reader left it across runs.
+  let diagnosticsOpen = false;
 
   function cell(pair, group, reference, project) {
     const td = create("td", undefined, "cell");
@@ -911,7 +948,11 @@ export function renderDashboard(root, feed) {
     groups.forEach((group) => {
       // "Pool · metric" titles put the metric on a second line to keep the columns narrow.
       const [pool, metric] = group.title.split(" · ");
-      const th = create("th", pool, `group${group.endToEnd ? " is-e2e" : ""}`);
+      const th = create(
+        "th",
+        pool,
+        `group${group.endToEnd ? " is-e2e" : ""}${group.view === "realm-matched" ? " is-diagnostic" : ""}`
+      );
       if (metric) th.append(create("span", metric, "metric"));
       th.colSpan = group.references.length;
       th.scope = "colgroup";
@@ -1014,12 +1055,31 @@ export function renderDashboard(root, feed) {
       }
       if (pool || reasons.size) th.append(meta);
       tr.append(th);
-      for (const { group, reference } of columns) {
-        const project = group.projects.get(name);
-        const td = cell(project?.pairs[reference], group, reference, { project: name });
-        if (reference === group.references[0]) td.classList.add("first");
+      // A project with nothing comparable in any column gets one line saying why, not a row of
+      // "n/c" chips.
+      const anyRatio = columns.some(
+        ({ group, reference }) =>
+          verdict(group.projects.get(name)?.pairs[reference], group.metric).ratio !== undefined
+      );
+      if (!anyRatio) {
+        const td = create("td", undefined, "cell-none first");
+        td.colSpan = columns.length;
+        const top = [...reasons.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+        td.textContent = top
+          ? `Not comparable: ${top.replace(/ \(.*\)$/, "")}`
+          : "Not measured in this run";
+        td.title = [...reasons.keys()].join("\n");
         tr.append(td);
-      }
+      } else
+        for (const { group, reference } of columns) {
+          const project = group.projects.get(name);
+          const td = cell(project?.pairs[reference], group, reference, { project: name });
+          if (reference === group.references[0]) td.classList.add("first");
+          // The isolation-off diagnostic is shaded neutral: its "slower" is the cost of
+          // isolation, not a loss to another DOM.
+          if (group.view === "realm-matched") td.classList.add("is-diagnostic");
+          tr.append(td);
+        }
       if (showTrend) {
         const lines = groups[0].references.map((reference) => ({
           reference,

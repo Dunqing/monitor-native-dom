@@ -85,60 +85,17 @@
           <summary>Failed or missing projects</summary>
           <ul id="missing-projects"></ul>
         </details>
-        <p id="summary" class="summary" hidden></p>
+        <p id="summary" class="sr-only" hidden></p>
         <section id="scorecard" aria-labelledby="scorecard-title">
           <div class="section-head">
-            <h2 id="scorecard-title">Scorecard</h2>
+            <h2 id="scorecard-title">At a glance</h2>
             <p>
-              For each comparison: on how many comparable projects native-dom wins, and the median
-              ratio.
+              The typical (median) ratio over comparable projects; the bar shows how many native-dom
+              wins, ties and loses.
             </p>
           </div>
           <div class="score-grid"></div>
         </section>
-        <section id="changes" aria-labelledby="changes-title">
-          <div class="section-head">
-            <h2 id="changes-title">Since the previous run</h2>
-            <p class="changes-lead"></p>
-          </div>
-          <div class="changes-body"></div>
-        </section>
-        <section id="experiments" aria-labelledby="experiments-title" hidden>
-          <div class="section-head">
-            <h2 id="experiments-title">Experiments</h2>
-            <p>A native-dom build against its base, both on one runner. Not part of the scores.</p>
-          </div>
-          <div class="experiments-body"></div>
-        </section>
-        <details class="notes-box" open>
-          <summary>How to read these numbers</summary>
-          <ul class="notes">
-            <li>
-              <strong>Project pool:</strong> every DOM runs on the project's own pool and settings
-              (forks, threads, vmThreads or Jest). The fair DOM-against-DOM comparison.
-            </li>
-            <li>
-              <strong>realmPool vs project pool</strong> (end-to-end): native-dom on realmPool, its
-              own pool; happy-dom, jsdom and Chromium on the project's pool. What switching to
-              native-dom gets you. It includes realmPool's own speedup, so it is not a DOM
-              comparison.
-            </li>
-            <li>
-              <strong>realmPool vs isolation off</strong> (diagnostic): happy-dom and jsdom with
-              Vitest isolation off, so all test files share one environment. That breaks most
-              suites, so only a few projects opt in. It shows what realmPool's per-file isolation
-              still costs.
-            </li>
-            <li>
-              <strong>Cells</strong> are the reference's value ÷ native-dom's: above 1× favors
-              native-dom. <strong>Even:</strong> within the job's A/A noise (two installs of the
-              same build); with no A/A estimate, and for DOM + setup, under 5% or overlapping
-              rounds. <strong>Not comparable:</strong> a side failed or the sides ran different
-              tests; the reason is in the tooltip. <strong>DOM + setup</strong> is environment setup
-              plus DOM CPU, not total runner CPU. Shading steps at 1.25×, 1.5×, 2× and 3×.
-            </li>
-          </ul>
-        </details>
         <div class="toolbar">
           <ul class="legend" aria-label="How to read a cell">
             <li>
@@ -222,6 +179,49 @@
           </div>
         </section>
         <p id="no-rows" role="status" hidden>No projects match this filter.</p>
+        <section id="changes" aria-labelledby="changes-title">
+          <div class="section-head">
+            <h2 id="changes-title">Since the previous run</h2>
+            <p class="changes-lead"></p>
+          </div>
+          <div class="changes-body"></div>
+        </section>
+        <section id="experiments" aria-labelledby="experiments-title" hidden>
+          <div class="section-head">
+            <h2 id="experiments-title">Experiments</h2>
+            <p>A native-dom build against its base, both on one runner. Not part of the scores.</p>
+          </div>
+          <div class="experiments-body"></div>
+        </section>
+        <details class="notes-box">
+          <summary>How to read these numbers</summary>
+          <ul class="notes">
+            <li>
+              <strong>Project pool:</strong> every DOM runs on the project's own pool and settings
+              (forks, threads, vmThreads or Jest). The fair DOM-against-DOM comparison.
+            </li>
+            <li>
+              <strong>realmPool vs project pool</strong> (end-to-end): native-dom on realmPool, its
+              own pool; happy-dom, jsdom and Chromium on the project's pool. What switching to
+              native-dom gets you. It includes realmPool's own speedup, so it is not a DOM
+              comparison.
+            </li>
+            <li>
+              <strong>realmPool vs isolation off</strong> (diagnostic): happy-dom and jsdom with
+              Vitest isolation off, so all test files share one environment. That breaks most
+              suites, so only a few projects opt in. It shows what realmPool's per-file isolation
+              still costs.
+            </li>
+            <li>
+              <strong>Cells</strong> are the reference's value ÷ native-dom's: above 1× favors
+              native-dom. <strong>Even:</strong> within the job's A/A noise (two installs of the
+              same build); with no A/A estimate, and for DOM + setup, under 5% or overlapping
+              rounds. <strong>Not comparable:</strong> a side failed or the sides ran different
+              tests; the reason is in the tooltip. <strong>DOM + setup</strong> is environment setup
+              plus DOM CPU, not total runner CPU. Shading steps at 1.25×, 1.5×, 2× and 3×.
+            </li>
+          </ul>
+        </details>
       </section>
       <details class="directory" open>
         <summary>

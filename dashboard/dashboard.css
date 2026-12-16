@@ -536,132 +536,151 @@ tbody th {
 }
 .score-grid {
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
-.score-pool-head {
-  margin: 0 0 8px;
-}
-.score-pool {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 620;
-  color: var(--ink);
-}
-.score-blurb {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: var(--muted);
-  max-width: 70ch;
-}
-.summary {
-  margin: 16px 0 4px;
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--ink);
-  max-width: 80ch;
-}
-/* Same column width in every pool's row, even one with a single card. */
-.score-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  gap: 10px;
-}
-.score-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-}
-.score-card header {
+.glance-head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0 0 8px;
 }
-.score-card h4 {
+.glance-head h3 {
   margin: 0;
   font-size: 14px;
-  font-weight: 620;
-  white-space: nowrap;
+  font-weight: 640;
 }
-
-.score-metrics {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.score {
-  padding-left: 9px;
-  border-left: 3px solid var(--line);
-  min-width: 0;
-}
-.score.is-win {
-  border-left-color: var(--win-4);
-}
-.score.is-loss {
-  border-left-color: var(--loss-4);
-}
-.score.is-even {
-  border-left-color: var(--axis);
-}
-.score-metric {
-  display: block;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-}
-.score-main {
-  display: block;
+.glance-head p {
+  margin: 0;
   font-size: 13px;
+  color: var(--muted);
+  max-width: 80ch;
 }
-.score-main strong {
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+.glance-head p.glance-pools {
+  flex-basis: 100%;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.score-typical,
-.score-extra {
-  display: block;
+/* Same column width in every comparison's row, even one with a single tile. */
+.tile-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 10px;
+}
+.tile {
+  --tone: var(--axis);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 12px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--tone);
+  border-radius: 8px;
+  background: var(--surface);
+  min-width: 0;
+}
+.tile.is-win {
+  --tone: var(--win-4);
+}
+.tile.is-loss {
+  --tone: var(--loss-4);
+}
+.tile.is-neutral,
+.tile.is-empty {
+  --tone: var(--line);
+}
+.tile h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tile-big {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 550;
+}
+.tile-big strong {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.tile.is-win .tile-big strong {
+  color: var(--win-ink);
+}
+.tile.is-loss .tile-big strong {
+  color: var(--loss-ink);
+}
+.tile-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--subtle);
+}
+.tile-bar .part {
+  flex: 1 1 0;
+}
+.tile-bar .is-win {
+  background: var(--win-4);
+}
+.tile-bar .is-even {
+  background: var(--axis);
+}
+.tile-bar .is-loss {
+  background: var(--loss-4);
+}
+.tile.is-neutral .tile-bar .part {
+  background: var(--axis);
+}
+.tile-count,
+.tile-empty {
+  margin: 0;
   font-size: 12px;
   color: var(--muted);
 }
-.score-typical {
-  color: var(--ink);
-}
-.score-empty {
-  display: block;
-  font-size: 12px;
-  color: var(--muted);
-}
-.score-minor {
+.tile-more {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 4px 0 0;
   padding-top: 8px;
   border-top: 1px dashed var(--line);
-  border-left: 0;
-  padding-left: 0;
-}
-.score-minor .score-metric {
-  display: inline;
-  margin-right: 6px;
-}
-.score-minor .score-main,
-.score-minor .score-typical,
-.score-minor .score-extra,
-.score-minor .score-empty {
-  display: inline;
   font-size: 12px;
 }
-.score-minor .score-main strong {
-  font-size: 12px;
+.tile-more dt {
+  color: var(--muted);
+}
+.tile-more dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.tile-more dd strong {
   font-weight: 650;
 }
-.score-minor .score-typical::before,
-.score-minor .score-extra::before {
-  content: " · ";
+.tile-more dd.is-win strong {
+  color: var(--win-ink);
+}
+.tile-more dd.is-loss strong {
+  color: var(--loss-ink);
+}
+.tile-of {
   color: var(--muted);
+}
+.glance-diagnostics > summary {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+.glance-diagnostics[open] > summary {
+  margin-bottom: 10px;
+}
+.glance-diagnostics .glance-group + .glance-group {
+  margin-top: 14px;
 }
 .toolbar {
   margin-top: 28px;
@@ -1324,23 +1343,7 @@ ul.notes {
   margin-top: 10px;
 }
 
-/* Folding: score groups and the reading notes are <details>; the summary is the heading. */
-.score-group > summary {
-  list-style: none;
-  cursor: pointer;
-}
-.score-group > summary::-webkit-details-marker {
-  display: none;
-}
-.score-group > summary .score-pool::before {
-  content: "▸ ";
-  display: inline-block;
-  width: 1em;
-  color: var(--muted);
-}
-.score-group[open] > summary .score-pool::before {
-  content: "▾ ";
-}
+/* The reading notes fold; the summary is the heading. */
 .notes-box {
   margin: 18px 0 0;
 }
@@ -1373,15 +1376,47 @@ ul.notes {
 .matrix .chip {
   white-space: nowrap;
 }
+/* The isolation-off diagnostic: shaded neutral whatever the direction. */
+.matrix td.cell.is-diagnostic {
+  background: var(--subtle);
+  color: var(--muted);
+}
+.matrix th.group.is-diagnostic {
+  color: var(--muted);
+}
+/* A project with nothing comparable: one muted line across its cells. */
+.matrix td.cell-none {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  background: repeating-linear-gradient(135deg, transparent 0 6px, var(--subtle) 6px 12px);
+}
 @media (max-width: 520px) {
-  .summary {
-    font-size: 14px;
-  }
-  .score-card {
-    padding: 10px 12px;
-  }
-  .score-row {
+  /* Two compact tiles a row, so both comparisons fit about one screen. */
+  .tile-row {
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
+  }
+  .tile {
+    gap: 4px;
+    padding: 9px 10px;
+  }
+  .tile-big {
+    font-size: 13px;
+  }
+  .tile-big strong {
+    font-size: 22px;
+  }
+  .tile-count {
+    font-size: 11px;
+  }
+  .tile-more {
+    grid-template-columns: 1fr;
+    gap: 0;
+    font-size: 11px;
+  }
+  .tile-more dd + dt {
+    margin-top: 3px;
   }
   .matrix .sticky {
     width: 7.5rem;
