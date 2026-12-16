@@ -146,6 +146,23 @@
         "TestChannelPicker > searches public and private channels and renders a row per result"
       ],
       "doms": ["jsdom"]
+    },
+    {
+      "reason": "passes a plain object as a mock window to new MessageEvent's source, which Chromium 158 rejects with a TypeError (\"Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'\") as native-dom does since 6ef1705a; jsdom accepts any object (native-dom t812, benchmark run #25)",
+      "tests": [
+        "BrowserPopouts > setupBrowserPopout > should handle multiple popout windows independently",
+        "BrowserPopouts > message listener > should allow multiple message listeners",
+        "BrowserPopouts > message listener > should unregister message listener when cleanup function is called",
+        "BrowserPopouts > message listener > should ignore messages from unknown windows or wrong origin",
+        "BrowserPopouts > _navigate channel > should handle _navigate message and push to history",
+        "BrowserPopouts > _close channel > should handle multiple close listeners",
+        "BrowserPopouts > _close channel > should stop polling after max tries if window is not closed",
+        "BrowserPopouts > _close channel > should clean up listeners and window reference when closed",
+        "BrowserPopouts > _close channel > should unregister close listener when cleanup function is called",
+        "isolated frame firewall > drops a sandboxed message with a closed source, as sent just before its frame was removed",
+        "use_browser_popout > onMessageFromParent > should register listener for messages from parent window",
+        "use_browser_popout > onMessageFromParent > should ignore messages from parent with wrong origin or not from opener"
+      ]
     }
   ]
 }

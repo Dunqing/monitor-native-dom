@@ -512,6 +512,37 @@
         "theme > setTheme > should switch theme if CSS are preloaded",
         "theme > setTheme > should switch theme if CSS is loaded during pooling"
       ]
+    },
+    {
+      "reason": "passes a plain object as a mock window to new MessageEvent's source, which Chromium 158 rejects with a TypeError (\"Failed to read the 'source' property from 'MessageEventInit': Failed to convert value to 'EventTarget'\") as native-dom does since 6ef1705a; happy-dom and jsdom accept any object (native-dom t812, benchmark run #25)",
+      "tests": [
+        "PdfViewer > the iframe > sends the document over the iframe's channel once it is ready, handing over the bytes",
+        "PdfViewer > the iframe > does not send the document again if the iframe says it is ready twice",
+        "PdfViewer > the iframe > only takes a channel from its own iframe, with the origin a sandboxed iframe has",
+        "PdfViewer > the iframe > ignores messages from its iframe that do not fit the protocol",
+        "PdfViewer > the iframe > shows a clear error when the iframe cannot show the document",
+        "PdfViewer > the iframe > closes the channel and stops listening once closed",
+        "PdfViewer > checking the attachment > refuses a file the sender declares as too large without downloading it",
+        "PdfViewer > checking the attachment > refuses a file that turns out to be too large once downloaded",
+        "PdfViewer > checking the attachment > shows a clear error when the attachment is empty",
+        "PdfViewer > checking the attachment > rejects an attachment with no PDF signature without handing it to the iframe",
+        "PdfViewer > checking the attachment > accepts a signature that is not at the very start, as pdf.js does",
+        "PdfViewer > checking the attachment > rejects a signature sitting beyond the range pdf.js searches",
+        "PdfViewer > pages > shows the current page and total once the iframe has laid the document out",
+        "PdfViewer > pages > follows the document as it is scrolled",
+        "PdfViewer > pages > asks the iframe to jump to a page typed into the selector",
+        "PdfViewer > pages > reverts an out-of-range or unparseable page instead of jumping",
+        "PdfViewer > pages > does not overwrite the box while it is being edited",
+        "PdfViewer > pages > abandons an edit on Escape",
+        "PdfViewer > zoom > asks the iframe to step the zoom from the toolbar buttons",
+        "PdfViewer > zoom > shows the zoom level the iframe reports",
+        "PdfViewer > reading position > restores the reading position when the same PDF is reopened",
+        "PdfViewer > reading position > keeps a fit-to-panel zoom by name, so the iframe recomputes it",
+        "PdfViewer > reading position > keeps reading positions separate for different attachments",
+        "PdfViewer > reading position > does not record a position the iframe reports before it has laid the document out",
+        "PdfViewer > reading position > stores nothing but the position the iframe reported",
+        "PdfViewer > reading position > keeps no reading position for a file that did not come from Matrix"
+      ]
     }
   ]
 }
