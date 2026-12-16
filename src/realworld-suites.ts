@@ -202,7 +202,14 @@ export const suites: Suite[] = [
     tier: "default",
     cwd: join(defaultRoot, "nuxt-ui"),
     description: "Nuxt UI's vue test project at 657697d, overriding its default happy-dom.",
-    commands: realworldConfigCommands(["native-dom", "happy-dom"])
+    commands: realworldConfigCommands(["native-dom", "happy-dom"]),
+    excludedFiles: [
+      {
+        glob: "test/utils/index.spec.ts",
+        reason:
+          "isEmpty's test.each names a test after new Date() (%o), so its name, and the run's workload, changes every round (benchmark run #23)"
+      }
+    ]
   },
   {
     name: "tanstack-lit-query",
@@ -1109,6 +1116,11 @@ export const suites: Suite[] = [
     commands: vitestCommands([]),
     excludedFiles: [
       {
+        glob: "src/experiments/quickjsExpressionShadow/compare.test.ts",
+        reason:
+          "valueType's it.each names two tests after DateTime.now() and new Date() (%s), so their names, and the run's workload, change every round (benchmark runs #22 and #23)"
+      },
+      {
         glob: "src/features/workflows/canvas/components/Canvas.test.ts",
         reason: "pins jsdom in a docblock, which overrides --environment"
       },
@@ -1172,6 +1184,12 @@ export const suites: Suite[] = [
         glob: "src/components/views/avatars/DecoratedRoomAvatarView.test.tsx",
         reason:
           "binds window.matchMedia in a describe block, and jsdom has no matchMedia, so the file fails to load there (27 tests; benchmark runs #18 and #19)",
+        doms: ["jsdom"]
+      },
+      {
+        glob: "src/components/views/rooms/wysiwyg_composer/EditWysiwygComposer.test.tsx",
+        reason:
+          "under jsdom its emoji test loops until React's update-depth limit, and a dispatch after teardown then calls process.exit, which ends the whole run; left out of every environment of a run with jsdom, so they all run the same tests (benchmark run #23)",
         doms: ["jsdom"]
       }
     ]

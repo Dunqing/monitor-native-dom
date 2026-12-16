@@ -15,15 +15,9 @@ const files = globSync(unit.test.include, { cwd: import.meta.dirname }).map((fil
   file,
   source: readFileSync(join(import.meta.dirname, file), "utf8")
 }));
-// Files left out under one environment, as excludedFiles' doms does for other suites.
-const excludedByDom: Record<string, string[]> = {
-  // Under jsdom its emoji test loops until React's update-depth limit, and a dispatch
-  // after teardown then calls process.exit, which ends the whole run.
-  jsdom: ["src/components/views/rooms/wysiwyg_composer/EditWysiwygComposer.test.tsx"]
-};
-const excluded = excludedByDom[process.env.NATIVE_DOM_REALWORLD_DOM ?? ""] ?? [];
+// Files a DOM can't run are the suite's excludedFiles, which leave them out of every
+// environment of a run that includes that DOM.
 const domFiles = files
-  .filter(({ file }) => !excluded.includes(file))
   .filter(({ source }) => /^\/\/ native-dom-realworld: dom$/m.test(source))
   .map(({ file }) => file);
 const nodeFiles = files

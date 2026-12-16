@@ -116,6 +116,11 @@ const projects: BrowserProject[] = [
     chromiumArgs: ["--project", "browser"],
     knownFailures: [
       {
+        tests: ["NumberField parse > parseNumber > maps the full Arabic-Indic digit range"],
+        reason:
+          "it.skipIf(!isJSDOM): the project's isJSDOM check comes out differently under native-dom and in Chromium, so one side ran it and the other skipped it (benchmark run #23)"
+      },
+      {
         tests: [
           "VAudio > should follow srcObject changes after mount",
           "decodePeaks > should bucket a whole-file decode by the known duration",
