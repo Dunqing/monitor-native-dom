@@ -118,6 +118,42 @@ test("charges the library's own frames and native code, not the callbacks it run
   expect(result.environmentSetupCpuMs).toBe(0);
 });
 
+test("counts a vm pool's setupVM as environment setup, not DOM work", () => {
+  // In vm pools Vitest calls loadEnvironment, then the environment's setupVM. A cached
+  // loadEnvironment is too short to be sampled, so setupVM itself must open the setup window.
+  const vm = "file:///repo/node_modules/vitest/dist/chunks/vm.js";
+  const profile = profileOf({
+    name: "(root)",
+    url: "",
+    children: [
+      {
+        name: "runBaseTests",
+        url: runner,
+        ms: 1,
+        children: [{ name: "a", url: `file://${lib}/a.js`, ms: 2 }]
+      },
+      {
+        name: "setupVM",
+        url: vm,
+        ms: 3,
+        children: [{ name: "Window", url: `file://${lib}/window.js`, ms: 40 }]
+      },
+      {
+        name: "runTest",
+        url: runner,
+        ms: 1,
+        children: [{ name: "b", url: `file://${lib}/b.js`, ms: 5 }]
+      }
+    ]
+  });
+  directory = mkdtempSync(join(tmpdir(), "own-cost-"));
+  writeFileSync(join(directory, "worker.cpuprofile"), JSON.stringify(profile));
+
+  const result = analyzeOwnCost(directory, [lib]);
+  expect(result.domCpuMs).toBeCloseTo(2 + 5);
+  expect(result.environmentSetupCpuMs).toBeCloseTo(3 + 40);
+});
+
 test("charges a Jest environment's lifecycle whole and the library's frames elsewhere", () => {
   const environment = "/repo/node_modules/dom-environment";
   const jestRunner = "file:///repo/node_modules/jest-runner/build/testWorker.js";

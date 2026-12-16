@@ -252,7 +252,9 @@ const RUNNER = 4;
 const LIBRARY_SELF = 8;
 const ENVIRONMENT = 16;
 
-const environmentSetupFunctions = new Set(["setupBaseEnvironment", "loadEnvironment"]);
+// setupVM: in vm pools Vitest calls loadEnvironment, then the environment's setupVM, and a
+// cached loadEnvironment is too short to be sampled, so setupVM opens the window itself.
+const environmentSetupFunctions = new Set(["setupBaseEnvironment", "loadEnvironment", "setupVM"]);
 // @vitest/runner's entry points for collecting and running a file.
 const runnerFunctions = new Set([
   "runBaseTests",
