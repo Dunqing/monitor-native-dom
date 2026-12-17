@@ -320,6 +320,8 @@ export type BenchmarkPlan = {
   /** Opaque runner and harness identity for cross-run comparisons. */
   environment?: string;
   nodeVersion?: string;
+  /** A merged plan whose parts ran different Node releases: each part's, in order. */
+  partNodeVersions?: string[];
   rounds: number;
   warmup: boolean;
   sides: { side: string; dom: string; ownCostRuns: number }[];

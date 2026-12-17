@@ -84,6 +84,7 @@ describe("mergeParts", () => {
     const withEnvironment = (index: number, environment: string) => ({
       ...plan(index),
       environment,
+      nodeVersion: environment === "a" ? "v26.13.1" : "v26.15.0",
       machine: machine(environment === "a" ? "AMD EPYC 7763" : "AMD EPYC 9V74")
     });
     const same = [1, 2].map((index) =>
@@ -105,6 +106,8 @@ describe("mergeParts", () => {
     expect(out.machine).toBeUndefined();
     expect(out.partMachines).toEqual([machine("AMD EPYC 7763"), machine("AMD EPYC 9V74")]);
     expect(out.environment).toMatch(/^[0-9a-f]{64}$/);
+    expect(out.nodeVersion).toBeUndefined();
+    expect(out.partNodeVersions).toEqual(["v26.13.1", "v26.15.0"]);
   });
 
   it("refuses parts that ran different plans or skip a part", () => {

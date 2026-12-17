@@ -47,6 +47,8 @@ export function mergeParts(out: string, parts: string[]) {
     shard: _shard,
     environment: _environment,
     machine: _machine,
+    // Runner images differ in their Node patch release; the environment hash records it.
+    nodeVersion: _nodeVersion,
     ...rest
   }: BenchmarkPlan) => JSON.stringify(rest);
   if (new Set(partPlans.map(strip)).size !== 1) {
@@ -69,6 +71,12 @@ export function mergeParts(out: string, parts: string[]) {
               .digest("hex"),
             partEnvironments: environments,
             machine: undefined,
+            ...(new Set(byIndex.map((part) => part.nodeVersion)).size > 1
+              ? {
+                  nodeVersion: undefined,
+                  partNodeVersions: byIndex.map((part) => part.nodeVersion ?? "")
+                }
+              : {}),
             ...(byIndex.every((part) => part.machine)
               ? { partMachines: byIndex.map((part) => part.machine!) }
               : {})

@@ -194,7 +194,9 @@ export function dashboardRun(
   return {
     ...metadata,
     inProgress: Boolean(progress),
-    nodeVersions: [...new Set(planned.flatMap(({ plan }) => plan?.nodeVersion ?? []))].sort(),
+    nodeVersions: [
+      ...new Set(planned.flatMap(({ plan }) => plan?.partNodeVersions ?? plan?.nodeVersion ?? []))
+    ].sort(),
     projects: matrix.map(({ id, name, kind }) => {
       const entry = byProject.get(id);
       const reported = entry
