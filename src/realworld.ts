@@ -3,7 +3,7 @@
 // realworld-options, realworld-install-check, realworld-runner and realworld-report.
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { failuresOf, runOutcome } from "./benchmark-failures.js";
+import { failureCount, failuresOf, runOutcome } from "./benchmark-failures.js";
 import { threadEnv } from "./realworld-env.js";
 import { pssIntervalMs } from "./realworld-memory.js";
 import { join } from "node:path";
@@ -290,7 +290,10 @@ for (const suite of selectedSuites) {
           dom,
           index: round + 1,
           wallMs: result.wallMs,
-          ...(profiledFailures.length > 0 ? { failedTests: profiledFailures } : {}),
+          ...(profiledFailures.length > 0
+            ? { failedTests: profiledFailures, failureCount: failureCount(result) }
+            : {}),
+          ...(result.timeouts ? { timeouts: result.timeouts } : {}),
           ...(result.acceptedFailures.length > 0
             ? { acceptedFailures: result.acceptedFailures }
             : {}),

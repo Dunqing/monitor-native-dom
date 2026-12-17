@@ -316,6 +316,7 @@ describe("benchmark-summary", () => {
         wallMs,
         exitCode: 0,
         tests: { passed: 10, total: 10, failed: 0, skipped: 0, todo: 0 },
+        unhandledErrors: false,
         workload:
           runner === "jest"
             ? undefined

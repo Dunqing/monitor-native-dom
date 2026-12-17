@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { allowanceOf } from "./benchmark-failures.js";
 import type { TestCounts, parseWorkload } from "./realworld-output.js";
 
 type Workload = NonNullable<ReturnType<typeof parseWorkload>>;
@@ -21,6 +22,7 @@ type Run = Record<string, unknown> & {
   shard?: string;
   tests?: TestCounts;
   timeouts?: number;
+  failureAllowance?: number;
   realmLeakWarnings?: number;
   realmLeakCapped?: boolean;
   workload?: Workload;
@@ -139,6 +141,9 @@ function mergeRun(a: Run, b: Run): Run {
     if (values.length > 0) run[key] = Math.max(...values);
   }
   if (a.timeouts || b.timeouts) run.timeouts = (a.timeouts ?? 0) + (b.timeouts ?? 0);
+  // Each part's job judged its own run against its own allowance (benchmark-failures.ts), so
+  // the merged run is judged against their sum, not against an allowance of the summed tests.
+  run.failureAllowance = allowanceOf(a) + allowanceOf(b);
   if (a.realmLeakWarnings || b.realmLeakWarnings) {
     run.realmLeakWarnings = (a.realmLeakWarnings ?? 0) + (b.realmLeakWarnings ?? 0);
     run.realmLeakCapped = Boolean(a.realmLeakCapped || b.realmLeakCapped);

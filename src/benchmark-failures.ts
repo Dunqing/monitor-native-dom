@@ -7,8 +7,9 @@
 //
 // A run is not tolerated, and fails as before, when it can't stand for the suite's time: it was
 // killed or crashed, its environment failed, its counts are missing, it failed with nothing to
-// show why, a test or hook timed out (each one adds its timeout to the wall time), or more
-// tests failed than the allowance.
+// show why, a whole test file failed (none of its tests ran), a test or hook timed out (each
+// one adds its timeout to the wall time), or it had more failures than the allowance, every
+// unhandled error counted.
 import type { TestCounts } from "./realworld-output.js";
 
 /** A timed run as both reports give it: realworld.ts's results or browser-mode.ts's runs. */
@@ -17,15 +18,59 @@ export interface FailingRun {
   tests?: TestCounts;
   failedTests?: string[];
   acceptedFailures?: string[];
+  /** Absent only in reports from before browser runs recorded it: then nothing is tolerated. */
   unhandledErrors?: boolean;
   unhandledErrorOrigins?: string[];
   environmentError?: string;
   timeouts?: number;
+  /**
+   * A merged split suite's allowance: its parts' allowances summed, as each part's job judged
+   * its own run (realworld-merge.ts).
+   */
+  failureAllowance?: number;
 }
 
 /** How many failures a run may have and still be timed: 3, or 0.1% of its tests. */
 export function failureAllowance(total: number) {
   return Math.max(3, Math.floor(total / 1000));
+}
+
+/** The allowance a run is judged by: its merged parts' sum, or its own. */
+export function allowanceOf(run: FailingRun) {
+  return run.failureAllowance ?? failureAllowance(run.tests?.total ?? 0);
+}
+
+/**
+ * How many unhandled errors a run reported. Repeats of one origin are listed once with a
+ * "×n" suffix (unhandledErrorOrigins), so each counts n times.
+ */
+export function unhandledCount(run: FailingRun) {
+  if (!run.unhandledErrors) return 0;
+  const counted = (run.unhandledErrorOrigins ?? []).reduce(
+    (sum, origin) => sum + Number(/ ×(\d+)$/.exec(origin)?.[1] ?? 1),
+    0
+  );
+  return Math.max(1, counted);
+}
+
+/** Unexpected failing tests, counted or named, whichever is more. */
+function failedTestCount(run: FailingRun) {
+  const accepted = run.acceptedFailures?.length ?? 0;
+  return Math.max(Math.max(0, (run.tests?.failed ?? 0) - accepted), run.failedTests?.length ?? 0);
+}
+
+/** Every failure a run had: failing tests and unhandled errors, each counted. */
+export function failureCount(run: FailingRun) {
+  return failedTestCount(run) + unhandledCount(run);
+}
+
+/**
+ * A named failure that is a whole test file: one that failed to load or whose top-level code
+ * threw (Vitest names the file alone), or Jest's "Test suite failed to run". None of its
+ * tests ran, so the run didn't time the suite it says it did.
+ */
+export function isFileFailure(name: string) {
+  return !name.includes(" > ") || name.endsWith(" > Test suite failed to run");
 }
 
 /**
@@ -35,8 +80,7 @@ export function failureAllowance(total: number) {
  */
 export function failuresOf(run: FailingRun): string[] {
   const named = run.failedTests ?? [];
-  const unnamed =
-    Math.max(0, (run.tests?.failed ?? 0) - (run.acceptedFailures?.length ?? 0)) - named.length;
+  const unnamed = failedTestCount(run) - named.length;
   const unhandled = run.unhandledErrorOrigins?.length
     ? run.unhandledErrorOrigins.map((origin) => `Unhandled ${origin}`)
     : run.unhandledErrors
@@ -54,23 +98,20 @@ export function failuresOf(run: FailingRun): string[] {
 export type RunOutcome = "passed" | "tolerated" | "failed";
 
 export function runOutcome(run: FailingRun): RunOutcome {
-  const accepted = run.acceptedFailures?.length ?? 0;
-  const failedCount = Math.max(0, (run.tests?.failed ?? 0) - accepted);
-  const named = run.failedTests?.length ?? 0;
+  const tests = failedTestCount(run);
   const failing =
     run.exitCode !== 0 ||
-    failedCount > 0 ||
-    named > 0 ||
+    tests > 0 ||
     Boolean(run.unhandledErrors) ||
     Boolean(run.environmentError) ||
     Boolean(run.timeouts);
   if (!failing) return "passed";
   if (typeof run.exitCode !== "number" || run.environmentError || run.timeouts) return "failed";
+  // A report that doesn't say whether it had unhandled errors can't show it had few.
+  if (run.unhandledErrors === undefined) return "failed";
   if (!run.tests?.total || !run.tests.passed) return "failed";
   // A failing exit needs a reason the run names: tests or unhandled errors.
-  if (failedCount === 0 && named === 0 && !run.unhandledErrors) return "failed";
-  const unhandled = run.unhandledErrors ? Math.max(1, run.unhandledErrorOrigins?.length ?? 0) : 0;
-  return Math.max(failedCount, named) + unhandled <= failureAllowance(run.tests.total)
-    ? "tolerated"
-    : "failed";
+  if (tests === 0 && !run.unhandledErrors) return "failed";
+  if (run.failedTests?.some(isFileFailure)) return "failed";
+  return failureCount(run) <= allowanceOf(run) ? "tolerated" : "failed";
 }

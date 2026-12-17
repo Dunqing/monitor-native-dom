@@ -13,10 +13,12 @@ vue.test.environment = process.env.NATIVE_DOM_REALWORLD_ENVIRONMENT!;
 // project's dir is ./test and Vitest matches exclude globs from there, so --exclude's
 // "test/utils/index.spec.ts" would never match. Rebased here; the project sets no exclude
 // of its own, so Vitest's defaults come first.
+// A glob that doesn't start in the dir, such as "**/x.spec.ts", is kept as it is.
 const excluded = JSON.parse(process.env.NATIVE_DOM_REALWORLD_EXCLUDE ?? "[]") as string[];
+const dir = relative(".", vue.test.dir ?? ".");
 vue.test.exclude = [
   ...(vue.test.exclude ?? configDefaults.exclude),
-  ...excluded.map((glob) => relative(vue.test.dir ?? ".", glob))
+  ...excluded.map((glob) => (dir && glob.startsWith(`${dir}/`) ? glob.slice(dir.length + 1) : glob))
 ];
 
 export default { ...base, test: { ...base.test, projects: [vue] } };

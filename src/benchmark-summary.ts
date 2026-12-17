@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { failureAllowance, failuresOf, runOutcome } from "./benchmark-failures.js";
+import { allowanceOf, failuresOf, isFileFailure, runOutcome } from "./benchmark-failures.js";
 import type { BrowserRun } from "./browser-mode.js";
 import type { BenchmarkPlan } from "./benchmark.js";
 import type { NativeBinding } from "./realworld-install-check.js";
@@ -163,7 +163,9 @@ function profileCost(timed: Sample[], name: string, side: string, plan?: Benchma
     for (const profile of profiles) {
       if (
         profile.failed ||
-        (profile.failedTests?.length ?? 0) > failureAllowance(run.tests?.total ?? 0) ||
+        profile.timeouts ||
+        (profile.failedTests ?? []).some(isFileFailure) ||
+        (profile.failureCount ?? profile.failedTests?.length ?? 0) > allowanceOf(run) ||
         profile.missingWorkerProfiles ||
         profile.unreadableWorkerProfiles ||
         !Number.isFinite(profile.domCpuMs) ||

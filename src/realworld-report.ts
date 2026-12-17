@@ -23,6 +23,13 @@ export interface OwnCostRun extends OwnCostProfile {
    * DOM whose timed runs failed (then `failed`), as they did there.
    */
   failedTests?: string[];
+  /**
+   * How many failures `failedTests` stands for: one entry can name several unnamed failing
+   * tests, and each unhandled error counts (benchmark-failures.ts).
+   */
+  failureCount?: number;
+  /** How many tests and hooks timed out, when any did: each distorts the profile. */
+  timeouts?: number;
   /** Known failures that ran in place and failed, as accepted. */
   acceptedFailures?: string[];
   /**

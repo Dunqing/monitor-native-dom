@@ -193,7 +193,10 @@ ran without isolation. They are closer, not identical: realmPool still starts ea
 realm.
 
 A run with a few failures still counts: up to 3, or 0.1% of its tests, whichever is more, failing
-tests and unhandled errors together, provided every test ran and none timed out. A flaky test
+tests and unhandled errors together, each repeat of an unhandled error counted, provided every
+test ran, no test file failed to load, none timed out and the report says whether it had
+unhandled errors. A suite split into parts is allowed the sum of its parts' allowances, and a
+profiled run is held to the same limit. A flaky test
 then neither stops the benchmark nor fails the job, and its run keeps its time, since the workload
 fingerprint counts a failed test as one that ran. Its failures are recorded by name in the
 summary's "Failures recorded" table and the feed's per-project `failures`, which the dashboard

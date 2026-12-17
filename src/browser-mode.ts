@@ -34,8 +34,10 @@ import {
   realworldRoot
 } from "./realworld-native-dom.js";
 import {
+  countTimeouts,
   failedVitestTests,
   hasUnhandledErrors,
+  unhandledErrorOrigins,
   parseTestCounts,
   parseWorkload,
   splitFailedTests,
@@ -299,6 +301,12 @@ export interface BrowserRun extends Partial<PeakMemory> {
   failedTests?: string[];
   /** Known failures that ran in place and failed in a mode that accepts them. */
   acceptedFailures?: string[];
+  /** Whether Vitest reported unhandled errors; absent in reports from before it was recorded. */
+  unhandledErrors?: boolean;
+  /** Each unhandled error's class and test file, as realworld runs record them. */
+  unhandledErrorOrigins?: string[];
+  /** How many tests and hooks timed out, when any did. */
+  timeouts?: number;
   workload?: ReturnType<typeof parseWorkload>;
   /** Chromium's version for chromium runs, from the project's Playwright. */
   domVersion?: string;
@@ -529,6 +537,13 @@ function runProject(
     tests: parseTestCounts(output),
     failedTests: failures.unexpected,
     ...(failures.accepted.length ? { acceptedFailures: failures.accepted } : {}),
+    // What benchmark-failures.ts needs to tell a few flaky failures from a run that can't
+    // stand for the project's time.
+    unhandledErrors: hasUnhandledErrors(output),
+    ...(unhandledErrorOrigins(output).length
+      ? { unhandledErrorOrigins: unhandledErrorOrigins(output) }
+      : {}),
+    ...(countTimeouts(output) > 0 ? { timeouts: countTimeouts(output) } : {}),
     workload: parseWorkload(output),
     ...(mode === "chromium" ? { domVersion: chromiumVersion(cwd) } : {}),
     outputFile
