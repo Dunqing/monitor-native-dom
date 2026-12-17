@@ -37,7 +37,7 @@ interface Report {
 }
 
 const summedCounts = ["passed", "failed", "skipped", "todo", "total"] as const;
-const listed = ["failedTests", "acceptedFailures"] as const;
+const listed = ["failedTests", "acceptedFailures", "unhandledErrorOrigins"] as const;
 const largest = ["peakPssMB", "peakProcessPssMB", "peakTreePssKB", "peakProcessPssKB"] as const;
 
 /** The run's identity apart from its shard: suite, DOM and index, or project, mode and index. */

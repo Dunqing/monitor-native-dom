@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { failureAllowance, failuresOf, runOutcome } from "./benchmark-failures.js";
 import type { BrowserRun } from "./browser-mode.js";
 import type { BenchmarkPlan } from "./benchmark.js";
 import type { NativeBinding } from "./realworld-install-check.js";
@@ -38,6 +39,13 @@ export interface Measure {
   files?: Record<string, string>;
   /** Files whose tests changed between this side's samples. */
   changedFiles?: string[];
+  /**
+   * Failures in runs that still counted (benchmark-failures.ts), by name, with how many of the
+   * side's runs, warmup included, had each. Listed to look into later, not held against it.
+   */
+  failures?: { test: string; runs: number }[];
+  /** How many runs the side had, warmup included: what `failures`' counts are out of. */
+  runs?: number;
 }
 
 /** The files whose fingerprints are not the same in every map, a file missing from some included. */
@@ -155,7 +163,7 @@ function profileCost(timed: Sample[], name: string, side: string, plan?: Benchma
     for (const profile of profiles) {
       if (
         profile.failed ||
-        profile.failedTests?.length ||
+        (profile.failedTests?.length ?? 0) > failureAllowance(run.tests?.total ?? 0) ||
         profile.missingWorkerProfiles ||
         profile.unreadableWorkerProfiles ||
         !Number.isFinite(profile.domCpuMs) ||
@@ -196,6 +204,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
   const versions = new Set<string>();
   const isolation = new Set<string>();
   let failedRuns = 0;
+  const failures = new Map<string, number>();
   const fileMaps: Record<string, string>[] = [];
   for (const { round, run, report } of samples) {
     const { tests, workload } = run;
@@ -203,17 +212,16 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     if (participant && participant.dom !== ("dom" in run ? run.dom : run.mode)) {
       issues.add("unexpected environment");
     }
-    // Accepted known failures, listed for this DOM and run in place, don't fail a run; the
-    // workload check below still requires both sides to have run the same tests.
-    const accepted = run.acceptedFailures?.length ?? 0;
-    if (
-      run.exitCode !== 0 ||
-      (tests?.failed ?? 0) > accepted ||
-      run.failedTests?.length ||
-      ("dom" in run && (run.unhandledErrors || run.environmentError || run.timeouts))
-    ) {
+    // Accepted known failures, listed for this DOM and run in place, don't fail a run, and a
+    // few failures within the allowance leave it counting, recorded by name; the workload
+    // check below still requires both sides to have run the same tests.
+    const outcome = runOutcome(run);
+    if (outcome === "failed") {
       issues.add(round ? "failed tests/run" : "warmup failed");
       if (round) failedRuns++;
+    } else if (outcome === "tolerated") {
+      for (const test of new Set(failuresOf(run)))
+        failures.set(test, (failures.get(test) ?? 0) + 1);
     }
     if (!Number.isFinite(run.wallMs) || run.wallMs <= 0) issues.add("invalid time");
     if (!tests?.passed || !tests.total) issues.add("missing counts");
@@ -279,7 +287,17 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
     checkout: [...checkouts][0],
     build: [...builds][0],
     ...(fileMaps.length ? { files: fileMaps[0] } : {}),
-    ...(workloads.size > 1 && fileMaps.length > 1 ? { changedFiles: differingFiles(fileMaps) } : {})
+    ...(workloads.size > 1 && fileMaps.length > 1
+      ? { changedFiles: differingFiles(fileMaps) }
+      : {}),
+    ...(failures.size
+      ? {
+          failures: [...failures]
+            .map(([test, runs]) => ({ test, runs }))
+            .sort((a, b) => b.runs - a.runs || a.test.localeCompare(b.test)),
+          runs: samples.length
+        }
+      : {})
   };
 }
 
@@ -400,6 +418,33 @@ export function summarize(dir: string): EntrySummary[] {
     }
     return summary;
   });
+}
+
+/** Which side a summary group and DOM stand for, in words. */
+export function sideLabel(group: string, dom: string) {
+  if (dom === "chromium") return "Chromium";
+  if (group === "main" || group === "chromium")
+    return dom === "native-dom" ? "native-dom, project pool" : dom;
+  if (group === "aa") return "native-dom, project pool A/A";
+  if (group === "realm") return "native-dom, realmPool";
+  if (group === "realm-aa") return "native-dom, realmPool A/A";
+  if (group === "noisolate") return `${dom}, isolation off`;
+  if (group === "vm") return `${dom}, vmForks`;
+  return `${dom} (${group})`;
+}
+
+/** An entry's recorded failures, side by side, each with how many of the side's runs had it. */
+export function recordedFailures(entry: EntrySummary) {
+  return Object.entries(entry.sides).flatMap(([group, doms]) =>
+    Object.entries(doms).flatMap(([dom, measure]) =>
+      (measure.failures ?? []).map(({ test, runs }) => ({
+        side: sideLabel(group, dom),
+        test,
+        runs,
+        of: measure.runs ?? runs
+      }))
+    )
+  );
 }
 
 function issues(native: Measure | undefined, other: Measure | undefined, samePool: boolean) {
@@ -675,6 +720,23 @@ export function markdown(entries: EntrySummary[], commit?: string): string {
       "The test files behind each “tests changed” or “different tests”, by their per-file fingerprints.",
       "",
       ...differences,
+      ""
+    );
+  const recorded = entries.flatMap((entry) =>
+    recordedFailures(entry).map(
+      ({ side, test, runs, of }) =>
+        `| ${entry.name} · ${entry.kind} | ${side} | \`${test.replaceAll("|", "\\|").replaceAll("`", "'")}\` | ${runs} of ${of} |`
+    )
+  );
+  if (recorded.length)
+    lines.push(
+      "### Failures recorded",
+      "",
+      "Failures in runs that still counted: within each run's allowance (3 failures, or 0.1% of its tests), so they don't stop the benchmark or mark a comparison. Listed to look into.",
+      "",
+      "| Project | Side | Failure | Runs |",
+      "| --- | --- | --- | ---: |",
+      ...recorded,
       ""
     );
   const excluded = entries.flatMap(({ name, kind, excluded }) => {

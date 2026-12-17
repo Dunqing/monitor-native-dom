@@ -3,6 +3,7 @@
 // realworld-options, realworld-install-check, realworld-runner and realworld-report.
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { failuresOf, runOutcome } from "./benchmark-failures.js";
 import { threadEnv } from "./realworld-env.js";
 import { pssIntervalMs } from "./realworld-memory.js";
 import { join } from "node:path";
@@ -217,17 +218,21 @@ for (const suite of selectedSuites) {
       const result = runProfiledSuite(suite, dom, round + 1, suiteModules, directory);
       // The timed runs establish which tests pass. Tests that fail only under the
       // profiler (Mattermost's timing-sensitive ones) leave the profiles intact, so the
-      // run still counts and the next environment still runs; a run that fails in any
-      // other way fails the pass. Its profiles are still analyzed where readable, and
+      // run still counts and the next environment still runs, as does one whose unhandled
+      // errors stay within the benchmark's allowance (benchmark-failures.ts); a run that
+      // fails in any other way fails the pass. Its profiles are still analyzed where readable, and
       // kept.
       const profiledFailures =
-        result.exitCode !== 0 && !result.environmentError ? result.failedTests : [];
+        result.exitCode !== 0 && !result.environmentError ? failuresOf(result) : [];
       let failed = false;
       // A timed-out test distorts the profile as in a timed run.
       if (failedTimed && ownCostSkipReason(result)) {
         checkRun(suite, result, `profiled run ${round + 1}`);
         failed = true;
-      } else if (profiledFailures.length > 0 && !result.unhandledErrors) {
+      } else if (
+        profiledFailures.length > 0 &&
+        (!result.unhandledErrors || runOutcome(result) === "tolerated")
+      ) {
         console.warn(
           failedTimed
             ? `[${dom}] profiled run ${round + 1}: ${profiledFailures.length} test(s) failed, as its timed runs did; the run is marked failed:`

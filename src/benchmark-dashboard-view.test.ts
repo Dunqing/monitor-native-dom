@@ -1,7 +1,16 @@
 import { expect, it } from "vitest";
 
-const { verdict, verdictText, projectRows, referencesIn, headline, typicalText, machineText } =
-  await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
+const {
+  verdict,
+  verdictText,
+  projectRows,
+  referencesIn,
+  headline,
+  typicalText,
+  machineText,
+  failureGroups,
+  failureSummary
+} = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
 
 const measure = (wallMs: number, range: [number, number], passed = 10, peakPssMB = 100) => ({
   wallMs,
@@ -276,4 +285,26 @@ it("names the machine a project ran on, and each part's when they differ", () =>
     "Parts ran on different machines: AMD EPYC 7763 64-Core Processor ×4, 16 GB; AMD EPYC 9V74 80-Core Processor ×4, 16 GB"
   );
   expect(machineText({})).toBeUndefined();
+});
+
+it("lists a run's recorded failures by project and counts them", () => {
+  const failure = (test: string) => ({ side: "native-dom, project pool", test, runs: 1, of: 3 });
+  const groups = failureGroups({
+    projects: [
+      { name: "nuxt-ui", kind: "suite", failures: [failure("Unhandled ReferenceError in a.ts")] },
+      { name: "vueuse", kind: "suite" },
+      { name: "bits-ui", kind: "browser", failures: [failure("a > b"), failure("a > c")] }
+    ]
+  });
+  expect(groups.map(({ project }: { project: string }) => project)).toEqual([
+    "nuxt-ui",
+    "bits-ui (browser)"
+  ]);
+  expect(failureSummary(groups)).toBe(
+    "3 failures recorded in 2 projects; their runs still counted"
+  );
+  expect(failureSummary(failureGroups({ projects: [] }))).toBe("");
+  expect(failureSummary(groups.slice(0, 1))).toBe(
+    "1 failure recorded in 1 project; their runs still counted"
+  );
 });

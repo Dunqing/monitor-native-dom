@@ -190,7 +190,16 @@ only in tests listed for its DOM still counts, as long as both sides ran the sam
 pool's own speedup. The matched rows run every DOM with `--no-isolate` on the same job
 (`isolateOffBaseline` in the round plan) and check from the reporter that every side's DOM files
 ran without isolation. They are closer, not identical: realmPool still starts each file in a fresh
-realm. Any failing side fails the Actions job, except the optional vm pools and native-dom with isolation
+realm.
+
+A run with a few failures still counts: up to 3, or 0.1% of its tests, whichever is more, failing
+tests and unhandled errors together, provided every test ran and none timed out. A flaky test
+then neither stops the benchmark nor fails the job, and its run keeps its time, since the workload
+fingerprint counts a failed test as one that ran. Its failures are recorded by name in the
+summary's "Failures recorded" table and the feed's per-project `failures`, which the dashboard
+lists under the run, to look into later; correctness is the Compatibility workflow's job, which
+fails on any unexpected failure (`src/benchmark-failures.ts`). The rest of this paragraph is about
+failures beyond that. Any failing side fails the Actions job, except the optional vm pools and native-dom with isolation
 off, whose failures only mark their rows not comparable. Those rows have no A/A control and stay
 indicative. When native-dom fails, the job stops after that round, with no CPU
 profiles: every side has run once more, so its log lists each side's failures, and the summary

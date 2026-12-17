@@ -183,6 +183,7 @@ noscript {
 .report-meta label,
 #coverage,
 #missing,
+#failures,
 #method,
 .notes {
   font-size: 13px;
@@ -1264,21 +1265,37 @@ table.changes td .change-chip + .secondary {
   border-left: 1px solid var(--line);
 }
 
-#missing {
+#missing,
+#failures {
   margin-top: 12px;
 }
-#missing summary {
+#missing summary,
+#failures summary {
   cursor: pointer;
   width: fit-content;
 }
-#missing ul {
+#missing ul,
+#failures ul {
   margin: 6px 0 0;
   padding-left: 18px;
 }
-#missing li + li {
+#missing li + li,
+#failures li + li {
   margin-top: 2px;
 }
+#failures .failures-note {
+  margin: 6px 0 0;
+  max-width: 70ch;
+}
+#failures ul ul {
+  margin-top: 2px;
+}
+#failures code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 #missing strong,
+#failures strong,
 .notes strong {
   font-weight: 600;
   color: var(--ink);

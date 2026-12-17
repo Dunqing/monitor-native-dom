@@ -6,6 +6,7 @@ import {
   comparisonGroups,
   comparisons,
   controlNoise,
+  recordedFailures,
   type EntrySummary,
   type Measure
 } from "./benchmark-summary.js";
@@ -22,7 +23,9 @@ interface RunMetadata {
 }
 
 // Whitelist public, read-only measurements. Never put checkout paths, test output, workload
-// fingerprints or native build metadata in the dashboard feed. domVersion is a public package
+// fingerprints or native build metadata in the dashboard feed. The one exception to "no test
+// output" is publicFailures: the names of the tests that failed in runs that still counted,
+// from the suites' public repositories, so the page can list them to look into. domVersion is a public package
 // version (happy-dom, jsdom, Chromium); native-dom's is left out while it is unreleased.
 function measurements(side: Measure | undefined, reference = false) {
   if (!side) return;
@@ -63,6 +66,30 @@ export function cpuBreakdownPath(entryId: string, runId: number) {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(entryId) && !entryId.includes("..")
     ? `cpu-breakdown/${runId}/${entryId}.json`
     : undefined;
+}
+
+const maxFailures = 50;
+const maxFailureLength = 300;
+
+/**
+ * An entry's recorded failures for the public feed: plain one-line names, cut at 300
+ * characters, at most 50 per project, most frequent first.
+ */
+export function publicFailures(entry: EntrySummary | undefined) {
+  if (!entry) return [];
+  return recordedFailures(entry)
+    .map(({ side, test, runs, of }) => {
+      const plain = test.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+      return {
+        side,
+        test: plain.length > maxFailureLength ? `${plain.slice(0, maxFailureLength - 1)}…` : plain,
+        runs,
+        of
+      };
+    })
+    .filter(({ test, runs, of }) => test && Number.isSafeInteger(runs) && Number.isSafeInteger(of))
+    .sort((a, b) => b.runs / b.of - a.runs / a.of || a.test.localeCompare(b.test))
+    .slice(0, maxFailures);
 }
 
 type DashboardEntry = Pick<MatrixEntry, "kind" | "name" | "id"> & { setupKey?: string };
@@ -175,10 +202,12 @@ export function dashboardRun(
             Object.values(group).some((side) => side.rounds > 0)
           )
         : false;
+      const failures = publicFailures(entry);
       return {
         name,
         kind,
         reported,
+        ...(failures.length ? { failures } : {}),
         ...(progress && progress.id === id
           ? {
               status: progress.status,

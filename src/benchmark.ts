@@ -4,6 +4,7 @@ import { cpus, totalmem } from "node:os";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { failuresOf, runOutcome, type FailingRun, type RunOutcome } from "./benchmark-failures.js";
 import { splitOption } from "./cli.js";
 import { parseShard, type Shard } from "./realworld-shard.js";
 import { projectRoot } from "./realworld-native-dom.js";
@@ -356,6 +357,36 @@ export function saveProfilesArgs(root: string | undefined, side: string, round: 
   return root && round === 1 && savedSides.has(side) ? [`--save-profiles=${join(root, side)}`] : [];
 }
 
+/**
+ * A timed report's outcome: tolerated when it failed and every run in it is tolerated, with
+ * the failures by name; undefined when it can't be read.
+ */
+export function reportOutcome(
+  file: string
+): { outcome: RunOutcome; failures: string[] } | undefined {
+  let runs: FailingRun[] | undefined;
+  try {
+    const report = JSON.parse(readFileSync(file, "utf8")) as {
+      results?: FailingRun[];
+      runs?: FailingRun[];
+    };
+    runs = report.results ?? report.runs;
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(runs) || runs.length === 0) return undefined;
+  const outcomes = runs.map(runOutcome);
+  const outcome = outcomes.includes("failed")
+    ? "failed"
+    : outcomes.includes("tolerated")
+      ? "tolerated"
+      : "passed";
+  return {
+    outcome,
+    failures: runs.flatMap((run) => (runOutcome(run) === "passed" ? [] : failuresOf(run)))
+  };
+}
+
 function browserRunOf(file: string): {
   exitCode?: number | null;
   failedTests?: string[];
@@ -514,13 +545,26 @@ function benchmark(options: ReturnType<typeof parse>) {
       let ok = passed;
       const browserRun = options.project && existsSync(file) ? browserRunOf(file) : undefined;
       const failedTests = roundFailedTests(dom, browserRun);
-      if (failedTests.length) failures.push({ side, dom, failedTests });
+      // A run whose few failures leave its time standing is recorded, not failed (see
+      // benchmark-failures.ts); Chromium's failing tests still go on the round's list, which
+      // only a native-dom failure that stops the job is compared with.
+      const outcome = existsSync(file) ? reportOutcome(file) : undefined;
+      if (outcome?.outcome === "tolerated") {
+        console.log(
+          `${label}: ${outcome.failures.length} failure(s) recorded, within the allowance; the run counts:\n${outcome.failures.map((name) => `  ${name}`).join("\n")}`
+        );
+      }
+      if (failedTests.length && (outcome?.outcome !== "tolerated" || dom === "chromium"))
+        failures.push({ side, dom, failedTests });
       if (!existsSync(file)) {
         console.error(`Missing report: ${file}`);
         ok = false;
+      } else if (outcome?.outcome === "tolerated") {
+        ok = true;
       } else if (browserRun && browserRun.exitCode !== 0) {
         ok = false;
-      } else if (passed && round && ownCostRuns) {
+      }
+      if (ok && round && ownCostRuns) {
         profiles.push({
           args: [
             ...args,
@@ -539,11 +583,11 @@ function benchmark(options: ReturnType<typeof parse>) {
         if (!failures.some((failure) => failure.side === side)) failures.push({ side, dom });
       }
     }
-    // A native-dom failure ends the job after this round: every side has run
-    // once more, so the log lists each side's failures, and the summary marks
-    // the rounds left out. A reference DOM's failure still fails the job but
-    // doesn't stop it: it marks only that reference's rows, and the others
-    // still publish.
+    // A native-dom failure the allowance doesn't cover ends the job after this
+    // round: every side has run once more, so the log lists each side's
+    // failures, and the summary marks the rounds left out. A reference DOM's
+    // failure still fails the job but doesn't stop it: it marks only that
+    // reference's rows, and the others still publish.
     const nativeOnly = nativeOnlyFailures(failures);
     if (nativeOnly) {
       if (round < rounds)

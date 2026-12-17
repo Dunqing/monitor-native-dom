@@ -85,6 +85,15 @@
           <summary>Failed or missing projects</summary>
           <ul id="missing-projects"></ul>
         </details>
+        <details id="failures" hidden>
+          <summary>Failures recorded</summary>
+          <p class="failures-note">
+            Tests that failed in runs that still counted: a run may have 3 failures, or 0.1% of its
+            tests, and keep its time, so a flaky test doesn't stop the benchmark. Listed to look
+            into.
+          </p>
+          <ul id="failure-list"></ul>
+        </details>
         <p id="summary" class="sr-only" hidden></p>
         <section id="scorecard" aria-labelledby="scorecard-title">
           <div class="section-head">

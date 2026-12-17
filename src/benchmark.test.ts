@@ -542,7 +542,7 @@ describe("benchmark-summary", () => {
   });
 
   it("accepts known failures that run in place, but no other failure", () => {
-    const { write, row } = fixture();
+    const { write, row, dir } = fixture();
     const accepted = {
       exitCode: 0,
       tests: { passed: 8, total: 10, failed: 2, skipped: 0, todo: 0 },
@@ -552,9 +552,19 @@ describe("benchmark-summary", () => {
     for (const round of [0, 1, 2]) write("main", round, accepted);
     expect(row("forks")).toContain("2.00x");
     expect(row("forks")).not.toContain("different tests");
-    write("main", 1, { ...accepted, tests: { ...accepted.tests, passed: 7, failed: 3 } });
-    expect(row("forks")).toContain("failed tests/run");
-    write("main", 1, { ...accepted, failedTests: ["b > three"] });
+    // A few other failures leave the run counting, recorded by name.
+    write("main", 1, { ...accepted, exitCode: 1, failedTests: ["b > three"] });
+    expect(row("forks")).toContain("2.00x");
+    expect(markdown(summarize(dir))).toContain(
+      "| native-dom, project pool | `b > three` | 1 of 3 |"
+    );
+    // More than the allowance (3 here) don't.
+    write("main", 1, {
+      ...accepted,
+      exitCode: 1,
+      tests: { ...accepted.tests, passed: 4, failed: 6 },
+      failedTests: ["b > three", "b > four", "b > five", "b > six"]
+    });
     expect(row("forks")).toContain("failed tests/run");
   });
 
@@ -568,7 +578,11 @@ describe("benchmark-summary", () => {
     };
     for (const round of [0, 1, 2]) write("main", round, accepted);
     expect(row("threads")).toContain("2.00x");
-    write("main", 1, { ...accepted, failedTests: ["other.spec.ts > other"] });
+    write("main", 1, { ...accepted, exitCode: 1, failedTests: ["other.spec.ts > other"] });
+    expect(row("threads")).toContain("2.00x");
+    write("main", 1, accepted);
+    // A failing exit with nothing to show why still fails.
+    write("main", 2, { ...accepted, exitCode: 1, tests: { ...accepted.tests, failed: 1 } });
     expect(row("threads")).toContain("failed tests/run");
   });
 
@@ -580,6 +594,35 @@ describe("benchmark-summary", () => {
     write("vm-happy-dom", 2, { workload: { digest: "abc", count: 10, pools: ["forks"] } });
     expect(row("vmForks")).toContain("pool mismatch");
     expect(row("vmForks")).not.toContain("2.00x");
+  });
+
+  it("publishes the failures of runs that still counted, by project", () => {
+    const { dir, write } = fixture();
+    write("main", 1, {
+      exitCode: 1,
+      tests: { passed: 9, total: 10, failed: 1, skipped: 0, todo: 0 },
+      failedTests: ["a.spec.ts > flaky\u001b[31m"]
+    });
+    write("happy-dom", 2, { exitCode: 1, unhandledErrors: true, failedTests: [] });
+    const matrix = [
+      { id: "suite-tanstack-react-query", name: "tanstack-react-query", kind: "suite" as const }
+    ];
+    const meta = {
+      id: 1,
+      number: 1,
+      attempt: 1,
+      full: false,
+      nativeCommit: "build",
+      publishedAt: "2026-12-15T00:00:00Z"
+    };
+    const run = dashboardRun(summarize(dir), matrix, meta);
+    expect(run.projects[0]?.failures).toEqual([
+      { side: "native-dom, project pool", test: "a.spec.ts > flaky [31m", runs: 1, of: 3 },
+      { side: "happy-dom", test: "Unhandled error", runs: 1, of: 3 }
+    ]);
+    expect(
+      run.rows.find(({ group, reference }) => group === "main" && reference === "happy-dom")
+    ).toMatchObject({ reasons: [] });
   });
 
   it("omits deferred CPU metrics without changing timing or its historical match", () => {

@@ -532,6 +532,25 @@ function projectNames(rows, kind) {
   ];
 }
 
+/**
+ * A run's recorded failures by project, in the projects' order: what failed in runs that still
+ * counted, with the side and how many of its runs had it.
+ */
+export function failureGroups(run) {
+  return (run.projects ?? [])
+    .filter(({ failures }) => Array.isArray(failures) && failures.length)
+    .map(({ name, kind, failures }) => ({
+      project: kind === "browser" ? `${name} (browser)` : name,
+      failures
+    }));
+}
+
+export function failureSummary(groups) {
+  const count = groups.reduce((sum, { failures }) => sum + failures.length, 0);
+  if (!count) return "";
+  return `${count} ${count === 1 ? "failure" : "failures"} recorded in ${groups.length} ${groups.length === 1 ? "project" : "projects"}; their runs still counted`;
+}
+
 export function renderDashboard(root, feed) {
   const get = (selector) => root.querySelector(selector);
   const create = (tag, text, className) => {
@@ -1290,6 +1309,23 @@ export function renderDashboard(root, feed) {
         const line = create("li");
         line.append(create("strong", `${label}: `), names.join(", "));
         return line;
+      })
+    );
+    const groups = failureGroups(run);
+    get("#failures").hidden = groups.length === 0;
+    get("#failures summary").textContent = failureSummary(groups);
+    get("#failure-list").replaceChildren(
+      ...groups.map(({ project, failures }) => {
+        const item = create("li");
+        item.append(create("strong", project));
+        const list = create("ul");
+        for (const { side, test, runs, of } of failures) {
+          const line = create("li");
+          line.append(`${side}, ${runs} of ${of} runs: `, create("code", test));
+          list.append(line);
+        }
+        item.append(list);
+        return item;
       })
     );
     renderRows();
