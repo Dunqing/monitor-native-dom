@@ -31,6 +31,9 @@ const project = (name: string, include: string[], environment: string) => ({
     ...unit.test,
     name,
     include,
+    // The suite's excludedFiles: Vitest's --exclude doesn't reach projects, so the
+    // harness passes them in NATIVE_DOM_REALWORLD_EXCLUDE.
+    exclude: [...(unit.test.exclude ?? []), ...(JSON.parse(process.env.NATIVE_DOM_REALWORLD_EXCLUDE ?? "[]") as string[])],
     environment,
     environmentOptions: {
       ...unit.test.environmentOptions,

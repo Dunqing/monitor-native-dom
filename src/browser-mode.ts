@@ -122,6 +122,15 @@ const projects: BrowserProject[] = [
       },
       {
         tests: [
+          "NumberField parse > parseNumber > does not read a hyphen inside a unit label as a minus sign",
+          "NumberField parse > parseNumber > strips a label that contains a shorter label of the same format",
+          "NumberField parse > parseNumber > strips a label that contains a format control character"
+        ],
+        reason:
+          "it.skipIf on Intl output (Irish acre, Akan gram, Sinhala AMD labels): Node's full ICU data runs them, Chromium's reduced locale data skips them (checked on Chromium 158), so the sides ran different tests (benchmark run #26)"
+      },
+      {
+        tests: [
           "VAudio > should follow srcObject changes after mount",
           "decodePeaks > should bucket a whole-file decode by the known duration",
           "decodePeaks > should skip a whole-file decode when the duration is unknown or too long",

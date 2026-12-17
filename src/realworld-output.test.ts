@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  excludedFilesRan,
   countRealmLeakWarnings,
   countTimeouts,
   failedJestTests,
@@ -235,5 +236,17 @@ describe("acceptedIn", () => {
     expect(acceptedIn(failures, "native-dom").map(({ test }) => test)).toEqual(["a"]);
     expect(acceptedIn(failures, "happy-dom").map(({ test }) => test)).toEqual(["b"]);
     expect(acceptedIn(failures, "jsdom")).toEqual([]);
+  });
+});
+
+describe("excludedFilesRan", () => {
+  it("names the workload's files an excluded glob matches", () => {
+    const files = ["test/utils/index.spec.ts", "test/components/Button.spec.ts", "src/a.test.ts"];
+    expect(excludedFilesRan(["test/utils/index.spec.ts", "src/**/b.test.ts"], files)).toEqual([
+      "test/utils/index.spec.ts"
+    ]);
+    expect(excludedFilesRan(["**/a.test.ts"], files)).toEqual(["src/a.test.ts"]);
+    expect(excludedFilesRan([], files)).toEqual([]);
+    expect(excludedFilesRan(["src/a.test.ts"], undefined)).toEqual([]);
   });
 });

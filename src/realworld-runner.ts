@@ -24,6 +24,7 @@ import { suiteRunner } from "./realworld-runners.js";
 import { realmArgs } from "./benchmark-pool.js";
 import {
   countRealmLeakWarnings,
+  excludedFilesRan,
   countTimeouts,
   hasUnhandledErrors,
   parseTestCounts,
@@ -274,6 +275,10 @@ export function runSuite(
       // the --environment flag does not apply, such as Vitest projects that set
       // their own environment.
       NATIVE_DOM_REALWORLD_DOM: dom,
+      // The excluded files' globs, for configs whose Vitest projects --exclude doesn't reach.
+      NATIVE_DOM_REALWORLD_EXCLUDE: JSON.stringify(
+        applicableExcludedFiles(suite).map(({ glob }) => glob)
+      ),
       NATIVE_DOM_REALWORLD_ENVIRONMENT:
         dom === "happy-dom" && suite.ownHappyDom ? "happy-dom" : localPath(environmentModule(dom)),
       ...(dom === "native-dom" && options.runtimeProfile ? { NATIVE_DOM_RUNTIME_STATS: "1" } : {}),
@@ -306,6 +311,19 @@ export function runSuite(
     suiteRunner(suite).failedTests(output),
     acceptedIn(applicableKnownFailures(suite), dom)
   );
+  const workload = parseWorkload(output);
+  const environment = environmentCheck(
+    suite,
+    dom,
+    result.status,
+    nativeDomProfile.nativeDomSetupCount ?? 0
+  );
+  // An excluded file that ran anyway: a config whose Vitest projects ignore --exclude and
+  // NATIVE_DOM_REALWORLD_EXCLUDE both. The run doesn't cover the suite it says it does.
+  const strayFiles = excludedFilesRan(
+    applicableExcludedFiles(suite).map(({ glob }) => glob),
+    workload?.files ? Object.keys(workload.files) : undefined
+  );
   return {
     suite: suite.name,
     dom,
@@ -316,12 +334,17 @@ export function runSuite(
     ...(options.runnerArgs.length > 0 ? { runnerArgs: options.runnerArgs } : {}),
     ...(options.shard ? { shard: `${options.shard.index}/${options.shard.count}` } : {}),
     tests: parseTestCounts(output),
-    workload: parseWorkload(output),
+    workload,
     domVersion: domVersion(suite, dom, suiteModules),
     ...parseVitestDuration(output),
     ...parseVitestPhases(output),
     ...nativeDomProfile,
-    ...environmentCheck(suite, dom, result.status, nativeDomProfile.nativeDomSetupCount ?? 0),
+    ...environment,
+    ...(!environment.environmentError && strayFiles.length > 0
+      ? {
+          environmentError: `excluded files ran: ${strayFiles.join(", ")}; the suite's config must apply NATIVE_DOM_REALWORLD_EXCLUDE to its Vitest projects, which --exclude doesn't reach`
+        }
+      : {}),
     ...runtimeProfile,
     // Public CI logs and report artifacts can't carry native-dom's stack traces.
     ...(redactOutput() ? {} : { outputTail: tail(output, 80) }),

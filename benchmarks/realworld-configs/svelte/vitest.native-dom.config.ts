@@ -11,10 +11,12 @@ import base from "./vitest.config.js";
 
 const environment = process.env.NATIVE_DOM_REALWORLD_ENVIRONMENT!;
 const marker = /^\/\/ native-dom-realworld: dom$/m;
+// With the suite's excludedFiles, which the harness passes in NATIVE_DOM_REALWORLD_EXCLUDE.
 const leftOut = [
   "packages/svelte/tests/runtime-xhtml/test.ts",
   "packages/svelte/tests/runtime-browser/test.ts",
-  "packages/svelte/tests/runtime-browser/initialization.test.ts"
+  "packages/svelte/tests/runtime-browser/initialization.test.ts",
+  ...(JSON.parse(process.env.NATIVE_DOM_REALWORLD_EXCLUDE ?? "[]") as string[])
 ];
 const isMarked = (file: string) => marker.test(readFileSync(file, "utf8"));
 
@@ -26,7 +28,9 @@ const projects = (base.test!.projects as any[]).flatMap((project) => {
     return [{ ...project, test: { ...project.test, exclude: [...(project.test.exclude ?? []), ...leftOut] } }];
   }
   if (domFiles.length === files.length) {
-    return [{ ...project, test: { ...project.test, environment } }];
+    return [
+      { ...project, test: { ...project.test, environment, exclude: [...(project.test.exclude ?? []), ...leftOut] } }
+    ];
   }
   // The main project mixes both: split off its DOM files.
   return [

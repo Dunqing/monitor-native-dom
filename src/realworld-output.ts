@@ -1,5 +1,6 @@
 // Reading test runners' output.
 
+import { matchesGlob } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 export function parseWorkload(output: string):
@@ -186,4 +187,13 @@ export function failedJestTests(output: string): string[] {
     }
   }
   return [...failed];
+}
+
+/**
+ * The files a run's workload names that an excluded-file glob matches: files the
+ * suite's config ran although the harness excluded them.
+ */
+export function excludedFilesRan(globs: string[], files: string[] | undefined): string[] {
+  if (!files || globs.length === 0) return [];
+  return files.filter((file) => globs.some((glob) => matchesGlob(file, glob)));
 }
