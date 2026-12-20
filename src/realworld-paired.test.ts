@@ -46,6 +46,32 @@ describe("summarizePaired", () => {
     expect(summarizePaired("s", timed, 10, 2, 0).verdict).toBe("failed");
   });
 
+  it("accepts the same known failure in each paired run", () => {
+    const timed = runs([
+      [100, 99, 101],
+      [102, 101, 102]
+    ]).map((run) => ({
+      ...run,
+      acceptedFailures: ["Notification on command > it should update offsets notifications"]
+    }));
+    const summary = summarizePaired("s", timed, 10);
+    expect(summary.verdict).toBe("within noise");
+  });
+
+  it("fails when only one paired run has an accepted failure", () => {
+    const timed = runs([
+      [100, 99, 101],
+      [102, 101, 102]
+    ]).map((run) => ({
+      ...run,
+      acceptedFailures: ["known failure"]
+    }));
+    timed[3]!.acceptedFailures = [];
+    const summary = summarizePaired("s", timed, 10);
+    expect(summary.verdict).toBe("failed");
+  });
+
+
   it("calls a ratio noise when the A/A moves as much or a round disagrees", () => {
     expect(
       summarizePaired(

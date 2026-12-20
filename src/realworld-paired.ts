@@ -39,6 +39,7 @@ export interface PairedRun {
   peakPssMB?: number;
   anonHugePagesAtPeakPssMB?: number;
   passed?: number;
+  acceptedFailures?: string[];
   workload?: string;
 }
 
@@ -85,6 +86,7 @@ export function summarizePaired(
           (_, i) => i + 1 - (expectedWarmups ?? 0)
         );
   const workload = suiteRuns[0]?.workload;
+  const acceptedFailures = JSON.stringify([...(suiteRuns[0]?.acceptedFailures ?? [])].sort());
   const invalid =
     !workload ||
     suiteRuns.length !== schedule.length * variants.length ||
@@ -100,7 +102,8 @@ export function summarizePaired(
         run.warmup !== run.round < 1 ||
         !Number.isFinite(run.wallMs) ||
         run.wallMs! <= 0 ||
-        run.workload !== workload
+        run.workload !== workload ||
+        JSON.stringify([...(run.acceptedFailures ?? [])].sort()) !== acceptedFailures
     );
   const value = (metric: "wallMs" | "peakPssMB", variant: Variant, round: number) =>
     timed.find((run) => run.variant === variant && run.round === round)?.[metric];
@@ -254,7 +257,6 @@ function runOnce(
     !result.unhandledErrors &&
     !result.environmentError &&
     !result.failedTests?.length &&
-    !result.acceptedFailures?.length &&
     !result.timeouts &&
     (runner.name !== "vitest" ||
       (fingerprint?.digest && fingerprint.pools?.length && fingerprint.count === counts.total)) &&
@@ -283,7 +285,8 @@ function runOnce(
     ...(result?.anonHugePagesAtPeakPssMB !== undefined
       ? { anonHugePagesAtPeakPssMB: result.anonHugePagesAtPeakPssMB }
       : {}),
-    ...(result?.tests ? { passed: result.tests.passed } : {})
+    ...(result?.tests ? { passed: result.tests.passed } : {}),
+    ...(result?.acceptedFailures?.length ? { acceptedFailures: result.acceptedFailures } : {})
   };
   if (!result || run.exitCode !== 0) {
     console.error(`${suite} ${pool} ${variant} round ${round}: exit ${run.exitCode}`);
