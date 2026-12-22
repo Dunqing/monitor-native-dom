@@ -1589,23 +1589,6 @@ export function renderDashboard(root, feed) {
   );
   filter.addEventListener("input", renderRows);
 
-  const pageTitle = root.ownerDocument.title;
-  // The tab the hash names; every other hash is in the benchmarks. CSS hides the other tab.
-  function setView(hash) {
-    // #experiments is the tab's name in older links.
-    const builds = hash === "build-comparisons" || hash === "experiments";
-    const view = builds ? "builds" : "benchmarks";
-    if (root.dataset.view === view) return;
-    const switched = root.dataset.view !== undefined;
-    closeInfo(root.ownerDocument);
-    root.dataset.view = view;
-    for (const tab of root.querySelectorAll(".tabs a"))
-      if ((tab.hash === "#build-comparisons") === builds) tab.setAttribute("aria-current", "page");
-      else tab.removeAttribute("aria-current");
-    root.ownerDocument.title = builds ? `Build comparisons · ${pageTitle}` : pageTitle;
-    if (switched) root.ownerDocument.defaultView?.scrollTo(0, 0);
-  }
-
   // Open, highlight and scroll to the project the hash names, if this run has it.
   function followHash() {
     let hash;
@@ -1614,7 +1597,6 @@ export function renderDashboard(root, feed) {
     } catch {
       return;
     }
-    setView(hash);
     // A link to a section: the browser looked for it before the results were shown.
     const section = root.querySelector(`.sections a[href="#${CSS.escape(hash)}"]`);
     if (section) {
@@ -1649,7 +1631,54 @@ export function renderDashboard(root, feed) {
   return update;
 }
 
+/**
+ * The page's two tabs. The hash names one of them, or something inside the benchmarks; CSS hides
+ * the other. They work from the start, whether or not the results have loaded.
+ */
+function followTabs(root) {
+  const document = root.ownerDocument;
+  const window = document.defaultView;
+  const title = document.title;
+  // #experiments is the tab's name in older links.
+  const viewOf = (hash) =>
+    /^#(build-comparisons|experiments)$/.test(hash) ? "builds" : "benchmarks";
+  const show = (view) => {
+    closeInfo(document);
+    root.dataset.view = view;
+    for (const tab of root.querySelectorAll(".tabs a"))
+      if (viewOf(tab.hash) === view) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    document.title = view === "builds" ? `Build comparisons · ${title}` : title;
+  };
+  show(viewOf(document.location.hash));
+
+  // A link opens the other tab at its top; Back returns to where the reader left this one.
+  const left = {};
+  let followed = false;
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest?.('a[href^="#"]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (link.hash === document.location.hash) return;
+    followed = true;
+    left[root.dataset.view] = window.scrollY;
+  });
+  // Added before the results' own listener, which scrolls to what the hash names.
+  window.addEventListener("hashchange", (event) => {
+    const view = viewOf(document.location.hash);
+    const byLink = followed;
+    followed = false;
+    if (view === root.dataset.view) return;
+    show(view);
+    if (byLink) window.scrollTo(0, 0);
+    else if (left[view] !== undefined) {
+      window.scrollTo(0, left[view]);
+      event.stopImmediatePropagation();
+    }
+  });
+}
+
 async function start(root) {
+  followTabs(root);
   let render;
   let last;
   let previousFeed;

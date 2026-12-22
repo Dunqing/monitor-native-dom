@@ -20,7 +20,8 @@ const jobResult = ({ status, profiles, cpuBreakdown }) => ({
 
 /**
  * "Re-run failed jobs" starts a new attempt that runs only some projects, yet its final report
- * covers them all. Keep the other projects' job results aside, as `earlier`, for that report.
+ * covers them all. Keep the other projects' job results aside, as `earlier`, for that report. A
+ * report marked `ranAll` ignores them: there, a missing result means that the job was lost.
  */
 function carryAttempt(previous, run) {
   if (!samePlan(previous, run)) return run;
@@ -37,7 +38,7 @@ function carryAttempt(previous, run) {
   };
 }
 
-function mergeAttempt(previous, run) {
+function mergeAttempt(previous, run, ranAll) {
   if (!samePlan(previous, run)) {
     throw new Error("Cannot merge benchmark reports with different plans");
   }
@@ -48,7 +49,7 @@ function mergeAttempt(previous, run) {
       ...run,
       projects: run.projects.map((project) => {
         const old = before.get(projectKey(project));
-        return { ...project, ...jobResult(old.status ? old : (old.earlier ?? old)) };
+        return { ...project, ...jobResult(old.status || ranAll ? old : (old.earlier ?? old)) };
       })
     };
   }
@@ -68,16 +69,16 @@ function mergeAttempt(previous, run) {
   };
 }
 
-export function updateFeed(feed, run) {
+export function updateFeed(feed, { ranAll, ...run }) {
   if (feed.version !== 1 || !Array.isArray(feed.runs))
     throw new Error("Unsupported benchmark feed");
   const previous = feed.runs.find(({ id }) => id === run.id);
   if (previous && previous.attempt > run.attempt) return feed;
   if (previous?.attempt === run.attempt) {
     if (!previous.inProgress) return feed;
-    run = mergeAttempt(previous, run);
+    run = mergeAttempt(previous, run, ranAll);
     if (run === previous) return feed;
-  } else if (previous) run = carryAttempt(previous, run);
+  } else if (previous && !ranAll) run = carryAttempt(previous, run);
   const sorted = [...feed.runs.filter(({ id }) => id !== run.id), run].sort(
     (a, b) => b.number - a.number
   );

@@ -169,8 +169,9 @@ h1 {
 .schedule {
   gap: 5px;
 }
-/* Takes its place from the start, so the page does not move when the date arrives. */
-.schedule:not(.is-known) {
+/* Keeps its place, so nothing moves when the date arrives or the tab changes. */
+.schedule:not(.is-known),
+main[data-view="builds"] .schedule {
   visibility: hidden;
 }
 .schedule svg {
@@ -211,7 +212,6 @@ noscript {
 }
 main[data-view="builds"] > #results,
 main[data-view="builds"] > .directory,
-main[data-view="builds"] .schedule,
 main:not([data-view="builds"]) > #build-comparisons {
   display: none;
 }
@@ -1817,7 +1817,8 @@ h3 + .info {
   .sections,
   .info,
   .matrix .trend,
-  .matrix .trend-head {
+  .matrix .trend-head,
+  .change-confirm {
     display: none;
   }
 }

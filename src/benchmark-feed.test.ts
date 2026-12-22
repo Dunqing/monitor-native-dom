@@ -119,6 +119,21 @@ describe("incremental benchmark feed", () => {
     ]);
   });
 
+  it("keeps no earlier result when every project ran again", () => {
+    const failed = updateFeed(
+      updateFeed(empty, project("suite-vueuse", "success")),
+      project("browser-vueuse", "failure")
+    );
+    // The first project's publish job was lost in the second attempt.
+    const retried = updateFeed(failed, project("browser-vueuse", "success", 2));
+    const report = dashboardRun([], [...matrix], { ...metadata, attempt: 2, ranAll: true });
+    for (const feed of [updateFeed(retried, report), updateFeed(failed, report)]) {
+      expect(feed.runs[0].projects[0].status).toBeUndefined();
+      expect(feed.runs[0]).not.toHaveProperty("ranAll");
+    }
+    expect(updateFeed(retried, report).runs[0].projects[1].status).toBe("success");
+  });
+
   it("opens with the latest finished full run and links to the one in progress", async () => {
     const { defaultRun, runNotice } = await import(
       new URL("../dashboard/dashboard.js", import.meta.url).href

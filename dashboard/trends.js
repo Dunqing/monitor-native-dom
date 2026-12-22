@@ -660,7 +660,7 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
   const table = create("table", undefined, "changes");
   const head = create("tr");
   for (const title of ["Project", "Drift", "Ratio, first 3 → last 3 runs", "Trend", "Confirm"])
-    head.append(create("th", title));
+    head.append(create("th", title, title === "Confirm" ? "change-confirm" : undefined));
   table.append(create("thead"));
   table.tHead.append(head);
   const tbody = create("tbody");
@@ -805,7 +805,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
   const table = create("table", undefined, "changes");
   const head = create("tr");
   for (const title of ["Project", "Change", "Ratio, before → now", "Trend", "Confirm"])
-    head.append(create("th", title));
+    head.append(create("th", title, title === "Confirm" ? "change-confirm" : undefined));
   table.append(create("thead"));
   table.tHead.append(head);
   const tbody = create("tbody");

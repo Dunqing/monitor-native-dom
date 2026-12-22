@@ -58,6 +58,8 @@ jobs:
       actions: read
     outputs:
       unchanged: ${{ steps.unchanged.outputs.unchanged }}
+      # Stays at the earlier attempt when only failed jobs are re-run.
+      attempt: ${{ steps.sha.outputs.attempt }}
       sha: ${{ steps.sha.outputs.sha }}
       base: ${{ steps.sha.outputs.base }}
       builds: ${{ steps.sha.outputs.builds }}
@@ -96,6 +98,7 @@ jobs:
           builds=$(jq -cn --arg head "$sha" --arg base "$base" '[$head, $base] | map(select(length > 0)) | unique')
           echo "builds=$builds" >> "$GITHUB_OUTPUT"
           echo "node=$NODE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v6
 
@@ -276,6 +279,7 @@ jobs:
           NATIVE_COMMIT: ${{ needs.plan.outputs.sha }}
           MATRIX: ${{ needs.plan.outputs.matrix }}
           FULL_MATRIX: ${{ !inputs.suites || inputs.suites == 'all' }}
+          PLAN_ATTEMPT: ${{ needs.plan.outputs.attempt }}
         run: |
           mkdir -p all
           pnpm -s benchmark:summary all "$NATIVE_COMMIT" --json=summary.json | tee -a "$GITHUB_STEP_SUMMARY"

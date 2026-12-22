@@ -23,6 +23,8 @@ interface RunMetadata {
   publishedAt: string;
   full: boolean;
   nativeCommit: string;
+  /** Every project ran in this attempt, so none keeps an earlier attempt's result. */
+  ranAll?: boolean;
 }
 
 // Whitelist public, read-only measurements. Never put checkout paths, test output, workload
@@ -279,7 +281,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     ENTRY_ID,
     ENTRY_STATUS,
     PROFILES_URL,
-    CPU_BREAKDOWN_FILE
+    CPU_BREAKDOWN_FILE,
+    PLAN_ATTEMPT
   } = process.env;
   if (!NATIVE_COMMIT || !/^[0-9a-f]{40}$/.test(NATIVE_COMMIT)) {
     throw new Error("benchmark-dashboard: missing or invalid native-dom SHA");
@@ -290,7 +293,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     attempt: Number(GITHUB_RUN_ATTEMPT),
     publishedAt: new Date().toISOString(),
     full: FULL_MATRIX === "true",
-    nativeCommit: NATIVE_COMMIT
+    nativeCommit: NATIVE_COMMIT,
+    // "Re-run failed jobs" keeps the plan job of an earlier attempt; "Re-run all jobs" does not.
+    ...(PLAN_ATTEMPT && PLAN_ATTEMPT === GITHUB_RUN_ATTEMPT ? { ranAll: true } : {})
   };
   if (
     ![metadata.id, metadata.number, metadata.attempt].every(
