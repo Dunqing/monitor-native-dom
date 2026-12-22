@@ -9,7 +9,8 @@ import {
   series,
   shortDate,
   trendChart,
-  trendRuns
+  trendRuns,
+  isEmpty
 } from "./trends.js";
 import { renderExperiments } from "./experiments.js";
 
@@ -452,11 +453,20 @@ export const orderedRuns = (runs) => [...runs].sort((a, b) => b.number - a.numbe
 
 /**
  * The run the page opens with: the newest finished full run. A run in progress has only some of
- * its projects, so its totals would mislead; it leads only when there is nothing else to show.
+ * its projects, so its totals would mislead; it leads only when there is nothing else to show. A
+ * run without a single result comes last.
  */
 export function defaultRun(runs, now = Date.now()) {
   const priority = (run) =>
-    run.full && !run.inProgress ? 3 : isLive(run, now, runs) ? 2 : run.full ? 1 : 0;
+    isEmpty(run)
+      ? -1
+      : run.full && !run.inProgress
+        ? 3
+        : isLive(run, now, runs)
+          ? 2
+          : run.full
+            ? 1
+            : 0;
   return [...runs].sort((a, b) => priority(b) - priority(a) || b.number - a.number)[0];
 }
 
@@ -466,7 +476,8 @@ export const finishedProjects = (run) =>
 
 /**
  * What to say above the results about other runs, as parts of text and `{ run, text }` links:
- * the shown run is still going, another one is, or a newer full run has finished.
+ * the shown run is still going, another one is, or a newer full run has finished, with results
+ * or without.
  */
 export function runNotice(runs, shown, now = Date.now()) {
   const progress = (run) => `${finishedProjects(run)} of ${run.projects.length} projects finished`;
@@ -481,7 +492,26 @@ export function runNotice(runs, shown, now = Date.now()) {
       parts.push(" ", { run: latest, text: `Show run #${latest.number}, the latest finished run` });
     return parts;
   }
-  if (newer) parts.push("Newer results: ", { run: newer, text: `run #${newer.number}` }, ".");
+  if (isEmpty(shown)) {
+    parts.push(`Run #${shown.number} measured nothing.`);
+    if (!isEmpty(latest) && !newer)
+      parts.push(" ", { run: latest, text: `Show run #${latest.number}` }, ".");
+  }
+  if (newer)
+    parts.push(
+      parts.length ? " " : "",
+      "Newer results: ",
+      { run: newer, text: `run #${newer.number}` },
+      "."
+    );
+  // The newest full run, when it is newer than the newest results.
+  const [newest] = orderedRuns(runs.filter(({ full, inProgress }) => full && !inProgress));
+  if (newest && newest !== shown && newest.number > latest.number && isEmpty(newest))
+    parts.push(
+      parts.length ? " " : "",
+      { run: newest, text: `Run #${newest.number}` },
+      " measured nothing."
+    );
   for (const run of runs)
     if (run !== shown && isLive(run, now, runs))
       parts.push(
@@ -781,6 +811,7 @@ export function renderDashboard(root, feed) {
         `#${run.number}`,
         shortDate.format(new Date(run.publishedAt)),
         !run.full && "targeted",
+        isEmpty(run) && "no results",
         run.inProgress && (isLive(run, Date.now(), runs) ? "in progress" : "partial")
       ]
         .filter(Boolean)
@@ -798,7 +829,8 @@ export function renderDashboard(root, feed) {
     runSelect.value = String(run.id);
     // Opened only while there were no results to show.
     if (!get("#message").hidden) directory.open = false;
-    const updated = new Date(Math.max(...runs.map(lastUpdate)));
+    const measured = runs.filter((run) => !isEmpty(run));
+    const updated = new Date(Math.max(...(measured.length ? measured : runs).map(lastUpdate)));
     const time = create("time", `${shortDate.format(updated)} ${zoneName(updated)}`.trim());
     time.dateTime = updated.toISOString();
     get("#updated").replaceChildren("Updated ", time);
@@ -1652,28 +1684,25 @@ function followTabs(root) {
   };
   show(viewOf(document.location.hash));
 
-  // A link opens the other tab at its top; Back returns to where the reader left this one.
-  const left = {};
-  let followed = false;
+  // Each history entry keeps how far down it was, so Back returns there. A new entry, from a link
+  // or the address bar, has none: it opens at the top, or at what its hash names.
+  const save = () => window.history.replaceState({ top: window.scrollY }, "");
+  let timer;
+  window.addEventListener("scroll", () => {
+    clearTimeout(timer);
+    timer = setTimeout(save, 200);
+  });
   document.addEventListener("click", (event) => {
-    const link = event.target.closest?.('a[href^="#"]');
-    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (link.hash === document.location.hash) return;
-    followed = true;
-    left[root.dataset.view] = window.scrollY;
+    if (event.target.closest?.('a[href^="#"]')) save();
   });
   // Added before the results' own listener, which scrolls to what the hash names.
   window.addEventListener("hashchange", (event) => {
     const view = viewOf(document.location.hash);
-    const byLink = followed;
-    followed = false;
     if (view === root.dataset.view) return;
+    const top = window.history.state?.top;
     show(view);
-    if (byLink) window.scrollTo(0, 0);
-    else if (left[view] !== undefined) {
-      window.scrollTo(0, left[view]);
-      event.stopImmediatePropagation();
-    }
+    window.scrollTo(0, top ?? 0);
+    if (top !== undefined) event.stopImmediatePropagation();
   });
 }
 

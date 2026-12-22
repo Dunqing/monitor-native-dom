@@ -65,9 +65,16 @@ export function ratioOf(row, metric) {
   return positive(ratio) ? ratio : undefined;
 }
 
-/** The selected run and the full runs before it, newest first, up to `limit`. */
+/** A finished run without a single result: native-dom's build failed, for example. */
+export const isEmpty = (run) =>
+  !run.inProgress && run.projects?.length > 0 && !run.projects.some(({ reported }) => reported);
+
+/** The selected run and the full runs with results before it, newest first, up to `limit`. */
 export function trendRuns(runs, run, limit = 14) {
-  return [run, ...runs.filter((other) => other.full && other.number < run.number)]
+  return [
+    run,
+    ...runs.filter((other) => other.full && other.number < run.number && !isEmpty(other))
+  ]
     .sort((a, b) => b.number - a.number)
     .slice(0, limit);
 }

@@ -165,6 +165,35 @@ describe("incremental benchmark feed", () => {
     expect(notice(full, now + 9 * 3_600_000)).toBe("");
   });
 
+  it("opens with the last results when a newer run measured nothing", async () => {
+    const { defaultRun, runNotice } = await import(
+      new URL("../dashboard/dashboard.js", import.meta.url).href
+    );
+    const { trendRuns } = await import(new URL("../dashboard/trends.js", import.meta.url).href);
+    const now = Date.parse(metadata.publishedAt);
+    const run = (number: number, reported: boolean) => ({
+      ...metadata,
+      id: number,
+      number,
+      projects: [{ name: "vueuse", kind: "suite", reported }]
+    });
+    const [good, empty, next] = [run(1, true), run(2, false), run(3, true)];
+    const notice = (runs: object[], shown: object) =>
+      runNotice(runs, shown, now)
+        .map((part: string | { text: string }) => (typeof part === "string" ? part : part.text))
+        .join("");
+    expect(defaultRun([empty, good], now)).toBe(good);
+    expect(notice([empty, good], good)).toBe("Run #2 measured nothing.");
+    expect(notice([empty, good], empty)).toBe("Run #2 measured nothing. Show run #1.");
+    // The next run compares with the last results, and nothing more is said.
+    expect(trendRuns([next, empty, good], next)).toEqual([next, good]);
+    expect(notice([next, empty, good], next)).toBe("");
+    expect(notice([next, empty, good], empty)).toBe(
+      "Run #2 measured nothing. Newer results: run #3."
+    );
+    expect(defaultRun([empty], now)).toBe(empty);
+  });
+
   it("stops treating an unfinished run as live once a newer full run finished after it", async () => {
     const { isLive } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
     const at = (hours: number) =>
