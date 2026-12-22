@@ -138,11 +138,12 @@ compares DOMs alone: the at-a-glance tiles, the tables and the day-to-day trends
 tile gives the typical (median) wall-time ratio against one reference, a bar of how many projects
 native-dom wins, ties and loses, and memory and DOM + setup below. The end-to-end `realmPool`
 comparison follows for every Vitest project: what switching to native-dom gets you, including
-`realmPool`'s own speedup. The isolation-off comparisons are folded away under Diagnostics.
+`realmPool`'s own speedup. The isolation-off comparisons are folded away under Diagnostics, and the
+tables show them when "Isolation-off columns" is ticked (`?diagnostics=1` keeps it in a link).
 `realmPool` vs isolation off is shaded neutral in the tables: it measures what `realmPool`'s
 per-file isolation still costs, not a loss to another DOM. Isolation off compares native-dom with
-isolation off too, like for like, for suites that can run without it. A switch above the tables picks the metric they show: wall time, peak memory or DOM +
-setup (`?metric=memory` or `?metric=dom-setup` keeps it in a link). An opened project lists every
+isolation off too, like for like, for suites that can run without it. A switch above the tables
+picks the metric they show: wall time, peak memory or DOM + setup (`?metric=memory` or `?metric=dom-setup` keeps it in a link). An opened project lists every
 metric; a project with nothing comparable gets one line with the reason.
 
 The harness adapts the upstream commands and applies the same exclusions to each side. The

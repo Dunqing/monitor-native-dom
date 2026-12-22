@@ -110,7 +110,7 @@ nav,
   font-size: 13px;
   color: var(--muted);
 }
-nav {
+.mast nav {
   margin-left: auto;
   gap: 20px;
 }
@@ -149,9 +149,12 @@ h1 {
   margin: 0;
 }
 .intro p,
-.directory > p {
+.fold-note {
   margin: 6px 0 0;
   color: var(--muted);
+}
+.intro > div:first-child {
+  max-width: 62ch;
 }
 .schedule {
   gap: 5px;
@@ -178,7 +181,6 @@ noscript {
 .report-meta {
   justify-content: start;
   padding: 10px 0 14px;
-  border-bottom: 1px solid var(--line);
 }
 .report-meta label,
 #coverage,
@@ -196,9 +198,6 @@ noscript {
 }
 #coverage {
   margin: 0;
-}
-#coverage a {
-  color: var(--ink);
 }
 select,
 input {
@@ -277,6 +276,18 @@ select {
 .controls {
   gap: 8px;
   font-size: 13px;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.toggle input {
+  margin: 0;
+  accent-color: var(--point);
 }
 .search {
   display: flex;
@@ -361,18 +372,24 @@ tbody th {
 .notes {
   margin: 12px 0 20px;
 }
-.directory {
+/* The sections that fold: their summary is the heading, sized like the others. */
+.fold {
   border-top: 1px solid var(--line);
-  margin-top: 20px;
+  margin-top: 40px;
   padding-top: 18px;
+  scroll-margin-top: 44px;
 }
-.directory summary {
+.fold + .fold,
+#results + .fold {
+  margin-top: 18px;
+}
+.fold > summary {
   width: fit-content;
   font-weight: 630;
   letter-spacing: -0.025em;
   font-size: 18px;
 }
-.directory summary::marker {
+.fold > summary::marker {
   font-size: 12px;
   color: var(--muted);
 }
@@ -384,7 +401,7 @@ tbody th {
 .count {
   margin-left: 4px;
 }
-.directory > p {
+.fold-note {
   font-size: 13px;
 }
 .catalog {
@@ -440,7 +457,7 @@ tbody th {
   .mast-inner {
     gap: 8px;
   }
-  nav {
+  .mast nav {
     gap: 12px;
   }
 }
@@ -467,9 +484,6 @@ tbody th {
   .report-meta label {
     flex-wrap: wrap;
   }
-  .matrix .sticky {
-    min-width: 8.5rem;
-  }
 }
 @media (forced-colors: active) {
   .swatch {
@@ -486,12 +500,16 @@ tbody th {
   --win-2: #cdeacf;
   --win-3: #a6d9aa;
   --win-4: #6fbf76;
-  --win-5: #2f9a3b;
+  --win-5: #23792e;
   --loss-1: #fcecea;
   --loss-2: #f8d3cf;
   --loss-3: #f0aaa3;
   --loss-4: #e2736a;
   --loss-5: #c4392f;
+  /* Text on the two strongest tints, at 4.5:1 or better. */
+  --on-win-4: #17191c;
+  --on-win-5: #fff;
+  --on-loss-4: #17191c;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -505,13 +523,45 @@ tbody th {
     --loss-3: #6b2c27;
     --loss-4: #93342c;
     --loss-5: #c4463b;
+    --on-win-4: #fff;
+    --on-win-5: #0c140d;
+    --on-loss-4: #fff;
   }
 }
-#scorecard,
-#experiments,
-#suite-matrix,
-#browser-matrix {
-  margin-top: 26px;
+#results > section {
+  margin-top: 40px;
+  /* Clear of the sticky section links. */
+  scroll-margin-top: 60px;
+}
+#results > .sections + section {
+  margin-top: 28px;
+}
+#results > .toolbar + section {
+  margin-top: 20px;
+}
+/* Links to the page's sections, in reach however far down. */
+.sections {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 4px 20px;
+  margin: 18px 0 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  scrollbar-width: none;
+}
+.sections a {
+  padding: 11px 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sections a:hover {
+  color: var(--ink);
+}
+.sections a:focus-visible {
+  outline-offset: -2px;
 }
 .section-head {
   display: flex;
@@ -726,9 +776,26 @@ tbody th {
   color: var(--ink);
   background: var(--subtle);
 }
+/* Every table sits in the same box. */
+.boxed,
 .matrix-scroller {
   border: 1px solid var(--line);
   border-radius: 8px;
+}
+.boxed tbody tr:last-child > *,
+.matrix tbody tr:last-child > * {
+  border-bottom: 0;
+}
+/* Both matrices share their column widths, so projects and trends line up between them. */
+.matrix .col-name {
+  width: 210px;
+}
+.matrix .col-trend {
+  width: 262px;
+}
+.matrix.is-fixed {
+  table-layout: fixed;
+  min-width: calc(472px + var(--columns) * var(--column));
 }
 .matrix {
   border-collapse: separate;
@@ -758,14 +825,11 @@ tbody th {
   font-weight: 500;
   color: var(--muted);
 }
-.matrix thead th.group.is-e2e {
-  color: var(--warn-ink);
-}
 .matrix thead th.group .secondary {
   display: block;
   font-size: 11px;
   font-weight: 500;
-  color: var(--warn-ink);
+  color: var(--muted);
 }
 .matrix thead th.ref {
   padding-inline: 2px;
@@ -806,9 +870,8 @@ tbody th {
   z-index: 1;
   background: var(--surface);
   text-align: left;
-  width: 11.5rem;
   padding: 6px 14px 6px 12px;
-  min-width: 11.5rem;
+  min-width: 210px;
   border-right: 1px solid var(--line);
 }
 .matrix thead .sticky {
@@ -875,7 +938,7 @@ tbody th {
   box-shadow: inset 3px 0 0 var(--ink);
 }
 .expand {
-  display: block;
+  display: flex;
   padding: 0;
   border: 0;
   background: none;
@@ -887,7 +950,7 @@ tbody th {
 }
 .expand::before {
   content: "▸";
-  display: inline-block;
+  flex: none;
   width: 1.1em;
   color: var(--muted);
   font-size: 13px;
@@ -929,11 +992,11 @@ tbody th {
 }
 .cell.is-win.step-4 {
   background: var(--win-4);
-  color: #fff;
+  color: var(--on-win-4);
 }
 .cell.is-win.step-5 {
   background: var(--win-5);
-  color: #fff;
+  color: var(--on-win-5);
 }
 .cell.is-loss.step-1 {
   background: var(--loss-1);
@@ -946,7 +1009,7 @@ tbody th {
 }
 .cell.is-loss.step-4 {
   background: var(--loss-4);
-  color: #fff;
+  color: var(--on-loss-4);
 }
 .cell.is-loss.step-5 {
   background: var(--loss-5);
@@ -1166,10 +1229,6 @@ tbody th {
 }
 
 /* Day-to-day change (dashboard/trends.js). */
-#changes,
-#drift {
-  margin-top: 2rem;
-}
 .changes-lead {
   max-width: none;
 }
@@ -1230,10 +1289,10 @@ table.changes td .change-chip + .secondary {
 }
 .change-confirm .copy {
   font: inherit;
-  font-size: 0.8rem;
-  padding: 0.2rem 0.6rem;
+  font-size: 12px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
@@ -1369,17 +1428,29 @@ ul.notes {
   min-width: 0;
 }
 .experiment {
-  padding: 12px 14px;
+  padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
 }
-.experiment header {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  margin-bottom: 6px;
+.experiment > summary {
+  padding: 12px 0;
+}
+.experiment > summary h3,
+.experiment > summary .secondary {
+  display: inline;
+  margin-right: 8px;
+}
+.experiment > summary::marker {
+  font-size: 12px;
+  color: var(--muted);
+}
+.experiment > p.secondary {
+  margin: 0 0 6px;
+}
+.experiment tbody tr:last-child > *,
+.experiment tbody th {
+  border-bottom-color: var(--line);
 }
 .experiment h3 {
   margin: 0;
@@ -1392,9 +1463,6 @@ ul.notes {
 .experiment h3 .secondary-inline {
   font-weight: 400;
   color: var(--muted);
-}
-.experiment header .secondary {
-  margin: 0;
 }
 .experiment-table {
   width: 100%;
@@ -1456,19 +1524,6 @@ ul.notes {
   margin-top: 10px;
 }
 
-/* The reading notes fold; the summary is the heading. */
-.notes-box {
-  margin: 18px 0 0;
-}
-.notes-box > summary {
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.notes-box ul.notes {
-  margin-top: 8px;
-}
 /* Wide tables: a fading right edge, and a hint, while more columns are off screen. */
 .scroll-hint {
   display: none;
@@ -1532,10 +1587,38 @@ ul.notes {
   .tile-more dd + dt {
     margin-top: 3px;
   }
-  .matrix .sticky {
+  /* An odd last tile takes the whole row instead of leaving a hole. */
+  .tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .matrix .col-name {
     width: 7.5rem;
+  }
+  .matrix.is-fixed {
+    min-width: calc(7.5rem + 262px + var(--columns) * var(--column));
+  }
+  .matrix .sticky {
     min-width: 7.5rem;
     padding: 6px 8px;
     font-size: 12px;
   }
+}
+
+.foot {
+  border-top: 1px solid var(--line);
+  padding: 20px 0 32px;
+  font-size: 13px;
+}
+.foot .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.foot a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.foot a:hover {
+  color: var(--ink);
+  text-decoration: underline;
 }

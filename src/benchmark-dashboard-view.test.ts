@@ -217,24 +217,24 @@ it("leads with the project pool, then realmPool end-to-end, then the isolation-o
     groups.map(({ title, note }) => `${title}${note ? ` (${note})` : ""}`);
   expect(titles(matrixGroups([...rows, e2e], "suite"))).toEqual([
     "Project pool · wall time",
-    "Project pool · memory",
+    "Project pool · peak memory",
     "Project pool · DOM + setup",
     "realmPool vs project pool · wall time (end-to-end)"
   ]);
   const matched = { ...rows[0], group: "realm-matched", pool: "realmPool" };
   expect(titles(matrixGroups([...rows, e2e, matched], "suite"))).toEqual([
     "Project pool · wall time",
-    "Project pool · memory",
+    "Project pool · peak memory",
     "Project pool · DOM + setup",
     "realmPool vs project pool · wall time (end-to-end)",
     "realmPool vs isolation off · wall time (cost of isolation)",
-    "realmPool vs isolation off · memory (cost of isolation)"
+    "realmPool vs isolation off · peak memory (cost of isolation)"
   ]);
   expect(titles(matrixGroups(rows, "browser"))).toEqual([
     "Project pool · wall time",
-    "Project pool · memory",
+    "Project pool · peak memory",
     "realmPool vs project pool · wall time (end-to-end)",
-    "realmPool vs project pool · memory (end-to-end)"
+    "realmPool vs project pool · peak memory (end-to-end)"
   ]);
   expect([1.1, 1 / 1.3, 1.6, 2.5, 1 / 4].map(cellStep)).toEqual([1, 2, 3, 4, 5]);
 });
@@ -250,7 +250,7 @@ it("shows one metric at a time, chosen by ?metric= in the URL", async () => {
     "realmPool vs project pool · wall time"
   ]);
   expect(titles(matrixGroups([...rows, e2e], "suite", "peakPssMB"))).toEqual([
-    "Project pool · memory"
+    "Project pool · peak memory"
   ]);
   expect(titles(matrixGroups(rows, "browser", "ownCostMs"))).toEqual([]);
   const page = "https://example.test/?run=3";

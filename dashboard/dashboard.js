@@ -1,6 +1,8 @@
 import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
 import {
+  evenBand,
   hideTrendTip,
+  referenceLabel,
   renderChanges,
   renderDrift,
   series,
@@ -66,8 +68,9 @@ const views = {
     description: "Every DOM on Vitest's vmForks pool. Optional."
   }
 };
+/** Comparisons only opted-in projects have: what isolation costs, and suites run without it. */
+const diagnosticViews = new Set(["realm-matched", "noisolate", "vm"]);
 const referenceOrder = ["happy-dom", "jsdom", "chromium"];
-const referenceLabel = (reference) => (reference === "chromium" ? "Chromium" : reference);
 const metricText = {
   wallMs: {
     label: "wall time",
@@ -122,7 +125,7 @@ const shortReason = (reason) =>
       ? "unstable"
       : "n/c";
 // Differences under 5% are called even, as are wall times whose round ranges overlap.
-export const evenBand = 1.05;
+export { evenBand };
 const ratioText = (number) =>
   `${number < 10 ? number.toFixed(2) : number.toLocaleString("en", { maximumSignificantDigits: 3 })}×`;
 const positive = (value) => Number.isFinite(value) && value > 0;
@@ -436,19 +439,19 @@ export function matrixGroups(rows, kind, only) {
   if (kind === "browser")
     return [
       ...group("browser", "wallMs", "Project pool · wall time"),
-      ...group("browser", "peakPssMB", "Project pool · memory"),
+      ...group("browser", "peakPssMB", "Project pool · peak memory"),
       ...group("browser-realm", "wallMs", "realmPool vs project pool · wall time"),
-      ...group("browser-realm", "peakPssMB", "realmPool vs project pool · memory")
+      ...group("browser-realm", "peakPssMB", "realmPool vs project pool · peak memory")
     ];
   return [
     ...group("main", "wallMs", "Project pool · wall time"),
-    ...group("main", "peakPssMB", "Project pool · memory"),
+    ...group("main", "peakPssMB", "Project pool · peak memory"),
     ...group("main", "ownCostMs", "Project pool · DOM + setup"),
     ...group("realm", "wallMs", "realmPool vs project pool · wall time"),
     ...group("realm-matched", "wallMs", "realmPool vs isolation off · wall time"),
-    ...group("realm-matched", "peakPssMB", "realmPool vs isolation off · memory"),
+    ...group("realm-matched", "peakPssMB", "realmPool vs isolation off · peak memory"),
     ...group("noisolate", "wallMs", "Isolation off · wall time"),
-    ...group("noisolate", "peakPssMB", "Isolation off · memory"),
+    ...group("noisolate", "peakPssMB", "Isolation off · peak memory"),
     ...group("vm", "wallMs", "vmForks · wall time")
   ];
 }
@@ -604,6 +607,16 @@ export function renderDashboard(root, feed) {
       if (run) renderRows();
     });
   }
+  const showDiagnostics = get("#diagnostics");
+  const pageUrl = new URL(root.ownerDocument.location.href);
+  showDiagnostics.checked = pageUrl.searchParams.get("diagnostics") === "1";
+  showDiagnostics.addEventListener("change", () => {
+    const url = new URL(root.ownerDocument.location.href);
+    if (showDiagnostics.checked) url.searchParams.set("diagnostics", "1");
+    else url.searchParams.delete("diagnostics");
+    root.ownerDocument.defaultView?.history.replaceState(null, "", url);
+    if (run) renderRows();
+  });
   const open = new Set();
   // The project row the URL hash points at, as "<kind>-<slug>", e.g. "suite-vueuse".
   let target;
@@ -665,9 +678,9 @@ export function renderDashboard(root, feed) {
   const diagnosticPools = new Set(["realmPool vs isolation off", "Isolation off", "vmForks"]);
   const scoreBlurbs = {
     "Project pool":
-      "Every DOM on the project's own pool and settings. The DOM-against-DOM comparison.",
+      "Every DOM runs with the project's own test settings: DOM against DOM, like for like.",
     "realmPool vs project pool":
-      "native-dom on realmPool, the others on the project's pool. What switching to native-dom gets you, realmPool's own speedup included.",
+      "native-dom runs on realmPool, its own test pool; the others stay on the project's. What switching gets you.",
     "realmPool vs isolation off":
       "Opted-in projects only: happy-dom and jsdom with Vitest isolation off, which most suites can't run. How much realmPool's per-file isolation still costs, not a DOM loss.",
     "Isolation off":
@@ -837,6 +850,7 @@ export function renderDashboard(root, feed) {
     const td = create("td", undefined, "cell");
     if (!pair) {
       td.classList.add("is-absent");
+      td.append(create("span", "–", "chip"));
       td.title = `${referenceLabel(reference)} did not run for ${project.project}`;
       return td;
     }
@@ -970,7 +984,10 @@ export function renderDashboard(root, feed) {
         references: referencesIn(rows)
       };
     });
-    const groups = allGroups.filter((group) => group.metric === metric);
+    const inMetric = allGroups.filter((group) => group.metric === metric);
+    // Few projects opt in to the diagnostics, so their columns are mostly empty: shown on request.
+    const leading = inMetric.filter((group) => !diagnosticViews.has(group.view));
+    const groups = showDiagnostics.checked || !leading.length ? inMetric : leading;
     const query = filter.value.trim().toLowerCase();
     const names = [...new Set(groups.flatMap((group) => [...group.projects.keys()]))].filter(
       (name) => name.toLowerCase().includes(query)
@@ -982,7 +999,9 @@ export function renderDashboard(root, feed) {
       empty = create("p", undefined, "metric-empty");
       section.querySelector(".section-head").after(empty);
     }
-    const label = { wallMs: "wall time", peakPssMB: "memory", ownCostMs: "DOM + setup" }[metric];
+    const label = { wallMs: "wall time", peakPssMB: "peak memory", ownCostMs: "DOM + setup" }[
+      metric
+    ];
     empty.textContent = `No ${label} figures for these projects.`;
     empty.hidden = groups.length > 0 || allGroups.length === 0;
     section.querySelector(".scroller").hidden = groups.length === 0;
@@ -991,7 +1010,8 @@ export function renderDashboard(root, feed) {
     const columns = groups.flatMap((group, index) =>
       group.references.map((reference) => ({ group, index, reference }))
     );
-    const sortKey = sorting[kind] ?? `${columns[0].index}:${columns[0].reference}`;
+    const keys = columns.map(({ index, reference }) => `${index}:${reference}`);
+    const sortKey = keys.includes(sorting[kind]) ? sorting[kind] : keys[0];
     const ratioAt = (name, key) => {
       const column = columns.find(({ index, reference }) => `${index}:${reference}` === key);
       const pair = column?.group.projects.get(name)?.pairs[column.reference];
@@ -1066,6 +1086,19 @@ export function renderDashboard(root, feed) {
       top.append(th);
     }
     table.tHead.replaceChildren(top, sub);
+    // Fixed columns line both tables up; with the diagnostics there are too many to share a width.
+    const wide = groups.length > leading.length && leading.length > 0;
+    table.classList.toggle("is-fixed", !wide);
+    table.style.setProperty("--columns", String(columns.length));
+    // A comparison with one reference needs its column wide enough for the comparison's name.
+    const lone = groups.some(({ references }) => references.length === 1);
+    table.style.setProperty("--column", lone ? "11rem" : "6.9rem");
+    table.querySelector("colgroup")?.remove();
+    const cols = create("colgroup");
+    cols.append(create("col", undefined, "col-name"));
+    for (const _ of columns) cols.append(create("col"));
+    if (showTrend) cols.append(create("col", undefined, "col-trend"));
+    table.tHead.before(cols);
 
     const body = [];
     const flips = new Map();
@@ -1166,7 +1199,7 @@ export function renderDashboard(root, feed) {
                 verdict(projects.get(name)?.pairs[reference], other).ratio !== undefined
             )
         );
-        const label = { wallMs: "wall time", peakPssMB: "memory", ownCostMs: "DOM + setup" }[
+        const label = { wallMs: "wall time", peakPssMB: "peak memory", ownCostMs: "DOM + setup" }[
           metric
         ];
         td.textContent = top
@@ -1236,7 +1269,10 @@ export function renderDashboard(root, feed) {
     renderChanges(get("#changes"), context);
     renderDrift(get("#drift"), context);
     const shown = renderMatrix("suite") + renderMatrix("browser");
+    get("#diagnostics-toggle").hidden = !run.rows.some(({ group }) => diagnosticViews.has(group));
     for (const scroller of root.querySelectorAll(".matrix-scroller")) markScroll(scroller);
+    for (const anchor of root.querySelectorAll(".sections a"))
+      anchor.hidden = get(anchor.getAttribute("href"))?.hidden ?? true;
     // A table already saying it has no figures for the metric needs no second message.
     const metricEmpty = [...root.querySelectorAll(".metric-empty")].some((note) => !note.hidden);
     get("#no-rows").textContent =
@@ -1343,6 +1379,14 @@ export function renderDashboard(root, feed) {
     try {
       hash = decodeURIComponent(root.ownerDocument.location.hash.slice(1));
     } catch {
+      return;
+    }
+    // A link to a section: the browser looked for it before the results were shown.
+    const section = root.querySelector(`.sections a[href="#${CSS.escape(hash)}"]`);
+    if (section) {
+      const element = root.ownerDocument.getElementById(hash);
+      if (element?.matches("details")) element.open = true;
+      element?.scrollIntoView();
       return;
     }
     const match = /^(suite|browser)-(.+)$/.exec(hash);

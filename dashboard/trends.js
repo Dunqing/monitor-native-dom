@@ -89,7 +89,7 @@ export function incomparable(before, after, metric) {
   if (!before.history?.key || !after.history?.key) return "not comparable";
   const versions = [before.other?.domVersion, after.other?.domVersion];
   if (versions[0] && versions[1] && versions[0] !== versions[1])
-    return `${after.reference} ${versions[0]} → ${versions[1]}`;
+    return `${referenceLabel(after.reference)} ${versions[0]} → ${versions[1]}`;
   if (before.history.key === after.history.key) return;
   if (!onOtherMachine(before, after)) return "setup changed";
   if (metric !== "wallMs") return "different machine";
@@ -250,7 +250,12 @@ export function series(runsNewestFirst, kind, project, reference, metric) {
       points.push({ run, gap: true });
       continue;
     }
-    points.push({ run, ratio, reason: previous && incomparable(previous, row, metric) });
+    points.push({
+      run,
+      ratio,
+      tie: row.tie?.[metric] ?? Math.abs(Math.log(ratio)) < Math.log(evenBand),
+      reason: previous && incomparable(previous, row, metric)
+    });
     previous = row;
   }
   return points;
@@ -260,7 +265,17 @@ const percentText = (change) => {
   const value = (Math.exp(change) - 1) * 100;
   return `${value > 0 ? "+" : ""}${value.toFixed(Math.abs(value) < 10 ? 1 : 0)}%`;
 };
-const ratioText = (ratio) => `${ratio.toFixed(2)}×`;
+/** Ratios closer to 1× than this are even, for metrics without an A/A noise band. */
+export const evenBand = 1.05;
+/**
+ * A ratio as the tables show it: "▲ 1.52×" where native-dom is ahead, "▼ 1.31×" where it is
+ * behind, "≈" where the run called it a tie.
+ */
+const ratioText = (ratio, tie) => {
+  const size = Math.max(ratio, 1 / ratio).toFixed(2);
+  return `${tie || size === "1.00" ? "≈" : ratio > 1 ? "▲" : "▼"} ${size}×`;
+};
+export const referenceLabel = (reference) => (reference === "chromium" ? "Chromium" : reference);
 
 /**
  * A small line of one project's ratio over runs: one line per reference on a log scale, 1× as a
@@ -386,12 +401,17 @@ function tipContent(create, lines, label, index) {
     create("div", label, "trend-tip-note")
   ];
   for (const { reference, points } of lines) {
-    const { ratio } = points[index];
+    const { ratio, tie } = points[index];
     const line = create("div", undefined, `trend-tip-row side-${reference}`);
     line.append(
       create("span", undefined, "trend-tip-key"),
-      create("strong", ratio ? ratioText(ratio) : "–"),
-      create("span", ratio ? `vs ${reference}` : `no comparable ${reference} result`)
+      create("strong", ratio ? ratioText(ratio, tie) : "–"),
+      create(
+        "span",
+        ratio
+          ? `vs ${referenceLabel(reference)}`
+          : `no comparable ${referenceLabel(reference)} result`
+      )
     );
     nodes.push(line);
   }
@@ -501,13 +521,15 @@ export function sparkTitle(lines, metricLabel) {
   const rows = lines[0]?.points.map((point, index) => {
     const values = lines
       .map(({ reference, points }) =>
-        points[index].ratio ? `${reference} ${ratioText(points[index].ratio)}` : undefined
+        points[index].ratio
+          ? `${referenceLabel(reference)} ${ratioText(points[index].ratio, points[index].tie)}`
+          : undefined
       )
       .filter(Boolean);
     const note = lines.map(({ points }) => points[index].reason).find(Boolean);
     return `#${point.run.number} ${point.run.nativeCommit.slice(0, 7)}: ${values.join(", ") || "–"}${note ? ` (${note})` : ""}`;
   });
-  return `${metricLabel} ratio (reference ÷ native-dom), oldest first; the line is drawn against its usual level:\n${(rows ?? []).join("\n")}`;
+  return `${metricLabel} against each DOM (▲ native-dom ahead, ▼ behind), oldest first; the line is drawn against its usual level:\n${(rows ?? []).join("\n")}`;
 }
 
 /** The command that confirms a change on one runner: base and head on the same machine. */
@@ -613,7 +635,7 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
       const line = create("div");
       line.append(
         swatch(reference),
-        `${reference} ${ratioText(from)} → ${ratioText(to)} `,
+        `${referenceLabel(reference)} ${ratioText(from)} → ${ratioText(to)} `,
         create("span", `(${percentText(change)})`, "secondary")
       );
       ratios.append(line);
@@ -647,7 +669,7 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
     tbody.append(tr);
   }
   table.append(tbody);
-  const scroller = create("div", undefined, "scroller");
+  const scroller = create("div", undefined, "scroller boxed");
   scroller.append(table);
   body.replaceChildren(
     scroller,
@@ -768,7 +790,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
     const ratios = create("td", undefined, "change-ratios");
     for (const entry of result.changes) {
       const line = create("div");
-      line.append(swatch(entry.reference), `${entry.reference} `);
+      line.append(swatch(entry.reference), `${referenceLabel(entry.reference)} `);
       if (entry.change === undefined) line.append(create("span", entry.reason, "secondary"));
       else {
         line.append(`${ratioText(entry.from)} → ${ratioText(entry.to)} `);
@@ -802,7 +824,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
     tbody.append(tr);
   }
   table.append(tbody);
-  const scroller = create("div", undefined, "scroller");
+  const scroller = create("div", undefined, "scroller boxed");
   scroller.append(table);
   body.replaceChildren(
     scroller,

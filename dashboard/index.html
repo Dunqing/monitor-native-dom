@@ -5,10 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Wall time, peak memory, and DOM cost across native-dom's real-world test suites."
+      content="Real projects' test suites, timed every day on native-dom, happy-dom, jsdom and Chromium: wall time, peak memory and DOM cost."
     />
+    <link rel="canonical" href="https://monitor-native-dom.void.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="native-dom" />
+    <meta property="og:url" content="https://monitor-native-dom.void.app/" />
+    <meta property="og:title" content="native-dom benchmarks" />
+    <meta
+      property="og:description"
+      content="Real projects' test suites, timed every day on native-dom, happy-dom, jsdom and Chromium."
+    />
+    <meta property="og:image" content="https://monitor-native-dom.void.app/social-card.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="native-dom benchmarks: real test suites against happy-dom, jsdom and Chromium"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="color-scheme" content="light dark" />
-    <title>Benchmarks · native-dom</title>
+    <title>native-dom benchmarks</title>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="stylesheet" href="./dashboard.css" />
@@ -57,7 +74,10 @@
       <header class="intro">
         <div>
           <h1>Benchmarks</h1>
-          <p>How long real test suites take, and how much memory they use.</p>
+          <p>
+            native-dom is a DOM for running tests in Node, with a Rust core. Every day this page
+            times real projects' own test suites on it and on happy-dom, jsdom and Chromium.
+          </p>
         </div>
         <div class="schedule">
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
@@ -65,7 +85,7 @@
               <circle cx="10" cy="10" r="7" />
               <path d="M10 5.5v4.7l3 1.8" />
             </g></svg
-          >Daily at <strong>04:00 SGT</strong>
+          ><span>Daily at <strong>04:00 SGT</strong> · all times SGT</span>
         </div>
       </header>
       <p id="message" role="status">Loading the latest report…</p>
@@ -95,6 +115,15 @@
           <ul id="failure-list"></ul>
         </details>
         <p id="summary" class="sr-only" hidden></p>
+        <nav class="sections" aria-label="Sections">
+          <a href="#scorecard">At a glance</a>
+          <a href="#suite-matrix">Libraries and apps</a>
+          <a href="#browser-matrix">Browser projects</a>
+          <a href="#changes">Since the previous run</a>
+          <a href="#drift">Slow drift</a>
+          <a href="#experiments">Experiments</a>
+          <a href="#reading">How to read</a>
+        </nav>
         <section id="scorecard" aria-labelledby="scorecard-title">
           <div class="section-head">
             <h2 id="scorecard-title">At a glance</h2>
@@ -106,6 +135,38 @@
           <div class="score-grid"></div>
         </section>
         <div class="toolbar">
+          <div class="controls">
+            <fieldset class="metrics">
+              <legend class="sr-only">Metric shown in the tables</legend>
+              <label
+                ><input type="radio" name="metric" value="wallMs" checked /><span
+                  >Wall time</span
+                ></label
+              >
+              <label
+                ><input type="radio" name="metric" value="peakPssMB" /><span
+                  >Peak memory</span
+                ></label
+              >
+              <label
+                ><input type="radio" name="metric" value="ownCostMs" /><span
+                  >DOM + setup</span
+                ></label
+              >
+            </fieldset>
+            <label class="toggle" id="diagnostics-toggle"
+              ><input id="diagnostics" type="checkbox" />Isolation-off columns</label
+            >
+            <label class="search"
+              ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <g fill="none" stroke="currentColor" stroke-width="1.5">
+                  <circle cx="6.7" cy="6.7" r="4.5" />
+                  <path d="m10 10 3.8 3.8" />
+                </g></svg
+              ><span class="sr-only">Filter projects</span
+              ><input id="project" type="search" placeholder="Find project…"
+            /></label>
+          </div>
           <ul class="legend" aria-label="How to read a cell">
             <li>
               <span class="chip-key is-win step-3">▲ 1.5×</span> native-dom faster / uses less
@@ -117,39 +178,12 @@
             <li><span class="chip-key is-invalid">n/c</span> not comparable</li>
             <li><span class="chip-key">~</span> single reading</li>
           </ul>
-          <div class="controls">
-            <fieldset class="metrics">
-              <legend class="sr-only">Metric shown in the tables</legend>
-              <label
-                ><input type="radio" name="metric" value="wallMs" checked /><span
-                  >Wall time</span
-                ></label
-              >
-              <label
-                ><input type="radio" name="metric" value="peakPssMB" /><span>Memory</span></label
-              >
-              <label
-                ><input type="radio" name="metric" value="ownCostMs" /><span
-                  >DOM + setup</span
-                ></label
-              >
-            </fieldset>
-            <label class="search"
-              ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                <g fill="none" stroke="currentColor" stroke-width="1.5">
-                  <circle cx="6.7" cy="6.7" r="4.5" />
-                  <path d="m10 10 3.8 3.8" />
-                </g></svg
-              ><span class="sr-only">Filter projects</span
-              ><input id="project" type="search" placeholder="Find project…"
-            /></label>
-          </div>
         </div>
         <section id="suite-matrix" aria-labelledby="suite-title">
           <div class="section-head">
             <h2 id="suite-title">Library suites and applications</h2>
-            <p>Reference ÷ native-dom. Sort by a column; open a project for raw numbers.</p>
-            <p class="scroll-hint" aria-hidden="true">Swipe the table for more comparisons →</p>
+            <p>Each cell compares native-dom with one DOM. Open a project for its raw numbers.</p>
+            <p class="scroll-hint" aria-hidden="true">Scroll the table sideways for more →</p>
           </div>
           <div
             class="scroller matrix-scroller"
@@ -170,7 +204,7 @@
           <div class="section-head">
             <h2 id="browser-title">Browser projects</h2>
             <p>native-dom's browser mode against the project's Chromium run.</p>
-            <p class="scroll-hint" aria-hidden="true">Swipe the table for more comparisons →</p>
+            <p class="scroll-hint" aria-hidden="true">Scroll the table sideways for more →</p>
           </div>
           <div
             class="scroller matrix-scroller"
@@ -209,7 +243,7 @@
           </div>
           <div class="experiments-body"></div>
         </section>
-        <details class="notes-box">
+        <details class="fold" id="reading">
           <summary>How to read these numbers</summary>
           <ul class="notes">
             <li>
@@ -232,20 +266,34 @@
               <strong>Cells</strong> are the reference's value ÷ native-dom's: above 1× favors
               native-dom. <strong>Even:</strong> within the job's A/A noise (two installs of the
               same build); with no A/A estimate, and for DOM + setup, under 5% or overlapping
-              rounds. <strong>Not comparable:</strong> a side failed or the sides ran different
-              tests; the reason is in the tooltip. <strong>DOM + setup</strong> is environment setup
-              plus DOM CPU, not total runner CPU. Shading steps at 1.25×, 1.5×, 2× and 3×.
+              rounds. <strong>–:</strong> that DOM did not run for the project.
+              <strong>Not comparable:</strong> a side failed or the sides ran different tests; the
+              reason is in the tooltip. <strong>DOM + setup</strong> is environment setup plus DOM
+              CPU, not total runner CPU. Shading steps at 1.25×, 1.5×, 2× and 3×.
             </li>
           </ul>
         </details>
       </section>
-      <details class="directory" open>
+      <details class="fold directory" open>
         <summary>
           Suite index <span class="count"><!--ENTRY_COUNT--></span>
         </summary>
-        <p>The current plan. Each suite links to the upstream revision it tests.</p>
+        <p class="fold-note">
+          The current plan. Each suite links to the upstream revision it tests.
+        </p>
         <div class="catalog"><!--SUITE_INDEX--></div>
       </details>
     </main>
+    <footer class="foot">
+      <div class="wrap">
+        <a href="https://github.com/Dunqing/monitor-native-dom">Source</a>
+        <a href="https://github.com/Dunqing/monitor-native-dom/blob/benchmark-data/results.json"
+          >Raw results (JSON)</a
+        >
+        <a href="https://github.com/Dunqing/monitor-native-dom/actions/workflows/benchmark.yml"
+          >All runs</a
+        >
+      </div>
+    </footer>
   </body>
 </html>

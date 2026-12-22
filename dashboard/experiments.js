@@ -73,30 +73,43 @@ export function renderExperiments(section, experiments, { create, link }) {
 }
 
 function card(experiment, { create, link }) {
-  const article = create("article", undefined, "experiment");
-  const head = create("header");
+  const article = create("details", undefined, "experiment");
+  const head = create("summary");
   const title = create("h3");
   title.append(
     create("code", refText(experiment.head.ref)),
     create("span", " vs ", "secondary-inline"),
     create("code", refText(experiment.base.ref))
   );
+  const verdicts = experiment.rows.map((row) => experimentVerdict(row.wall, "wall").kind);
+  const count = (kind) => verdicts.filter((verdict) => verdict === kind).length;
+  const outcome = [
+    `${count("loss")} slower`,
+    `${count("win")} faster`,
+    `${count("even")} within noise`,
+    count("invalid") && `${count("invalid")} not comparable`
+  ].filter(Boolean);
   const meta = create("p", undefined, "secondary");
   meta.append(
     link(
       `${experiment.base.commit.slice(0, 7)} → ${experiment.head.commit.slice(0, 7)}`,
       `${nativeRepo}/compare/${encodeURIComponent(experiment.base.commit)}...${encodeURIComponent(experiment.head.commit)}`
     ),
-    ` · ${date.format(new Date(experiment.publishedAt))}${
-      experiment.threshold ? ` · counts past ${experiment.threshold}% and A/A noise` : ""
-    } · `,
+    `${experiment.threshold ? ` · counts past ${experiment.threshold}% and A/A noise` : ""} · `,
     link(
-      `#${experiment.number}`,
+      `Run #${experiment.number}`,
       `${repo}/actions/runs/${encodeURIComponent(experiment.id)}/attempts/${encodeURIComponent(experiment.attempt)}`
     )
   );
-  head.append(title, meta);
-  article.append(head);
+  head.append(
+    title,
+    create(
+      "span",
+      `${date.format(new Date(experiment.publishedAt))} · wall time: ${outcome.join(", ")}`,
+      "secondary"
+    )
+  );
+  article.append(head, meta);
 
   const table = create("table", undefined, "experiment-table");
   const columns = create("colgroup");
