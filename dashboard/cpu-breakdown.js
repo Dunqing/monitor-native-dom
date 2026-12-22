@@ -15,6 +15,7 @@ export function cpuBreakdownPath(run, projectName, kind) {
 }
 
 const cache = new Map();
+const loaded = new Map();
 function load(path) {
   if (!cache.has(path)) {
     const request = fetch(base + path)
@@ -25,6 +26,7 @@ function load(path) {
       .then((data) => {
         if (data?.version !== 2 || typeof data.doms !== "object")
           throw new Error("Unknown CPU breakdown format");
+        loaded.set(path, data);
         return data;
       });
     // A failed request is retried the next time the project opens.
@@ -41,12 +43,13 @@ export const percent = (part, whole) => {
   return `${value >= 10 ? Math.round(value) : value.toFixed(1)}%`;
 };
 
-/** Renders the section into `box` once the file loads. */
+/** Renders the section into `box` once the file loads, or at once when it already has. */
 export function renderCpuBreakdown(box, path, create) {
   const heading = () => create("h3", "Where CPU time goes");
+  if (loaded.has(path)) return draw(box, path, loaded.get(path), create, heading);
   box.replaceChildren(heading(), create("p", "Loading…", "cpu-note"));
   load(path).then(
-    (data) => draw(box, data, create, heading),
+    (data) => draw(box, path, data, create, heading),
     () =>
       box.replaceChildren(
         heading(),
@@ -55,7 +58,7 @@ export function renderCpuBreakdown(box, path, create) {
   );
 }
 
-function draw(box, data, create, heading) {
+function draw(box, path, data, create, heading) {
   const entries = doms.filter((dom) => data.doms[dom]).map((dom) => [dom, data.doms[dom]]);
   if (!entries.length) return box.replaceChildren();
   const categories = entries[0][1].categories;
@@ -96,6 +99,7 @@ function draw(box, data, create, heading) {
   });
   const about = info(
     create,
+    path,
     "About CPU time",
     create(
       "p",

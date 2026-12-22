@@ -1674,22 +1674,28 @@ ul.notes {
   text-align: center;
 }
 .info:hover,
-.info[aria-expanded="true"] {
+.info:has(+ .tip:popover-open) {
   color: var(--ink);
+}
+.info:has(+ .tip:popover-open)::before {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
 }
 .info:focus-visible {
   outline-offset: -2px;
   border-radius: 6px;
 }
 h2 + .info,
-h3 + .info,
-.changes-lead + .info {
+h3 + .info {
   margin-left: -10px;
 }
 .tip {
   position: absolute;
   inset: auto;
+  box-sizing: border-box;
   width: max-content;
+  max-height: calc(100dvh - 32px);
   max-width: min(320px, 100vw - 32px);
   margin: 0;
   padding: 10px 12px;
@@ -1726,7 +1732,8 @@ h3 + .info,
   margin-left: 4px;
 }
 @media (max-width: 720px) {
-  #left-out {
+  #left-out,
+  .section-head .changes-lead {
     flex-basis: 100%;
   }
 }

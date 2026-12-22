@@ -143,7 +143,7 @@ tile gives the typical (median) wall-time ratio against one reference, a bar of 
 native-dom wins, ties and loses, and memory and DOM + setup below. native-dom's default pool, `realmPool`,
 follows for every Vitest project: what switching to native-dom gets you, including
 `realmPool`'s own speedup. The isolation-off comparisons are folded away under Diagnostics, and the
-tables show them when "Isolation-off columns" is ticked (`?diagnostics=1` keeps it in a link).
+tables show them when "Isolation off" is ticked (`?diagnostics=1` keeps it in a link).
 `realmPool` vs isolation off is shaded neutral in the tables: it measures what `realmPool`'s
 per-file isolation still costs, not a loss to another DOM. Isolation off compares native-dom with
 isolation off too, like for like, for suites that can run without it. A switch above the tables

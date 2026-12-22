@@ -1,4 +1,4 @@
-import { info, placeInfo } from "./info.js";
+import { info, keepInfo, placeInfo } from "./info.js";
 import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
 import {
   evenBand,
@@ -495,19 +495,19 @@ export function runNotice(runs, shown, now = Date.now()) {
 /**
  * Runs `render`, which replaces part of the page, and gives the keyboard focus back to the new
  * copy of the control that had it: the same kind of control with the same name, or else in the
- * same place, under the nearest ancestor with an id.
+ * same place, under the nearest ancestor with an id. An open info popover stays open.
  */
 export function keepFocus(document, render) {
   const active = document.activeElement;
   const scope = active?.parentElement?.closest("[id]");
-  if (!scope) return render();
+  if (!scope) return keepInfo(document, render);
   const alike = () =>
     [...(document.getElementById(scope.id)?.querySelectorAll(active.tagName) ?? [])].filter(
       ({ className }) => String(className) === String(active.className)
     );
   const nameOf = (node) => node.title || node.getAttribute("aria-label") || node.textContent.trim();
   const [index, name] = [alike().indexOf(active), nameOf(active)];
-  const result = render();
+  const result = keepInfo(document, render);
   if (!active.isConnected) {
     const nodes = alike();
     (nodes.find((node) => nameOf(node) === name) ?? nodes[index])?.focus({ preventScroll: true });
@@ -821,9 +821,10 @@ export function renderDashboard(root, feed) {
   ];
   const diagnosticPools = new Set(["realmPool vs isolation off", "Isolation off", "vmForks"]);
   const scoreBlurbs = {
-    "Same test pool": "Every DOM runs in the project's own test pool, so only the DOM differs.",
+    "Same test pool":
+      "native-dom, happy-dom and jsdom all run in the project's own test pool, so only the DOM differs.",
     "native-dom's default pool":
-      "native-dom runs in realmPool, its default; the others stay in the project's pool. What switching gets you.",
+      "native-dom runs in realmPool, its default; happy-dom and jsdom stay in the project's pool. What switching gets you: part of the gain is the pool, not the DOM.",
     "realmPool vs isolation off":
       "happy-dom and jsdom run with Vitest's isolation off. Shows what realmPool's isolation costs, not a DOM loss. Few suites can run this way.",
     "Isolation off": "Every DOM runs with Vitest's isolation off. Few suites can.",
@@ -934,27 +935,27 @@ export function renderDashboard(root, feed) {
       const about = [create("p", scoreBlurbs[pool])];
       // Which pools "the project's pool" means in this run, most common first.
       if (pool === "Same test pool") {
-        // Each project counts once, under the pool its rows name; browser projects apart.
-        const poolList = (view) => {
-          const byProject = new Map();
-          for (const project of projectRows(run.rows, view))
-            if (project.pool && !byProject.has(project.project))
-              byProject.set(project.project, project.pool);
-          const counts = new Map();
-          for (const used of byProject.values()) counts.set(used, (counts.get(used) ?? 0) + 1);
-          return [...counts]
-            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-            .map(([used, count]) => `${used} ${count}`)
-            .join(" · ");
-        };
-        const suites = poolList("main");
-        const browser = poolList("browser");
-        const text = [suites && `suites ${suites}`, browser && `browser projects ${browser}`]
-          .filter(Boolean)
-          .join("; ");
+        // Each project counts once, under the pool its rows name.
+        const byProject = new Map();
+        for (const project of projectRows(run.rows, "main"))
+          if (project.pool && !byProject.has(project.project))
+            byProject.set(project.project, project.pool);
+        const counts = new Map();
+        for (const used of byProject.values()) counts.set(used, (counts.get(used) ?? 0) + 1);
+        const text = [...counts]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .map(([used, count]) => `${used} ${count}`)
+          .join(" · ");
         if (text) about.push(create("p", `Pools: ${text}.`));
+        if (lines.some(([, view]) => view === "browser"))
+          about.push(
+            create(
+              "p",
+              "Browser projects compare native-dom in Vitest's threads pool with Playwright's Chromium, a whole browser."
+            )
+          );
       }
-      head.append(...info(create, `About ${pool}`, ...about));
+      head.append(...info(create, pool, `About ${pool}`, ...about));
       const row = create("div", undefined, "tile-row");
       row.append(
         ...lines
@@ -992,6 +993,7 @@ export function renderDashboard(root, feed) {
         skipped.short,
         ...info(
           create,
+          "skipped",
           "About skipped tests",
           `${skipped.detail} `,
           link("Known failures", failures)
@@ -1031,7 +1033,7 @@ export function renderDashboard(root, feed) {
         create("span", `${result.indicative ? "~" : ""}${mark} ${ratioText(size)}`, "chip")
       );
       lines.push(verdictText(result, reference, metric));
-      if (result.indicative) lines.push("Indicative: a single reading");
+      if (result.indicative) lines.push("Less certain: one round, or no noise check");
     }
     td.title = lines.join("\n");
     return td;
@@ -1475,6 +1477,12 @@ export function renderDashboard(root, feed) {
       });
       return anchor;
     });
+    // The feed keeps only the newest full runs, so an old link can name one that is gone.
+    if (/^\d+$/.test(linkedRun ?? ""))
+      parts.unshift(
+        `Run #${linkedRun} isn't in this page's history. Showing run #${run.number}.`,
+        parts.length ? " " : ""
+      );
     // It is announced when it changes, so leave it alone when it doesn't.
     const text = parts.map((part) => part.textContent ?? part).join("");
     if (notice.textContent !== text || notice.dataset.url !== root.ownerDocument.location.href)

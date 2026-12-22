@@ -168,8 +168,8 @@
                 aria-label="About isolation off"
               ></button>
               <div class="tip" id="about-isolation" popover>
-                Adds the few projects that can also run with Vitest's isolation off, where test
-                files share one environment.
+                Adds columns for Vitest's isolation off, where test files share one environment.
+                Only a few projects can run that way.
               </div>
             </div>
             <label class="search"
@@ -203,7 +203,7 @@
                 </li>
                 <li><span class="chip-key is-even">≈ 1.02×</span> even, or within noise</li>
                 <li><span class="chip-key is-invalid">n/c</span> not comparable</li>
-                <li><span class="chip-key">~</span> single reading</li>
+                <li><span class="chip-key">~</span> less certain: one round, or no noise check</li>
                 <li><span class="chip-key">–</span> did not run</li>
                 <li>
                   <svg
@@ -273,7 +273,6 @@
         <section id="changes" aria-labelledby="changes-title">
           <div class="section-head">
             <h2 id="changes-title">Since the previous run</h2>
-            <p class="changes-lead"></p>
             <button
               class="info"
               type="button"
@@ -285,13 +284,13 @@
               and by at least 5%, or 10% on different machines. Confirm copies a command that runs
               both builds on one machine.
             </div>
+            <p class="changes-lead"></p>
           </div>
           <div class="changes-body"></div>
         </section>
         <section id="drift" aria-labelledby="drift-title">
           <div class="section-head">
             <h2 id="drift-title">Slow drift</h2>
-            <p class="changes-lead"></p>
             <button
               class="info"
               type="button"
@@ -302,6 +301,7 @@
               Flagged when the last three runs differ from the first three by at least 5% against
               every DOM, after a steady move. Counts from the project's last setup change.
             </div>
+            <p class="changes-lead"></p>
           </div>
           <div class="drift-body"></div>
         </section>
@@ -324,8 +324,9 @@
           <summary>How to read</summary>
           <ul class="notes">
             <li>
-              <strong>Same test pool:</strong> every DOM runs in the project's own pool (forks,
-              threads, vmThreads or jest). The fair DOM comparison.
+              <strong>Same test pool:</strong> native-dom, happy-dom and jsdom run in the project's
+              own pool (forks, threads, vmThreads or jest): the fair DOM comparison. Browser
+              projects compare native-dom in threads with Playwright's Chromium, a whole browser.
             </li>
             <li>
               <strong>native-dom's default pool:</strong> native-dom runs in realmPool, the others
@@ -353,7 +354,7 @@
             <li>
               <strong>Noise:</strong> each job also times the same native-dom build twice; a ratio
               within that difference is even. Without it, and for DOM + setup, even means under 5%
-              or overlapping rounds.
+              or, for wall time, overlapping rounds.
             </li>
             <li>
               <strong>n/c:</strong> not comparable: a side failed, or the sides ran different tests.
