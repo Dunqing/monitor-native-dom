@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const {
   projectChange,
+  projectDrift,
   referenceChange,
   runChanges,
   leadGroup,
@@ -98,6 +99,52 @@ describe("day-to-day change", () => {
     expect(incomparable(row("jsdom", 100, 200, { key: "epyc" }), on("xeon", 112), "wallMs")).toBe(
       "setup changed"
     );
+  });
+
+  it("flags a steady drift whose steps are each within noise", () => {
+    type Rows = ReturnType<typeof row>[];
+    // Oldest first: each run's native-dom time.
+    const history = (
+      natives: number[],
+      rows = (native: number, _index: number): Rows => [
+        row("happy-dom", native, 150),
+        row("jsdom", native, 200)
+      ]
+    ) =>
+      natives
+        .map((native, index) => ({
+          number: index + 1,
+          full: true,
+          nativeCommit: `c${index + 1}`,
+          rows: rows(native, index)
+        }))
+        .reverse();
+    const drift = (runs: object[]) => projectDrift(runs, "suite", "query");
+    const slower = [100, 102, 104, 106, 108, 110, 112];
+    const runs = history(slower);
+    for (let index = 0; index < runs.length - 1; index++)
+      expect(projectChange(runs[index + 1]!.rows, runs[index]!.rows, "wallMs").kind).toBe("same");
+    expect(drift(runs)).toMatchObject({ kind: "slower", count: 7, first: { number: 1 } });
+    expect(drift(history([...slower].reverse())).kind).toBe("faster");
+    // As far apart at the ends, but back and forth between them.
+    expect(drift(history([100, 109, 100, 100, 109, 100, 109, 109])).kind).toBe("steady");
+    expect(drift(history([100, 101, 100, 102, 101, 102, 101])).kind).toBe("steady");
+    expect(drift(history(slower.slice(0, 5)))).toMatchObject({ kind: "short", count: 5 });
+    // Only happy-dom got faster: a reference drifted, not native-dom.
+    const reference = history(slower, (value) => [
+      row("happy-dom", 100, 150 * (100 / value)),
+      row("jsdom", 100, 200)
+    ]);
+    expect(drift(reference).kind).toBe("steady");
+    // Runs before a setup change don't count; a run without a result is passed over.
+    const changed = history(slower, (native, index) => [
+      row("jsdom", native, 200, { key: index < 2 ? "old" : "new" })
+    ]);
+    expect(drift(changed)).toMatchObject({ kind: "short", count: 5 });
+    const missing = history(slower, (native, index) =>
+      index === 3 ? [] : [row("jsdom", native, 200)]
+    );
+    expect(drift(missing)).toMatchObject({ kind: "slower", count: 6 });
   });
 
   it("compares the selected run with the previous full run", () => {

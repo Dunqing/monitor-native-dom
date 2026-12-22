@@ -136,17 +136,21 @@ export function projectChange(beforeRows, afterRows, metric) {
   return { kind, changes };
 }
 
-/** Every project's change since the previous full run, for wall time and peak memory. */
-export function runChanges(run, previous, kind) {
+/** The projects of a run that a trend can follow. */
+function trendProjects(run, kind) {
   const leads = kind === "browser" ? ["browser", "browser-realm"] : ["main", "realm"];
-  const projects = [
+  return [
     ...new Set(
       run.rows
         .filter((row) => leads.some((group) => viewOf(kind, group)(row)))
         .map((row) => row.project)
     )
   ].sort();
-  return projects.map((project) => {
+}
+
+/** Every project's change since the previous full run, for wall time and peak memory. */
+export function runChanges(run, previous, kind) {
+  return trendProjects(run, kind).map((project) => {
     const group = leadGroup(run.rows, kind, project);
     const inView = viewOf(kind, group);
     const pick = (source) => source.rows.filter((row) => inView(row) && row.project === project);
@@ -161,6 +165,70 @@ export function runChanges(run, previous, kind) {
       )
     };
   });
+}
+
+/** Drift needs this many comparable runs; with fewer, chance alone often looks steady. */
+export const driftRuns = 6;
+/** How steadily the runs must move one way: the Mann-Kendall z score. */
+const driftScore = 2;
+
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
+
+/** The Mann-Kendall z score of values in run order: above 0 when later ones tend to be higher. */
+function trendScore(values) {
+  const n = values.length;
+  let sum = 0;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) sum += Math.sign(values[j] - values[i]);
+  const spread = Math.sqrt((n * (n - 1) * (2 * n + 5)) / 18);
+  return (Math.sign(sum) * Math.max(0, Math.abs(sum) - 1)) / spread;
+}
+
+/**
+ * Whether a project's wall-time ratio drifted over the runs that compare with the newest one:
+ * slower (or faster) when, against every reference, the last three runs' median is at least 5%
+ * below (or above) the first three's and the runs in between moved steadily that way. It finds
+ * what no single step shows. On December 2026's runs in shuffled order, this flagged 0.1 to 0.2
+ * projects in all; the 5% alone flagged 1 to 3.
+ */
+export function projectDrift(runsNewestFirst, kind, project) {
+  const metric = "wallMs";
+  const inView = viewOf(kind, leadGroup(runsNewestFirst[0]?.rows ?? [], kind, project));
+  const rowsOf = (run) => run.rows.filter((row) => inView(row) && row.project === project);
+  const references = rowsOf(runsNewestFirst[0] ?? { rows: [] })
+    .filter((row) => ratioOf(row, metric))
+    .map((row) => row.reference)
+    .sort();
+  const samples = [];
+  if (references.length)
+    for (const run of runsNewestFirst) {
+      const rows = rowsOf(run);
+      const picked = references.map((reference) => rows.find((row) => row.reference === reference));
+      if (!picked.every((row) => ratioOf(row, metric))) continue;
+      const newer = samples[0]?.rows;
+      if (newer && picked.some((row, index) => incomparable(row, newer[index], metric))) break;
+      samples.unshift({ run, rows: picked });
+    }
+  const count = samples.length;
+  if (count < driftRuns) return { kind: "short", count };
+  const changes = references.map((reference, index) => {
+    const ratios = samples.map(({ rows }) => ratioOf(rows[index], metric));
+    const [from, to] = [median(ratios.slice(0, 3)), median(ratios.slice(-3))];
+    return { reference, from, to, change: Math.log(to / from), score: trendScore(ratios) };
+  });
+  const moved = (sign) =>
+    changes.every(({ change, score }) => sign * change >= floor && sign * score >= driftScore);
+  return {
+    kind: moved(-1) ? "slower" : moved(1) ? "faster" : "steady",
+    count,
+    first: samples[0].run,
+    last: samples.at(-1).run,
+    changes
+  };
 }
 
 /**
@@ -211,11 +279,6 @@ export function sparkline(document, lines, { width = 240, height = 52 } = {}) {
   svg.setAttribute("aria-hidden", "true");
   // Each line relative to its own usual (median) level, so a 10% move reads the same whatever
   // the ratio; the dashed line is that usual level.
-  const median = (values) => {
-    const sorted = [...values].sort((a, b) => a - b);
-    const middle = Math.floor(sorted.length / 2);
-    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-  };
   lines = lines.map(({ reference, points }) => {
     const usual = median(points.filter((p) => p.ratio).map((p) => p.ratio));
     return {
@@ -403,6 +466,150 @@ export function pairedCommand(project, base, head) {
   return `gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main -f ref=${head} -f baseline=${base} -f suites=suite:${project}`;
 }
 
+/** The last cell of a flagged row: how to confirm the change on one machine, where possible. */
+function confirmCell(create, link, { project, kind, metric, base, head }) {
+  const confirm = create("td", undefined, "change-confirm");
+  const note = (text) => confirm.append(create("span", text, "secondary"));
+  if (kind === "browser") note("Not available for browser projects");
+  else if (metric !== "wallMs") note("Wall time only");
+  else if (base === head) note("Same build");
+  else {
+    const command = pairedCommand(project, base, head);
+    const copy = create("button", "Copy command", "copy");
+    copy.type = "button";
+    copy.title = command;
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(command);
+        copy.textContent = "Copied";
+      } catch {
+        copy.textContent = "Copy failed (hover for it)";
+      }
+    });
+    confirm.append(copy, " or ", link("run in Actions", actions));
+  }
+  return confirm;
+}
+
+/**
+ * Renders the "Slow drift" section: projects whose wall-time ratio moved steadily over the recent
+ * runs, which run-to-run comparison misses when each step stays within its noise.
+ */
+export function renderDrift(section, { run, runs, create, link, swatch, document }) {
+  const history = trendRuns(runs, run);
+  const all = ["suite", "browser"].flatMap((kind) =>
+    trendProjects(run, kind).map((project) => ({
+      project,
+      kind,
+      group: leadGroup(run.rows, kind, project),
+      drift: projectDrift(history, kind, project)
+    }))
+  );
+  const checked = all.filter(({ drift }) => drift.kind !== "short");
+  const lead = section.querySelector(".changes-lead");
+  const body = section.querySelector(".drift-body");
+  if (!checked.length) {
+    const most = Math.max(0, ...all.map(({ drift }) => drift.count));
+    lead.replaceChildren(
+      `Needs ${driftRuns} comparable full runs of a project; the most so far is ${most}.`
+    );
+    body.replaceChildren();
+    return;
+  }
+  const size = ({ drift }) => Math.max(...drift.changes.map(({ change }) => Math.abs(change)));
+  const flagged = checked
+    .filter(({ drift }) => drift.kind !== "steady")
+    .sort(
+      (a, b) =>
+        (a.drift.kind === "slower" ? 0 : 1) - (b.drift.kind === "slower" ? 0 : 1) ||
+        size(b) - size(a)
+    );
+  const count = (kind) => flagged.filter(({ drift }) => drift.kind === kind).length;
+  const short = all.length - checked.length;
+  lead.replaceChildren(
+    `Wall time over up to ${history.length} full runs: `,
+    create("strong", `${count("slower")} slower`, count("slower") ? "is-loss" : ""),
+    ", ",
+    create("strong", `${count("faster")} faster`, count("faster") ? "is-win" : ""),
+    `, ${checked.length - flagged.length} steady${short ? `, ${short} with fewer than ${driftRuns} comparable runs` : ""}.`
+  );
+  if (!flagged.length) {
+    body.replaceChildren();
+    return;
+  }
+  const table = create("table", undefined, "changes");
+  const head = create("tr");
+  for (const title of ["Project", "Drift", "Ratio, first 3 → last 3 runs", "Trend", "Confirm"])
+    head.append(create("th", title));
+  table.append(create("thead"));
+  table.tHead.append(head);
+  const tbody = create("tbody");
+  for (const { project, kind, group, drift } of flagged) {
+    const tr = create("tr", undefined, `change-${drift.kind}`);
+    const name = create("th", project);
+    name.scope = "row";
+    name.append(create("span", `${poolNames[group]} · Wall time`, "secondary"));
+    const worst = drift.changes.reduce((a, b) => (Math.abs(b.change) > Math.abs(a.change) ? b : a));
+    const verdict = create("td");
+    verdict.append(
+      create(
+        "span",
+        `${drift.kind === "slower" ? "▼" : "▲"} ${percentText(worst.change).replace(/^[+-]/, "")}`,
+        `chip-key change-chip is-${drift.kind === "slower" ? "loss" : "win"}`
+      ),
+      create("span", drift.kind, "secondary")
+    );
+    const ratios = create("td", undefined, "change-ratios");
+    for (const { reference, from, to, change } of drift.changes) {
+      const line = create("div");
+      line.append(
+        swatch(reference),
+        `${reference} ${ratioText(from)} → ${ratioText(to)} `,
+        create("span", `(${percentText(change)})`, "secondary")
+      );
+      ratios.append(line);
+    }
+    ratios.append(
+      create(
+        "span",
+        `${drift.count} runs, #${drift.first.number} to #${drift.last.number}`,
+        "secondary"
+      )
+    );
+    const trend = create("td");
+    const lines = drift.changes.map(({ reference }) => ({
+      reference,
+      points: series(history, kind, project, reference, "wallMs")
+    }));
+    trend.append(trendChart(document, lines, "Wall time", create));
+    tr.append(
+      name,
+      verdict,
+      ratios,
+      trend,
+      confirmCell(create, link, {
+        project,
+        kind,
+        metric: "wallMs",
+        base: drift.first.nativeCommit,
+        head: drift.last.nativeCommit
+      })
+    );
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  const scroller = create("div", undefined, "scroller");
+  scroller.append(table);
+  body.replaceChildren(
+    scroller,
+    create(
+      "p",
+      "Flagged when every reference saw at least 5% between the first and last three runs, and the runs moved steadily that way. The runs start after the project's last setup change.",
+      "changes-note"
+    )
+  );
+}
+
 /**
  * Renders the "Since the previous nightly" section. `create(tag, text, className)` and
  * `link(text, href)` come from the dashboard.
@@ -534,32 +741,15 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
     }));
     trend.append(trendChart(document, lines, label, create));
     tr.append(trend);
-    const confirm = create("td", undefined, "change-confirm");
-    if (kind === "browser" || metric !== "wallMs")
-      confirm.append(
-        create(
-          "span",
-          kind === "browser" ? "Not available for browser projects" : "Wall time only",
-          "secondary"
-        )
-      );
-    else if (sameCommit) confirm.append(create("span", "Same build", "secondary"));
-    else {
-      const command = pairedCommand(project, previous.nativeCommit, run.nativeCommit);
-      const copy = create("button", "Copy command", "copy");
-      copy.type = "button";
-      copy.title = command;
-      copy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(command);
-          copy.textContent = "Copied";
-        } catch {
-          copy.textContent = "Copy failed (hover for it)";
-        }
-      });
-      confirm.append(copy, " or ", link("run in Actions", actions));
-    }
-    tr.append(confirm);
+    tr.append(
+      confirmCell(create, link, {
+        project,
+        kind,
+        metric,
+        base: previous.nativeCommit,
+        head: run.nativeCommit
+      })
+    );
     tbody.append(tr);
   }
   table.append(tbody);

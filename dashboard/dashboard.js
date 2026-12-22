@@ -1,5 +1,13 @@
 import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
-import { hideTrendTip, renderChanges, series, shortDate, trendChart, trendRuns } from "./trends.js";
+import {
+  hideTrendTip,
+  renderChanges,
+  renderDrift,
+  series,
+  shortDate,
+  trendChart,
+  trendRuns
+} from "./trends.js";
 import { renderExperiments } from "./experiments.js";
 
 const repo = "https://github.com/Dunqing/monitor-native-dom";
@@ -1224,14 +1232,9 @@ export function renderDashboard(root, feed) {
 
   function renderRows() {
     renderScorecard();
-    renderChanges(get("#changes"), {
-      run,
-      runs,
-      create,
-      link,
-      swatch,
-      document: root.ownerDocument
-    });
+    const context = { run, runs, create, link, swatch, document: root.ownerDocument };
+    renderChanges(get("#changes"), context);
+    renderDrift(get("#drift"), context);
     const shown = renderMatrix("suite") + renderMatrix("browser");
     for (const scroller of root.querySelectorAll(".matrix-scroller")) markScroll(scroller);
     // A table already saying it has no figures for the metric needs no second message.

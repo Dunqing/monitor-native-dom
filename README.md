@@ -237,6 +237,11 @@ another CPU, so wall-time ratios also compare across machines, where the least i
 compare only on the same kind of machine. These are leads, not verdicts: confirm a library suite
 with the paired run its row offers, which compares the two native-dom builds on one runner.
 
+**Slow drift** lists projects whose wall-time ratio moved one way over the recent full runs, in
+small steps the comparison above misses or in one that lasted: against every reference, the last
+three runs' median is at least 5% from the first three's, and the runs between tend the same way
+(Mann-Kendall z of 2 or more). It needs six runs since the project's setup last changed.
+
 ### CPU breakdown and flamegraphs
 
 Open a project on the dashboard to see **Where CPU time goes**: one stacked bar per DOM showing how

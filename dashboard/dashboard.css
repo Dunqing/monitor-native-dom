@@ -1166,7 +1166,8 @@ tbody th {
 }
 
 /* Day-to-day change (dashboard/trends.js). */
-#changes {
+#changes,
+#drift {
   margin-top: 2rem;
 }
 .changes-lead {
