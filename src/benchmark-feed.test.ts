@@ -85,6 +85,40 @@ describe("incremental benchmark feed", () => {
     expect(updateFeed(feed, first)).toBe(feed);
   });
 
+  it("keeps the results of projects that a retry of the failed jobs did not run again", () => {
+    const cpuBreakdown = "cpu-breakdown/40/suite-vueuse.json";
+    const first = project("suite-vueuse", "success");
+    first.projects[0]!.cpuBreakdown = cpuBreakdown;
+    const failed = updateFeed(updateFeed(empty, first), project("browser-vueuse", "failure"));
+    const final = (attempt: number) => dashboardRun([], [...matrix], { ...metadata, attempt });
+    const results = (feed: {
+      runs: { projects: { status?: string; cpuBreakdown?: string }[] }[];
+    }) => feed.runs[0]!.projects.map(({ status, cpuBreakdown }) => [status, cpuBreakdown]);
+
+    const retried = updateFeed(
+      updateFeed(failed, final(1)),
+      project("browser-vueuse", "success", 2)
+    );
+    // Until the retry's report, only what it ran counts as finished.
+    expect(results(retried)).toEqual([
+      [undefined, undefined],
+      ["success", undefined]
+    ]);
+    const done = updateFeed(retried, final(2));
+    expect(results(done)).toEqual([
+      ["success", cpuBreakdown],
+      ["success", undefined]
+    ]);
+    expect(done.runs[0].projects[0]).not.toHaveProperty("earlier");
+    // A retry of the summary alone, and a second retry after an unfinished one.
+    expect(results(updateFeed(failed, final(2)))[1]).toEqual(["failure", undefined]);
+    const again = updateFeed(retried, project("browser-vueuse", "failure", 3));
+    expect(results(updateFeed(again, final(3)))).toEqual([
+      ["success", cpuBreakdown],
+      ["failure", undefined]
+    ]);
+  });
+
   it("opens with the latest finished full run and links to the one in progress", async () => {
     const { defaultRun, runNotice } = await import(
       new URL("../dashboard/dashboard.js", import.meta.url).href

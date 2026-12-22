@@ -85,7 +85,7 @@ classifications; add `-f folders=dom/nodes,dom/events` to run some folders. See 
 setup on **Node 26**. The full matrix is scheduled daily at **04:00 Singapore time** (20:00 UTC the
 previous day) against native-dom `main`. GitHub queues scheduled runs, often for hours: in December
 2026 most started three to six hours late. A scheduled run measures nothing when it would only repeat
-the last full run: the same native-dom commit and Node release, every project reported, and no change
+the last full run: the same native-dom commit and Node release, every project succeeded, and no change
 here to a file that affects measurements (`src/benchmark-unchanged.ts`). Its summary says why it ran
 or skipped; a dispatched run or a re-run always measures. The dashboard shows when its results last changed, in the
 reader's time zone.

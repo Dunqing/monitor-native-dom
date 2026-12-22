@@ -6,12 +6,39 @@ const projectKey = ({ kind, name }) => `${kind}-${name}`;
 const rowProject = ({ group, project }) =>
   `${group === "browser" ? "browser" : "suite"}-${project}`;
 
+const samePlan = (previous, run) =>
+  previous.nativeCommit === run.nativeCommit &&
+  previous.full === run.full &&
+  previous.projects.map(projectKey).join() === run.projects.map(projectKey).join();
+
+/** What a project's own job published: its result and links, which the final report lacks. */
+const jobResult = ({ status, profiles, cpuBreakdown }) => ({
+  status,
+  ...(profiles ? { profiles } : {}),
+  ...(cpuBreakdown ? { cpuBreakdown } : {})
+});
+
+/**
+ * "Re-run failed jobs" starts a new attempt that runs only some projects, yet its final report
+ * covers them all. Keep the other projects' job results aside, as `earlier`, for that report.
+ */
+function carryAttempt(previous, run) {
+  if (!samePlan(previous, run)) return run;
+  const before = new Map(previous.projects.map((project) => [projectKey(project), project]));
+  return {
+    ...run,
+    projects: run.projects.map((project) => {
+      if (project.status) return project;
+      const old = before.get(projectKey(project));
+      const earlier = old.status ? jobResult(old) : old.earlier;
+      if (!earlier) return project;
+      return run.inProgress ? { ...project, earlier } : { ...project, ...earlier };
+    })
+  };
+}
+
 function mergeAttempt(previous, run) {
-  if (
-    previous.nativeCommit !== run.nativeCommit ||
-    previous.full !== run.full ||
-    previous.projects.map(projectKey).join() !== run.projects.map(projectKey).join()
-  ) {
+  if (!samePlan(previous, run)) {
     throw new Error("Cannot merge benchmark reports with different plans");
   }
   const before = new Map(previous.projects.map((project) => [projectKey(project), project]));
@@ -20,13 +47,8 @@ function mergeAttempt(previous, run) {
     return {
       ...run,
       projects: run.projects.map((project) => {
-        const { status, profiles, cpuBreakdown } = before.get(projectKey(project));
-        return {
-          ...project,
-          status,
-          ...(profiles ? { profiles } : {}),
-          ...(cpuBreakdown ? { cpuBreakdown } : {})
-        };
+        const old = before.get(projectKey(project));
+        return { ...project, ...jobResult(old.status ? old : (old.earlier ?? old)) };
       })
     };
   }
@@ -55,7 +77,7 @@ export function updateFeed(feed, run) {
     if (!previous.inProgress) return feed;
     run = mergeAttempt(previous, run);
     if (run === previous) return feed;
-  }
+  } else if (previous) run = carryAttempt(previous, run);
   const sorted = [...feed.runs.filter(({ id }) => id !== run.id), run].sort(
     (a, b) => b.number - a.number
   );

@@ -45,7 +45,10 @@ function place(tip) {
   tip.style.top = `${y + scrollY}px`;
 }
 
-const openTip = (document) => document.querySelector(".tip:popover-open");
+/** The open popover. Browsers without popovers also reject the selector, so don't ask them. */
+const openTip = (document) =>
+  document.defaultView.HTMLElement.prototype.showPopover &&
+  document.querySelector(".tip:popover-open");
 
 /** Places each popover as it opens and when the window's width changes, the page's own included. */
 export function placeInfo(document) {

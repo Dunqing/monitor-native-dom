@@ -570,8 +570,8 @@ export function runText(lines, index) {
     const name = referenceLabel(reference);
     if (!ratio) return `no comparable ${name} result`;
     const size = Math.max(ratio, 1 / ratio).toFixed(2);
-    const place = tie || size === "1.00" ? "even" : ratio > 1 ? "ahead" : "behind";
-    return `native-dom ${size}× ${place}${place === "even" ? " with" : " of"} ${name}`;
+    const place = tie || size === "1.00" ? "even with" : ratio > 1 ? "ahead of" : "behind";
+    return `native-dom ${size}× ${place} ${name}`;
   });
   const reasons = new Set(lines.map(({ points }) => points[index].reason).filter(Boolean));
   const date = run.publishedAt ? `, ${shortDate.format(new Date(run.publishedAt))}` : "";

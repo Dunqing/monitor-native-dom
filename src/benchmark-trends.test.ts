@@ -350,3 +350,12 @@ describe("day-to-day change", () => {
     expect(points.at(-1).ratio).toBeCloseTo(200 / 100);
   });
 });
+
+it("reads a trend point as ahead of, behind or even with the other DOM", async () => {
+  const { runText } = await import(new URL("../dashboard/trends.js", import.meta.url).href);
+  const text = (ratio: number, tie = false) =>
+    runText([{ reference: "jsdom", points: [{ run: { number: 7 }, ratio, tie }] }], 0);
+  expect(text(2)).toBe("Run #7: native-dom 2.00× ahead of jsdom");
+  expect(text(0.5)).toBe("Run #7: native-dom 2.00× behind jsdom");
+  expect(text(1.02, true)).toBe("Run #7: native-dom 1.02× even with jsdom");
+});

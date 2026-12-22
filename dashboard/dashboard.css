@@ -23,7 +23,7 @@
     15px/1.5 system-ui,
     sans-serif;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --surface: #191a1d;
     --subtle: #222428;
@@ -168,6 +168,10 @@ h1 {
 }
 .schedule {
   gap: 5px;
+}
+/* Takes its place from the start, so the page does not move when the date arrives. */
+.schedule:not(.is-known) {
+  visibility: hidden;
 }
 .schedule svg {
   margin-right: 3px;
@@ -505,12 +509,21 @@ tbody th {
   }
 }
 @media (forced-colors: active) {
-  .swatch {
+  /* Colours that carry meaning: which DOM, and which way. */
+  .swatch,
+  .tile-bar,
+  .part,
+  .detail-bar,
+  .cpu-part,
+  .cpu-key,
+  .trend-tip-key {
     forced-color-adjust: none;
-    background: CanvasText;
   }
   .metrics input:checked + span {
+    forced-color-adjust: none;
     border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
   }
 }
 /* One-page overview: scorecard and comparison matrices. */
@@ -530,7 +543,7 @@ tbody th {
   --on-win-5: #fff;
   --on-loss-4: #17191c;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --win-1: #1a2b1c;
     --win-2: #1e3d22;
@@ -1138,7 +1151,7 @@ tbody th {
   --cat-6: #d3d7dc;
   --cat-7: #e6e8eb;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --cat-3: #6f62ad;
     --cat-4: #8a7a55;
@@ -1735,5 +1748,60 @@ h3 + .info {
   #left-out,
   .section-head .changes-lead {
     flex-basis: 100%;
+  }
+}
+/* Without popovers the buttons do nothing; "How to read" still explains the page. */
+@supports not selector(:popover-open) {
+  .info,
+  .tip {
+    display: none;
+  }
+}
+/* 400% zoom, and the smallest phones. */
+@media (max-width: 350px) {
+  .mast-inner {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: 8px;
+  }
+  .mast nav {
+    margin-left: 0;
+  }
+}
+@media print {
+  :root {
+    color-scheme: light;
+  }
+  .scroller {
+    overflow: visible;
+  }
+  .scroller table {
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+  }
+  .matrix.matrix {
+    min-width: 0;
+    table-layout: fixed;
+  }
+  .matrix .col-name {
+    width: 170px;
+  }
+  .matrix .col-trend {
+    width: 0;
+  }
+  .details td > * {
+    max-width: none;
+  }
+  /* Browsers leave backgrounds out by default, and the colours carry meaning. */
+  #results {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .sections,
+  .info,
+  .matrix .trend,
+  .matrix .trend-head {
+    display: none;
   }
 }

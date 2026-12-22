@@ -802,6 +802,7 @@ export function renderDashboard(root, feed) {
     const time = create("time", `${shortDate.format(updated)} ${zoneName(updated)}`.trim());
     time.dateTime = updated.toISOString();
     get("#updated").replaceChildren("Updated ", time);
+    get(".schedule").classList.add("is-known");
     get("#updated").title = "Every time on this page is in your time zone";
     renderNotice();
     if (drawnFrom() !== drawn) renderRun();
