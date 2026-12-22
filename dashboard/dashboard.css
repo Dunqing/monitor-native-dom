@@ -1272,7 +1272,7 @@ table.changes td .change-chip + .secondary {
 .trend-chart {
   width: fit-content;
   padding: 6px 10px;
-  cursor: default;
+  cursor: pointer;
 }
 .trend-tip {
   position: fixed;
@@ -1287,6 +1287,17 @@ table.changes td .change-chip + .secondary {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+/* After a tap the tooltip stays open, so its link can be tapped. */
+.trend-tip.is-touch {
+  pointer-events: auto;
+}
+.trend-tip.is-touch .trend-tip-hint {
+  display: none;
+}
+.trend-tip.is-touch a {
+  display: inline-block;
+  padding: 6px 0;
 }
 .trend-tip-head {
   font-weight: 620;

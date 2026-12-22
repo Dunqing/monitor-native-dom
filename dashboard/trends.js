@@ -354,13 +354,36 @@ export function hideTrendTip() {
   closeTip = undefined;
 }
 
+/** GitHub's comparison of two native-dom commits. */
+const compareUrl = (base, head) =>
+  `${nativeRepo}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`;
+
+/**
+ * The native-dom changes behind one run of a trend: since the last run before it with a value, or
+ * the run's own commit when there is none or it measured the same build.
+ */
+export function runCommits(lines, index) {
+  const [{ points }] = lines;
+  const head = points[index].run.nativeCommit;
+  let before = index - 1;
+  while (before >= 0 && !lines.some((line) => line.points[before].ratio)) before--;
+  const base = points[before]?.run.nativeCommit;
+  const short = head.slice(0, 7);
+  return base && base !== head
+    ? { text: `${base.slice(0, 7)} → ${short}`, href: compareUrl(base, head) }
+    : {
+        text: `${short}${base ? " (same build)" : ""}`,
+        href: `${nativeRepo}/commit/${encodeURIComponent(head)}`
+      };
+}
+
 /** One run's values, as the tooltip shows them. */
 function tipContent(create, lines, label, index) {
   const { run } = lines[0].points[index];
   const date = run.publishedAt ? ` · ${shortDate.format(new Date(run.publishedAt))}` : "";
   const nodes = [
     create("div", `Run #${run.number}${date}`, "trend-tip-head"),
-    create("div", `${label} · native-dom ${run.nativeCommit.slice(0, 7)}`, "trend-tip-note")
+    create("div", label, "trend-tip-note")
   ];
   for (const { reference, points } of lines) {
     const { ratio } = points[index];
@@ -375,12 +398,20 @@ function tipContent(create, lines, label, index) {
   const reasons = new Set(lines.map(({ points }) => points[index].reason).filter(Boolean));
   for (const reason of reasons)
     nodes.push(create("div", `Since the last result: ${reason}`, "trend-tip-note"));
+  const { text, href } = runCommits(lines, index);
+  const commits = create("div", "native-dom ", "trend-tip-note");
+  const anchor = Object.assign(create("a", text), { href, target: "_blank", rel: "noopener" });
+  // The tooltip is hidden from assistive technology; the chart opens the same page on Enter.
+  anchor.tabIndex = -1;
+  commits.append(anchor, create("span", " · click to open", "trend-tip-hint"));
+  nodes.push(commits);
   return nodes;
 }
 
 /**
- * A sparkline whose tooltip shows the run nearest the pointer. With keyboard focus, the arrow
- * keys, Home and End step through the runs.
+ * A sparkline whose tooltip shows the run nearest the pointer; a click opens that run's commits
+ * on GitHub. With keyboard focus, the arrow keys, Home and End step through the runs and Enter
+ * opens. A tap only shows the tooltip, whose link can then be tapped.
  */
 export function trendChart(document, lines, label, create) {
   const chart = create("div", undefined, "trend-chart");
@@ -390,14 +421,24 @@ export function trendChart(document, lines, label, create) {
   chart.setAttribute("aria-label", sparkTitle(lines, label));
   if (!lines.some(({ points }) => points.some(({ ratio }) => ratio))) return chart;
   chart.tabIndex = 0;
+  chart.setAttribute(
+    "aria-description",
+    "Arrow keys step through the runs; Enter opens the run's native-dom commits on GitHub."
+  );
   const view = document.defaultView;
   let shown;
+  let touch = false;
+  const open = () => {
+    if (shown !== undefined) view.open(runCommits(lines, shown).href, "_blank", "noopener");
+  };
   const show = (index) => {
     if (index === shown) return;
     hideTrendTip();
     shown = index;
     mark(index);
-    const tip = create("div", undefined, "trend-tip");
+    const tip = create("div", undefined, `trend-tip${touch ? " is-touch" : ""}`);
+    // Keep the focus on the chart: losing it would close the tooltip before its link is followed.
+    tip.addEventListener("mousedown", (event) => event.preventDefault());
     tip.setAttribute("aria-hidden", "true");
     tip.append(...tipContent(create, lines, label, index));
     document.body.append(tip);
@@ -409,7 +450,7 @@ export function trendChart(document, lines, label, create) {
     tip.style.left = `${Math.max(8, Math.min(right, cursor.left - width / 2))}px`;
     tip.style.top = `${box.top - height - 8 >= 8 ? box.top - height - 8 : box.bottom + 8}px`;
     const outside = (event) => {
-      if (!chart.contains(event.target)) hideTrendTip();
+      if (!chart.contains(event.target) && !tip.contains(event.target)) hideTrendTip();
     };
     // The tooltip is fixed in the window, so scrolling would leave it behind.
     view.addEventListener("scroll", hideTrendTip, true);
@@ -423,6 +464,10 @@ export function trendChart(document, lines, label, create) {
     };
   };
   const point = (event) => {
+    const wasTouch = touch;
+    touch = event.pointerType === "touch";
+    // Another kind of pointer needs the tooltip's other form.
+    if (touch !== wasTouch) hideTrendTip();
     const { left, width } = svg.getBoundingClientRect();
     show(indexAt((event.clientX - left) / width));
   };
@@ -432,6 +477,9 @@ export function trendChart(document, lines, label, create) {
   chart.addEventListener("pointerleave", (event) => {
     if (event.pointerType !== "touch") hideTrendTip();
   });
+  chart.addEventListener("click", () => {
+    if (!touch) open();
+  });
   chart.addEventListener("focus", () => {
     if (chart.matches(":focus-visible")) show(count - 1);
   });
@@ -440,6 +488,7 @@ export function trendChart(document, lines, label, create) {
     const from = shown ?? count - 1;
     const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: count - 1 }[event.key];
     if (event.key === "Escape") hideTrendTip();
+    if (event.key === "Enter") open();
     if (to === undefined) return;
     event.preventDefault();
     show(Math.min(count - 1, Math.max(0, to)));
@@ -641,7 +690,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
         "native-dom ",
         link(
           `${previous.nativeCommit.slice(0, 7)} → ${run.nativeCommit.slice(0, 7)}`,
-          `${nativeRepo}/compare/${encodeURIComponent(previous.nativeCommit)}...${encodeURIComponent(run.nativeCommit)}`
+          compareUrl(previous.nativeCommit, run.nativeCommit)
         )
       ];
   const lead = [

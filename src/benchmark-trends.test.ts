@@ -11,6 +11,7 @@ const {
   sparkline,
   trendChart,
   hideTrendTip,
+  runCommits,
   trendRuns,
   incomparable,
   pairedCommand
@@ -244,13 +245,28 @@ describe("day-to-day change", () => {
       expect(tips.length).toBeLessThanOrEqual(1);
       return tips[0]?.textContent;
     };
-    expect(press("Home")).toMatch(/Run #1.*2\.00×vs jsdom$/);
+    expect(press("Home")).toMatch(/Run #1.*2\.00×vs jsdom/);
     expect(press("ArrowRight")).toMatch(/Run #2.*no comparable jsdom result/);
     expect(press("End")).toMatch(/Run #3.*2\.50×.*setup changed/);
     expect(press("ArrowRight")).toMatch(/Run #3/);
+    // Enter opens the shown run's commits, since run 1: run 2 had no result.
+    const opened: string[] = [];
+    window.open = ((href: string) => void opened.push(href)) as never;
+    press("Enter");
+    expect(opened).toEqual(["https://github.com/Dunqing/native-dom/compare/c1...c3"]);
+    expect(document.querySelector(".trend-tip a")!.getAttribute("href")).toBe(opened[0]);
     hideTrendTip();
     expect(document.querySelector(".trend-tip")).toBeNull();
     expect(chart.querySelector(".spark-cursor")).toBeNull();
+  });
+
+  it("links a run without an earlier result, or of the same build, to its commit", () => {
+    const point = (nativeCommit: string) => ({ run: { nativeCommit }, ratio: 2 });
+    const lines = [{ reference: "jsdom", points: [point("a"), point("a"), point("b")] }];
+    const repo = "https://github.com/Dunqing/native-dom";
+    expect(runCommits(lines, 0)).toEqual({ text: "a", href: `${repo}/commit/a` });
+    expect(runCommits(lines, 1)).toEqual({ text: "a (same build)", href: `${repo}/commit/a` });
+    expect(runCommits(lines, 2)).toEqual({ text: "a → b", href: `${repo}/compare/a...b` });
   });
 
   it("builds the paired-run command for the two builds", () => {
