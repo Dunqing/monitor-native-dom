@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { BenchmarkPlan } from "./benchmark.js";
 import type { MatrixEntry } from "./ci-matrix.js";
 import {
   comparisonGroups,
@@ -10,6 +12,7 @@ import {
   type EntrySummary,
   type Measure
 } from "./benchmark-summary.js";
+import { projectRoot } from "./realworld-native-dom.js";
 
 export { controlNoise };
 
@@ -96,6 +99,40 @@ type DashboardEntry = Pick<MatrixEntry, "kind" | "name" | "id"> & { setupKey?: s
 const projectStatuses = ["success", "failure", "cancelled", "skipped"] as const;
 type ProjectStatus = (typeof projectStatuses)[number];
 
+// What `plan.environment` hashes besides the machine: the harness's own versions and code.
+let harness: string | undefined;
+const harnessKey = () =>
+  (harness ??= createHash("sha256")
+    .update(readFileSync(join(projectRoot, "pnpm-lock.yaml")))
+    .update(readFileSync(join(projectRoot, "src", "benchmark.ts")))
+    .digest("hex"));
+
+/**
+ * A plan without the machine it ran on (CPU, memory, runner image), but with everything else that
+ * sets a measurement up. Undefined when the plan doesn't name its Node release or its machine.
+ */
+function setupWithoutMachine(plan: BenchmarkPlan) {
+  const {
+    environment: _environment,
+    partEnvironments: _partEnvironments,
+    machine,
+    partMachines,
+    nodeVersion,
+    partNodeVersions,
+    ...rest
+  } = plan;
+  const machines = partMachines ?? (machine ? [machine] : []);
+  const nodes = partNodeVersions ?? (nodeVersion ? [nodeVersion] : []);
+  if (!machines.length || !nodes.length) return;
+  return {
+    ...rest,
+    sides: plan.sides.map(({ side, dom }) => ({ side, dom })),
+    nodes: [...new Set(nodes)].sort(),
+    cores: [...new Set(machines.map(({ cores }) => cores))].sort((a, b) => a - b),
+    harness: harnessKey()
+  };
+}
+
 export function dashboardRun(
   entries: EntrySummary[],
   matrix: DashboardEntry[],
@@ -135,6 +172,24 @@ export function dashboardRun(
       } = comparison;
       const plan = entry.plan;
       const setup = setupKeys.get(`${entry.kind}-${entry.name}`);
+      const keyOf = (planned: object) =>
+        createHash("sha256")
+          .update(
+            JSON.stringify([
+              entry.kind,
+              entry.name,
+              setup,
+              planned,
+              group,
+              pool,
+              ref,
+              native?.checkout,
+              native?.workload,
+              other?.workload
+            ])
+          )
+          .digest("hex");
+      const portable = plan && setupWithoutMachine(plan);
       const history =
         !reasons.length &&
         control &&
@@ -144,22 +199,12 @@ export function dashboardRun(
         native.workload &&
         other?.workload
           ? {
-              key: createHash("sha256")
-                .update(
-                  JSON.stringify([
-                    entry.kind,
-                    entry.name,
-                    setup,
-                    { ...plan, sides: plan.sides.map(({ side, dom }) => ({ side, dom })) },
-                    group,
-                    pool,
-                    ref,
-                    native.checkout,
-                    native.workload,
-                    other.workload
-                  ])
-                )
-                .digest("hex"),
+              // Raw times compare only on the same kind of machine; ratios also across machines.
+              key: keyOf({
+                ...plan,
+                sides: plan.sides.map(({ side, dom }) => ({ side, dom }))
+              }),
+              ...(portable ? { ratioKey: keyOf(portable).slice(0, 16) } : {}),
               wallMs: controlNoise(native.timedSamples?.wall, control.timedSamples?.wall),
               peakPssMB: controlNoise(native.timedSamples?.memory, control.timedSamples?.memory)
             }

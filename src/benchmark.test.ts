@@ -669,6 +669,41 @@ describe("benchmark-summary", () => {
     expect(light.reasons).toEqual([]);
   });
 
+  it("keeps the ratio key across machines, but not across Node releases", () => {
+    const { dir, path } = fixture();
+    const planFile = path("plan");
+    const plan = JSON.parse(readFileSync(planFile, "utf8"));
+    const matrix = [
+      {
+        id: "suite-tanstack-react-query",
+        name: "tanstack-react-query",
+        kind: "suite" as const,
+        setupKey: "pin"
+      }
+    ];
+    const meta = {
+      id: 1,
+      number: 1,
+      attempt: 1,
+      full: false,
+      nativeCommit: "build",
+      publishedAt: "2026-12-15T00:00:00Z"
+    };
+    const history = (cpu: string, nodeVersion: string) => {
+      const machine = { cpu, cores: 4, memoryGB: 16 };
+      const environment = `${cpu} ${nodeVersion}`;
+      writeFileSync(planFile, JSON.stringify({ ...plan, environment, nodeVersion, machine }));
+      return dashboardRun(summarize(dir), matrix, meta).rows.find(({ group }) => group === "main")!
+        .history!;
+    };
+    const epyc = history("EPYC", "v26.15.0");
+    const xeon = history("Xeon", "v26.15.0");
+    expect(epyc.ratioKey).toMatch(/^[0-9a-f]{16}$/);
+    expect(xeon.ratioKey).toBe(epyc.ratioKey);
+    expect(xeon.key).not.toBe(epyc.key);
+    expect(history("EPYC", "v26.16.0").ratioKey).not.toBe(epyc.ratioKey);
+  });
+
   it("discards a failed profile without losing the independent wall comparison", () => {
     const { write, row } = fixture();
     write("main", 1, {}, { failed: true });

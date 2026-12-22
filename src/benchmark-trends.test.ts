@@ -21,6 +21,7 @@ const row = (
   other: number,
   {
     key = `k-${reference}`,
+    ratioKey = undefined as string | undefined,
     noise = 0.02,
     version = undefined as string | undefined,
     reasons = [] as string[]
@@ -32,7 +33,7 @@ const row = (
   reference,
   native: { wallMs: native, peakPssMB: 100 },
   other: { wallMs: other, peakPssMB: 100, ...(version ? { domVersion: version } : {}) },
-  history: { key, wallMs: noise, peakPssMB: noise },
+  history: { key, ratioKey, wallMs: noise, peakPssMB: noise },
   reasons
 });
 
@@ -76,6 +77,27 @@ describe("day-to-day change", () => {
     ).toBe("nc");
     const failed = row("happy-dom", 130, 150, { reasons: ["tests failed"] });
     expect(projectChange([before], [failed], "wallMs").kind).toBe("nc");
+  });
+
+  it("compares wall time across machines, from 10% on, but not memory", () => {
+    const on = (machine: string, native: number, noise = 0.02) =>
+      row("jsdom", native, 200, { key: machine, ratioKey: "setup", noise });
+    const before = [on("epyc", 100)];
+    expect(projectChange(before, [on("xeon", 108)], "wallMs").kind).toBe("same");
+    expect(projectChange(before, [on("xeon", 112)], "wallMs").kind).toBe("slower");
+    expect(projectChange(before, [on("xeon", 112, 0.15)], "wallMs").kind).toBe("same");
+    // On the same machine 5% is still enough.
+    expect(projectChange(before, [on("epyc", 108)], "wallMs").kind).toBe("slower");
+    expect(projectChange(before, [on("xeon", 112)], "peakPssMB")).toMatchObject({
+      kind: "nc",
+      changes: [{ reason: "different machine" }]
+    });
+    // Another setup, or a run from before the second key, still doesn't compare.
+    const other = row("jsdom", 112, 200, { key: "xeon", ratioKey: "other" });
+    expect(incomparable(before[0], other, "wallMs")).toBe("setup changed");
+    expect(incomparable(row("jsdom", 100, 200, { key: "epyc" }), on("xeon", 112), "wallMs")).toBe(
+      "setup changed"
+    );
   });
 
   it("compares the selected run with the previous full run", () => {

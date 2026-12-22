@@ -8,7 +8,7 @@
 // machine, so the summed times still compare the sides like for like. The plan must be the same
 // in every part, except for its environment: GitHub runners differ in CPU model, so parts can
 // land on different machines. Such a merge records each part's environment, and its own
-// environment combines them, so its trend starts apart from runs on one kind of machine. A report some part lacks is left out, so the summary marks that side missing.
+// environment combines them, so its raw times compare only with runs on the same machines. A report some part lacks is left out, so the summary marks that side missing.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";

@@ -5,6 +5,12 @@ const actions = "https://github.com/Dunqing/monitor-native-dom/actions/workflows
 const nativeRepo = "https://github.com/Dunqing/native-dom";
 /** Changes smaller than this never count, whatever the noise estimate says. */
 export const floor = Math.log(1.05);
+/**
+ * The same for a wall-time ratio between different machines. In the runs of December 2026, a
+ * different CPU moved it by up to 4.9% in 9 of 10 pairs, and two runs of one native-dom build had
+ * five false alarms at 5% and none at 10%.
+ */
+export const machineFloor = Math.log(1.1);
 export const metrics = [
   ["wallMs", "Wall time"],
   ["peakPssMB", "Peak memory"]
@@ -68,28 +74,40 @@ export function trendRuns(runs, run, limit = 14) {
 
 const noiseOf = (row, metric) => row?.noise?.[metric] ?? row?.history?.[metric];
 
-/** Why two rows of the same project and reference can't be compared across runs, if they can't. */
-export function incomparable(before, after) {
+/** Whether two rows differ at most in the machine they ran on, and do differ in it. */
+const onOtherMachine = (before, after) =>
+  before.history.key !== after.history.key &&
+  Boolean(before.history.ratioKey) &&
+  before.history.ratioKey === after.history.ratioKey;
+
+/**
+ * Why two rows of the same project and reference can't be compared across runs, if they can't.
+ * Only the wall-time ratio compares across machines: the memory ratio moves too much with them.
+ */
+export function incomparable(before, after, metric) {
   if (!before || !after) return "missing";
   if (!before.history?.key || !after.history?.key) return "not comparable";
   const versions = [before.other?.domVersion, after.other?.domVersion];
   if (versions[0] && versions[1] && versions[0] !== versions[1])
     return `${after.reference} ${versions[0]} → ${versions[1]}`;
-  if (before.history.key !== after.history.key) return "setup changed";
+  if (before.history.key === after.history.key) return;
+  if (!onOtherMachine(before, after)) return "setup changed";
+  if (metric !== "wallMs") return "different machine";
 }
 
 /**
  * How native-dom's ratio against one reference moved between two runs: `change` is the log of
  * the ratio's change (negative: native-dom lost ground), `threshold` the larger run's A/A noise,
- * at least 5%.
+ * at least 5%, or 10% between different machines.
  */
 export function referenceChange(before, after, metric) {
-  const reason = incomparable(before, after);
+  const reason = incomparable(before, after, metric);
   const [from, to] = [ratioOf(before, metric), ratioOf(after, metric)];
   if (reason || !from || !to) return { reason: reason ?? "not comparable" };
   const noise = [noiseOf(before, metric), noiseOf(after, metric)].filter(Number.isFinite);
-  const threshold = Math.max(floor, ...noise);
-  return { from, to, change: Math.log(to / from), threshold };
+  const otherMachine = onOtherMachine(before, after);
+  const threshold = Math.max(otherMachine ? machineFloor : floor, ...noise);
+  return { from, to, change: Math.log(to / from), threshold, otherMachine };
 }
 
 /**
@@ -164,7 +182,7 @@ export function series(runsNewestFirst, kind, project, reference, metric) {
       points.push({ run, gap: true });
       continue;
     }
-    points.push({ run, ratio, reason: previous && incomparable(previous, row) });
+    points.push({ run, ratio, reason: previous && incomparable(previous, row, metric) });
     previous = row;
   }
   return points;
@@ -447,7 +465,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       create(
         "p",
         count("nc") === all.length
-          ? "Nothing to compare: the previous run measured differently (other sides, rounds, runner CPU or project revision), so its numbers would not line up."
+          ? "Nothing to compare: the previous run measured differently (other sides, rounds, Node release, harness or project revision), so its numbers would not line up."
           : "No project moved beyond its noise.",
         "changes-empty"
       )
@@ -489,7 +507,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       ),
       create("span", changeWords[metric][result.kind], "secondary")
     );
-    verdict.title = `Largest move in the ${label.toLowerCase()} ratio. Every comparable reference moved the same way, beyond noise and at least 5%.`;
+    verdict.title = `Largest move in the ${label.toLowerCase()} ratio. Every comparable reference moved the same way, beyond noise and at least 5% (10% between different machines).`;
     tr.append(verdict);
     const ratios = create("td", undefined, "change-ratios");
     for (const entry of result.changes) {
@@ -501,7 +519,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
         line.append(
           create(
             "span",
-            `(${percentText(entry.change)}, noise ±${percentText(entry.threshold).slice(1)})`,
+            `(${percentText(entry.change)}, threshold ±${percentText(entry.threshold).slice(1)}${entry.otherMachine ? ", different machine" : ""})`,
             "secondary"
           )
         );
@@ -551,7 +569,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
     scroller,
     create(
       "p",
-      "Flagged only when every comparable reference moved the same way, beyond A/A noise and at least 5%. Confirm with a paired run: both native-dom builds on one machine, on the project pool.",
+      "Flagged only when every comparable reference moved the same way, beyond A/A noise and at least 5% (10% when the runs had different machines). Confirm with a paired run: both native-dom builds on one machine, on the project pool.",
       "changes-note"
     )
   );

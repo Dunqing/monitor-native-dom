@@ -102,11 +102,10 @@ The largest suites run whole, split into parts: n8n in 12, Directus, Element Web
 in 2 (`shards` in `benchmarks/benchmark-plan.json`). Each part is a job that measures
 its share of the test files on every side, so each comparison stays on one machine; a merge job
 then combines the parts, summing wall times and test counts and keeping the largest part's peak
-memory, and publishes the project as one row. Directus, Element Web and Mattermost run three
-rounds and a warmup; n8n's parts are short enough for five. Parts can land on runners with
-different CPUs: the merge then records each part's machine, and the project's trend starts apart
-from runs on one kind of machine. Split suites skip the CPU profiling passes, and paired runs don't
-take them.
+memory, and publishes the project as one row. Directus, Element Web and Mattermost run three rounds
+and a warmup; n8n's parts are short enough for five. Parts can land on runners with different CPUs:
+the merge then records each part's machine, and the project compares with other runs as one on a
+different machine. Split suites skip the CPU profiling passes, and paired runs don't take them.
 
 Each job records its machine (CPU model, core count, memory and runner image) in its plan, prints
 it in the job log and shows it in the project's details on the dashboard. GitHub's runners don't
@@ -233,9 +232,10 @@ draws that ratio, for the metric shown, over the last 14 full runs. The line pas
 no comparable result, and over changes of setup or reference version. Hover a run for its ratios, or
 focus the chart and use the arrow keys; the tooltip names any such change.
 **Since the previous run** lists projects whose ratio moved, against every comparable reference in
-the same direction, by more than either run's A/A noise and at least 5%. These are leads, not
-verdicts: confirm a library suite with the paired run its row offers, which compares the two
-native-dom builds on one runner.
+the same direction, by more than either run's A/A noise and at least 5%. GitHub often assigns
+another CPU, so wall-time ratios also compare across machines, where the least is 10%; memory ratios
+compare only on the same kind of machine. These are leads, not verdicts: confirm a library suite
+with the paired run its row offers, which compares the two native-dom builds on one runner.
 
 ### CPU breakdown and flamegraphs
 
