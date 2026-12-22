@@ -191,6 +191,32 @@ it("summarizes what every side left out, and shared reference versions", async (
   expect(sharedVersion([versioned("29.1.1"), versioned("29.0.0")], "jsdom")).toBeUndefined();
 });
 
+it("counts the tests native-dom fails once per project, against the tests that ran", async () => {
+  const { leftOut, leftOutText } = await import(
+    new URL("../dashboard/dashboard.js", import.meta.url).href
+  );
+  const nuxt = {
+    ...pair("nuxt-ui", "happy-dom", { passed: 700 }, { passed: 740 }),
+    excluded: { nativeDom: 250, byDom: { "happy-dom": 40, "native-dom,happy-dom": 10 } }
+  };
+  const vueuse = {
+    ...pair("vueuse", "jsdom", { passed: 1000 }, { passed: 1000 }),
+    excluded: { nativeDom: 5, byDom: {} }
+  };
+  const browser = { ...vueuse, group: "browser", excluded: undefined };
+  const result = leftOut([nuxt, { ...nuxt, group: "realm" }, vueuse, browser]);
+  expect(result).toMatchObject({ skipped: 265, ran: 2740 });
+  expect(result.projects).toMatchObject([
+    { project: "nuxt-ui", kind: "suite", skipped: 260, ran: 740, share: 0.26, large: true },
+    { project: "vueuse", kind: "suite", skipped: 5, large: false },
+    { project: "vueuse", kind: "browser", skipped: 0, large: false }
+  ]);
+  expect(leftOutText(result)).toBe(
+    "Every DOM skips the 265 tests native-dom fails; about 2,740 ran. Largest shares skipped: nuxt-ui 26%."
+  );
+  expect(leftOutText(leftOut([]))).toBe("");
+});
+
 it("links a project's CPU profiles only from its own run's downloads", async () => {
   const { profilesLink } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
   const url = "https://github.com/Dunqing/monitor-native-dom/actions/runs/42/artifacts/7";
@@ -219,7 +245,9 @@ it("leads with the project pool, then realmPool end-to-end, then the isolation-o
     "Project pool · wall time",
     "Project pool · peak memory",
     "Project pool · DOM + setup",
-    "realmPool vs project pool · wall time (end-to-end)"
+    "realmPool vs project pool · wall time (end-to-end)",
+    "realmPool vs project pool · peak memory (end-to-end)",
+    "realmPool vs project pool · DOM + setup (end-to-end)"
   ]);
   const matched = { ...rows[0], group: "realm-matched", pool: "realmPool" };
   expect(titles(matrixGroups([...rows, e2e, matched], "suite"))).toEqual([
@@ -227,6 +255,8 @@ it("leads with the project pool, then realmPool end-to-end, then the isolation-o
     "Project pool · peak memory",
     "Project pool · DOM + setup",
     "realmPool vs project pool · wall time (end-to-end)",
+    "realmPool vs project pool · peak memory (end-to-end)",
+    "realmPool vs project pool · DOM + setup (end-to-end)",
     "realmPool vs isolation off · wall time (cost of isolation)",
     "realmPool vs isolation off · peak memory (cost of isolation)"
   ]);
@@ -250,7 +280,8 @@ it("shows one metric at a time, chosen by ?metric= in the URL", async () => {
     "realmPool vs project pool · wall time"
   ]);
   expect(titles(matrixGroups([...rows, e2e], "suite", "peakPssMB"))).toEqual([
-    "Project pool · peak memory"
+    "Project pool · peak memory",
+    "realmPool vs project pool · peak memory"
   ]);
   expect(titles(matrixGroups(rows, "browser", "ownCostMs"))).toEqual([]);
   const page = "https://example.test/?run=3";

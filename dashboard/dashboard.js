@@ -288,6 +288,51 @@ export function excludedText(excluded) {
   };
 }
 
+/** A project whose left-out share reaches this gets a note in its row. */
+const largeShare = 0.05;
+
+/**
+ * The tests native-dom fails, which every DOM skips so that all run the same ones, against the
+ * tests that ran: in total and per project. Each project counts once, however many rows it has.
+ */
+export function leftOut(rows) {
+  const projects = new Map();
+  for (const { group, project, excluded, native, other } of rows) {
+    const kind = group === "browser" ? "browser" : "suite";
+    const key = `${kind}:${project}`;
+    const entry = projects.get(key) ?? { project, kind, skipped: 0, ran: 0 };
+    projects.set(key, entry);
+    const own = Object.entries(excluded?.byDom ?? {}).filter(([doms]) =>
+      doms.split(",").includes("native-dom")
+    );
+    const counts = [excluded?.nativeDom, ...own.map(([, count]) => count)];
+    const skipped = counts.filter(positive).reduce((sum, count) => sum + count, 0);
+    entry.skipped = Math.max(entry.skipped, skipped);
+    // A failed side has fewer passes, so the fullest one says how many ran.
+    entry.ran = Math.max(entry.ran, ...[native?.passed, other?.passed].filter(positive));
+  }
+  const list = [...projects.values()].map((entry) => {
+    const share = entry.ran ? entry.skipped / (entry.skipped + entry.ran) : 0;
+    return { ...entry, share, large: share >= largeShare };
+  });
+  const total = (key) => list.reduce((sum, entry) => sum + entry[key], 0);
+  return { skipped: total("skipped"), ran: total("ran"), projects: list };
+}
+
+const grouped = (number) => number.toLocaleString("en");
+const sharePercent = (share) => `${Math.round(share * 100)}%`;
+
+/** The sentence beside the headline numbers about what they leave out. */
+export function leftOutText({ skipped, ran, projects }) {
+  if (!skipped || !ran) return "";
+  const large = projects
+    .filter((project) => project.large)
+    .sort((a, b) => b.share - a.share)
+    .map(({ project, share }) => `${project} ${sharePercent(share)}`);
+  const about = ran.toLocaleString("en", { maximumSignificantDigits: 4 });
+  return `Every DOM skips the ${grouped(skipped)} tests native-dom fails; about ${about} ran.${large.length ? ` Largest shares skipped: ${large.join(", ")}.` : ""}`;
+}
+
 const profilesPattern =
   /^https:\/\/github\.com\/Dunqing\/monitor-native-dom\/actions\/runs\/(\d+)\/artifacts\/\d+$/;
 
@@ -511,6 +556,8 @@ export function matrixGroups(rows, kind, only) {
     ...group("main", "peakPssMB", "Project pool · peak memory"),
     ...group("main", "ownCostMs", "Project pool · DOM + setup"),
     ...group("realm", "wallMs", "realmPool vs project pool · wall time"),
+    ...group("realm", "peakPssMB", "realmPool vs project pool · peak memory"),
+    ...group("realm", "ownCostMs", "realmPool vs project pool · DOM + setup"),
     ...group("realm-matched", "wallMs", "realmPool vs isolation off · wall time"),
     ...group("realm-matched", "peakPssMB", "realmPool vs isolation off · peak memory"),
     ...group("noisolate", "wallMs", "Isolation off · wall time"),
@@ -914,6 +961,9 @@ export function renderDashboard(root, feed) {
     const summary = summaryText(run.rows);
     get("#summary").textContent = summary;
     get("#summary").hidden = !summary;
+    const skipped = leftOutText(leftOut(run.rows));
+    get("#left-out").replaceChildren(`${skipped} `, link("Why, and what it means", "#reading"));
+    get("#left-out").hidden = !skipped;
   }
   // The diagnostics fold stays as the reader left it across runs.
   let diagnosticsOpen = false;
@@ -961,14 +1011,15 @@ export function renderDashboard(root, feed) {
     for (const group of groups) {
       const entry = group.projects.get(project.project);
       if (!entry) continue;
-      const box = create("div", undefined, "detail");
-      box.append(create("h3", `${group.title}${group.note ? ` · ${group.note}` : ""}`));
       const values = [["native-dom", entry.native]].concat(
         group.references.map((reference) => [reference, entry.pairs[reference]?.other])
       );
-      const max = Math.max(
-        ...values.map(([, measure]) => measure?.[group.metric]).filter(positive)
-      );
+      const measured = values.map(([, measure]) => measure?.[group.metric]).filter(positive);
+      // Large suites skip the CPU profiles, so they have no DOM + setup to show.
+      if (!measured.length) continue;
+      const max = Math.max(...measured);
+      const box = create("div", undefined, "detail");
+      box.append(create("h3", `${group.title}${group.note ? ` · ${group.note}` : ""}`));
       for (const [side, measure] of values) {
         const value = measure?.[group.metric];
         const line = create("div", undefined, "detail-line");
@@ -1079,6 +1130,11 @@ export function renderDashboard(root, feed) {
     section.querySelector(".scroller").hidden = groups.length === 0;
     if (!groups.length) return 0;
 
+    const skips = new Map(
+      leftOut(run.rows)
+        .projects.filter((entry) => entry.kind === kind && entry.large)
+        .map((entry) => [entry.project, entry])
+    );
     const columns = groups.flatMap((group, index) =>
       group.references.map((reference) => ({ group, index, reference }))
     );
@@ -1238,6 +1294,12 @@ export function renderDashboard(root, feed) {
           for (const reason of result.reasons) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
       }
       const meta = create("span", pool, "secondary row-meta");
+      const skip = skips.get(name);
+      if (skip) {
+        const note = create("span", `${sharePercent(skip.share)} skipped`, "row-warn");
+        note.title = `${grouped(skip.skipped)} of ${grouped(skip.skipped + skip.ran)} tests are skipped on every DOM because native-dom fails them`;
+        meta.append(pool ? " · " : "", note);
+      }
       if (reasons.size) {
         const top = [
           ...new Set(
@@ -1248,9 +1310,9 @@ export function renderDashboard(root, feed) {
         ];
         const note = create("span", `⚠ ${shortReason(top[0])}`, "row-warn");
         note.title = [...reasons.keys()].join("\n");
-        meta.append(pool ? " · " : "", note);
+        meta.append(meta.textContent ? " · " : "", note);
       }
-      if (pool || reasons.size) th.append(meta);
+      if (meta.textContent) th.append(meta);
       tr.append(th);
       // A project with nothing comparable in any column gets one line saying why, not a row of
       // "n/c" chips.
@@ -1505,6 +1567,10 @@ export function renderDashboard(root, feed) {
     root.ownerDocument.getElementById(hash)?.scrollIntoView({ block: "center" });
   }
   root.ownerDocument.defaultView?.addEventListener("hashchange", followHash);
+  // Following a link to the section the URL already names changes no hash.
+  root.addEventListener("click", (event) => {
+    if (event.target.closest?.('a[href="#reading"]')) get("#reading").open = true;
+  });
   update(feed);
   followHash();
   return update;

@@ -585,6 +585,11 @@ tbody th {
   font-size: 13px;
   color: var(--muted);
 }
+#left-out {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
 .matrix {
   min-width: 0;
   width: 100%;
@@ -1103,13 +1108,8 @@ tbody th {
     border: 1px solid CanvasText;
   }
 }
-.row-meta {
-  max-width: 11rem;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 .row-warn {
+  white-space: nowrap;
   color: var(--warn-ink);
 }
 

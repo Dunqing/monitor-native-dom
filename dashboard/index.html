@@ -133,6 +133,7 @@
               native-dom wins, ties and loses.
             </p>
           </div>
+          <p id="left-out" hidden></p>
           <div class="score-grid"></div>
         </section>
         <div class="toolbar">
@@ -262,6 +263,18 @@
               Vitest isolation off, so all test files share one environment. That breaks most
               suites, so only a few projects opt in. It shows what realmPool's per-file isolation
               still costs.
+            </li>
+            <li>
+              <strong>Skipped tests:</strong> every DOM skips the same tests, so each comparison
+              runs the same work. The largest group is the tests native-dom fails, so this page says
+              nothing about whether a suite passes on native-dom without changes. Each one is listed
+              with its reason in the
+              <a
+                href="https://github.com/Dunqing/monitor-native-dom/tree/main/benchmarks/realworld-known-failures"
+                >known failures</a
+              >; many expect jsdom's or happy-dom's output where native-dom matches Chromium. Tests
+              that happy-dom or jsdom fail, and a few whole files, are skipped too: open a project
+              for its counts. The share beside a project's name appears from 5%.
             </li>
             <li>
               <strong>Cells</strong> are the reference's value ÷ native-dom's: above 1× favors

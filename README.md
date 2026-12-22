@@ -212,7 +212,9 @@ only that reference's rows, and the rest still publish.
 
 Every side skips the same tests, so a row covers only part of a suite. The summary's "Left out on
 every side" table and the feed's `excluded` counts split them into tests native-dom fails, tests a
-reference fails, the benchmark-only skip list, excluded files, and failures that run in place.
+reference fails, the benchmark-only skip list, excluded files, and failures that run in place. The
+dashboard gives the total of the tests native-dom fails above its tiles, counting each project once,
+and marks the projects where they are 5% or more of the suite.
 
 The job's A/A spread (largest |log ratio| between two installs of one build in any round) is the
 noise band for the rows of that pool: `aa` for the project pool, `realm-aa` for `realmPool`. A ratio inside it is a tie (`tie` in the feed, "within A/A
