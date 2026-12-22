@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { updateHistory } from "./benchmark-history.mjs";
 
 const projectKey = ({ kind, name }) => `${kind}-${name}`;
 const rowProject = ({ group, project }) =>
@@ -116,6 +117,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const run = JSON.parse(readFileSync(source, "utf8"));
   const result = run.kind === "experiment" ? updateExperiments(feed, run) : updateFeed(feed, run);
   if (result !== feed) writeFileSync(path, `${JSON.stringify(result)}\n`);
+  // Finished full runs stay in the history after they leave the feed.
+  const historyPath = join(dirname(path), "history.jsonl");
+  const history = existsSync(historyPath) ? readFileSync(historyPath, "utf8") : "";
+  const updated = updateHistory(history, result.runs);
+  if (updated !== history) writeFileSync(historyPath, updated);
   // CPU breakdowns are kept only for the runs the feed still lists.
   const breakdowns = join(dirname(path), "cpu-breakdown");
   if (existsSync(breakdowns)) {

@@ -19,6 +19,7 @@ const unmeasured = [
   /\.md$/,
   /\.test\.ts$/,
   /^scripts\/build-dashboard\.ts$/,
+  /^scripts\/benchmark-(alert|history)\.mjs$/,
   /^void\.config\.ts$/,
   // Paired runs, which are never scheduled.
   /^src\/(realworld-paired|benchmark-experiment)\.ts$/,

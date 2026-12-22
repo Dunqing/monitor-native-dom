@@ -27,9 +27,11 @@ for attempt in {1..10}; do
     mkdir -p "$feed/$(dirname "$breakdown_path")"
     cp "$breakdown" "$feed/$breakdown_path"
   fi
-  # Also prunes the CPU breakdowns of runs the feed no longer lists.
+  # Also adds finished full runs to history.jsonl, and prunes the CPU breakdowns of runs the feed
+  # no longer lists.
   node scripts/update-benchmark-feed.mjs "$feed/results.json" "$source"
   git -C "$feed" add -A results.json
+  if [ -f "$feed/history.jsonl" ]; then git -C "$feed" add history.jsonl; fi
   if [ -d "$feed/cpu-breakdown" ] || git -C "$feed" ls-files --error-unmatch cpu-breakdown >/dev/null 2>&1; then
     git -C "$feed" add -A cpu-breakdown
   fi

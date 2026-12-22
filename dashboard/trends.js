@@ -106,7 +106,7 @@ export function incomparable(before, after, metric) {
  * Whether an `incomparable` reason means the test setup or the reference's version changed, so a
  * trend's level may move for that alone. Another machine is routine and moves it little.
  */
-const isSetupChange = (reason) =>
+export const isSetupChange = (reason) =>
   Boolean(reason) && !["missing", "not comparable", "different machine"].includes(reason);
 
 /**
@@ -162,7 +162,7 @@ export function projectChange(beforeRows, afterRows, metric) {
 }
 
 /** The projects of a run that a trend can follow. */
-function trendProjects(run, kind) {
+export function trendProjects(run, kind) {
   const leads = kind === "browser" ? ["browser", "browser-realm"] : ["main", "realm"];
   return [
     ...new Set(
@@ -288,7 +288,7 @@ export function series(runsNewestFirst, kind, project, reference, metric) {
   return points;
 }
 
-const percentText = (change) => {
+export const percentText = (change) => {
   const value = (Math.exp(change) - 1) * 100;
   return `${value > 0 ? "+" : ""}${value.toFixed(Math.abs(value) < 10 ? 1 : 0)}%`;
 };
@@ -298,7 +298,7 @@ export const evenBand = 1.05;
  * A ratio as the tables show it: "▲ 1.52×" where native-dom is ahead, "▼ 1.31×" where it is
  * behind, "≈" where the run called it a tie.
  */
-const ratioText = (ratio, tie) => {
+export const ratioText = (ratio, tie) => {
   const size = Math.max(ratio, 1 / ratio).toFixed(2);
   return `${tie || size === "1.00" ? "≈" : ratio > 1 ? "▲" : "▼"} ${size}×`;
 };
@@ -400,7 +400,7 @@ export function hideTrendTip() {
 }
 
 /** GitHub's comparison of two native-dom commits. */
-const compareUrl = (base, head) =>
+export const compareUrl = (base, head) =>
   `${nativeRepo}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`;
 
 /**

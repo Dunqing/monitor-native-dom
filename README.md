@@ -252,6 +252,30 @@ small steps the comparison above misses or in one that lasted: against every ref
 three runs' median is at least 5% from the first three's, and the runs between tend the same way
 (Mann-Kendall z of 2 or more). It needs six runs since the project's setup last changed.
 
+### Alerts and history
+
+After each full run, the [Benchmark workflow](.github/workflows/benchmark.yml) keeps one GitHub
+issue up to date (`scripts/benchmark-alert.mjs`). It opens when a project's wall time:
+
+- got slower by the rules above twice in a row, or once by at least twice the threshold;
+- drifted slower;
+- had no usable result twice in a row, or a run measured nothing at all.
+
+Each entry links to the project and the native-dom commits, with the command that confirms it on one
+machine. A new entry on an open issue also gets a comment. The issue closes itself once every
+project is fine for two runs in a row, or no longer compares because its setup changed. Close it
+yourself to accept the current results: what it listed won't be raised again.
+
+The feed keeps the latest 14 full runs. `history.jsonl`, also on `benchmark-data`, keeps a smaller
+record of every finished full run, one per line, since 14 December 2026
+(`scripts/benchmark-history.mjs`). Some early runs are missing, and those before run #32 can't be
+compared across machines. To see what the alert would do now, without changing anything:
+
+```sh
+git fetch origin benchmark-data && git show FETCH_HEAD:history.jsonl > /tmp/history.jsonl
+node scripts/benchmark-alert.mjs /tmp/history.jsonl --dry-run
+```
+
 ### CPU breakdown and flamegraphs
 
 Open a project on the dashboard to see **Where CPU time goes**: one stacked bar per DOM showing how

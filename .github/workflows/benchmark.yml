@@ -323,6 +323,35 @@ jobs:
           gh auth setup-git --hostname github.com
           bash scripts/publish-benchmark-feed.sh "$RUNNER_TEMP/benchmark-summary/dashboard.json" "$RUNNER_TEMP/benchmark-feed"
 
+  # Opens, updates or closes the issue that lists what got slower or stopped reporting. Only a
+  # full run can change it, so others skip it.
+  alert:
+    name: Update the alert issue
+    needs: publish-dashboard
+    if: ${{ !cancelled() && needs.publish-dashboard.result == 'success' && (!inputs.suites || inputs.suites == 'all') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    # Two runs finishing together must not both open an issue.
+    concurrency:
+      group: benchmark-alert
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Update the issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --quiet --depth=1 origin benchmark-data
+          git show FETCH_HEAD:history.jsonl > "$RUNNER_TEMP/history.jsonl"
+          node scripts/benchmark-alert.mjs "$RUNNER_TEMP/history.jsonl"
+
   # A paired run (baseline set) is an experiment: its build against the baseline on one runner.
   # It is published to the feed's experiments list, apart from the runs, so a branch never
   # reaches main's scorecard or trends.
