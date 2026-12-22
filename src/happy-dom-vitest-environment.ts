@@ -4,6 +4,14 @@ import type { Environment } from "vitest/runtime";
 import { populateGlobal } from "vitest/runtime";
 import { copyNodeGlobals } from "./vm-pool-globals.js";
 
+// The runner sets this to "happy-dom" for suites that run their own happy-dom; loading the
+// monitor's here would run a different version from the one the report names.
+if (process.env.NATIVE_DOM_REALWORLD_ENVIRONMENT === "happy-dom") {
+  throw new Error(
+    "This suite runs its own happy-dom (ownHappyDom), but its command loads the harness's happy-dom environment"
+  );
+}
+
 const require = createRequire(import.meta.url);
 const happyDomEntry = pathToFileURL(require.resolve("happy-dom")).href;
 

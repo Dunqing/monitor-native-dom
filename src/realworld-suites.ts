@@ -1260,14 +1260,21 @@ export const suites: Suite[] = [
           "assigns window.document at the top level, which is getter-only in Chromium 159 as in native-dom, so the file fails to load (72 tests)"
       }
     ],
-    // vitestCommands passes the harness's happy-dom environment; Vitest's built-in one loads
-    // the suite's own happy-dom, as ownHappyDom intends.
-    commands: {
-      ...vitestCommands([], ["native-dom"]),
-      "happy-dom": ["pnpm", "exec", "vitest", "run", "--environment", "happy-dom", "--reporter=dot"]
-    }
+    commands: vitestCommands([], ["native-dom", "happy-dom"])
   }
 ];
+
+// Suites that run their own happy-dom name Vitest's built-in environment, which imports the
+// happy-dom the suite's Vitest resolves, the one reports name; the harness's environment would
+// load the monitor's.
+for (const suite of suites) {
+  const command = suite.commands["happy-dom"];
+  if (suite.ownHappyDom && command) {
+    suite.commands["happy-dom"] = command.map((arg) =>
+      arg === happyDomVitestEnvironment ? "happy-dom" : arg
+    );
+  }
+}
 
 // Suites with too many known failures to list here keep them in
 // benchmarks/realworld-known-failures/<suite>.json, grouped by reason.
