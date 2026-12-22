@@ -286,7 +286,178 @@ const projects: BrowserProject[] = [
       }
     ]
   },
-  baseUiSolid
+  baseUiSolid,
+  {
+    name: "trilium-ckeditor5",
+    checkout: "trilium",
+    cwd: "packages/ckeditor5",
+    config: "vitest.package.config.ts",
+    // The package's only project is its Chromium browser project.
+    chromiumArgs: [],
+    // At native-dom 24547c2, each checked against Chromium 159, which passes all 3,337 tests.
+    knownFailures: [
+      {
+        tests: [
+          "TableStickyHeader > keeps the header rows in view and measures them again when they change",
+          "TableTouchSelection > overlay > hides the cells under the stuck header rows, unless the selection includes them",
+          "applyStickyTableHeaders > hides the rows under the header rows behind the content background while they stick",
+          "applyStickyTableHeaders > keeps the header rows at the top of the scrolled area until the table ends",
+          "applyStickyTableHeaders > keeps the header rows of a table that scrolls sideways in view",
+          "applyStickyTableHeaders > leaves the header rows in place while `sticky-table-headers-disabled` is set",
+          "applyStickyTableHeaders > measures the header rows again when the table grows while they stick",
+          "applyStickyTableHeaders > moves the header rows by device pixels where scroll offsets are rounded",
+          "applyStickyTableHeaders > sticks below the scroll padding of the scrolled area"
+        ],
+        reason:
+          "native-dom gap (style/CSS): view-timeline isn't supported (CSS.supports('view-timeline-name: --a') is false), so Trilium's sticky table header styles under @supports (view-timeline-name: ...) never apply: no stick translate, background or borders. (native-dom t842)"
+      },
+      {
+        tests: [
+          "HiddenBlocks while dragging > drags a collapsed section whole with the handle, which stays collapsed",
+          "HiddenBlocks while dragging > drags the section of a heading selected whole, without the handle",
+          "HiddenBlocks while dragging > drops a block below a collapsed heading after its section, which expands",
+          "HiddenBlocks while dragging > drops a collapsed section below a collapsed heading after its section",
+          "MainFormView > with the preview enabled > shares the height of a resized form evenly between its two fields",
+          "getBalloonPositionData > opens the form above the equation only when it does not fit below"
+        ],
+        reason:
+          "native-dom gap (layout): A viewBox-only inline <svg> without width/height takes the available width (or 300px) in shrink-to-fit and flex layout instead of its Chromium size, so CKEditor's drag handle covers the drop point (414x422 vs 96x104) and the math form's icons make it 532px tall instead of 350px. (native-dom t881)"
+      },
+      {
+        tests: [
+          "InlineWidgetCaret > Up and Down > moves down from the start of a widget over its middle line to its end",
+          "InlineWidgetCaret > Up and Down > moves down to the edge between two widgets",
+          "InlineWidgetCaret > Up and Down > moves up from the text after a widget over its middle line to its start",
+          "InlineWidgetCaret > real key presses > enters a wrapped widget on its last line, and leaves it from its first",
+          "InlineWidgetCaret > real key presses > goes on from the edge between two widgets to the line after it",
+          "InlineWidgetCaret > real key presses > moves over the middle line of a widget, and on from the line after it"
+        ],
+        reason:
+          "native-dom gap (layout): Zero-width characters get a full advance in monospace text (CKEditor's inline filler of 7 x U+2060 is 67.22px wide vs 0), so the inline widget starts mid-line and wraps over a different number of lines. (native-dom t881)"
+      },
+      {
+        tests: [
+          "applyTableScroll > fades the edges that a scrolling table continues past",
+          "applyTableScroll > keeps the caption above the table and in view while the table scrolls",
+          "applyTableScroll > scrolls a table wider than the content",
+          "applyTableScroll > sizes tables by the reference width where one is set",
+          "aside styles > sets a scrollable table of the read-only view in the width beside a wrapped aside"
+        ],
+        reason:
+          "native-dom gap (style/CSS): max-width: stretch passes CSS.supports() but is resolved as no limit, so a figure with a 150% or --table-width width stays 900px/1200px wide instead of being capped at the container's width. (native-dom t837)"
+      },
+      {
+        tests: [
+          "CollapsibleHeadingsUI > takes a press right after the text with the plain heading style",
+          "CollapsibleListItems > fills the arrow into a circle while the pointer is on it",
+          "CollapsibleListItems > toggles a to-do list item when its gutter arrow is clicked",
+          "CollapsibleListItems > toggles when the rendered arrow is clicked at its real on-screen position",
+          "isOnHeadingArrow > finds the arrow right after the text with the heading styles without an underline"
+        ],
+        reason:
+          "native-dom gap (layout): ::before and ::after generate no layout boxes, so elementFromPoint at a rendered gutter/heading arrow misses its element and getComputedStyle(el, '::after').left stays 'auto' instead of the used value. (native-dom t842)"
+      },
+      {
+        tests: [
+          "multicolumn layout styles > borders the widget and darkens alternate rows on the dark theme only on mobile",
+          "multicolumn layout styles > keeps its width in a table cell beside long text",
+          "multicolumn layout styles > stacks a nested layout by its own width",
+          "multicolumn layout styles > stacks the columns below 500px, alternating backgrounds only in the editor"
+        ],
+        reason:
+          "native-dom gap (style/CSS): Stylo's Servo build drops the container property and @container, so container queries never match (columns don't stack below 500px, mobile corners stay square) and inline-size containment with contain-intrinsic-inline-size doesn't size the layout in a table cell. (native-dom t837)"
+      },
+      {
+        tests: [
+          "a table whose width depends on its content > scrolls at the width of its content until the content fits",
+          "aside styles > sets a heading, a code block and a table in the width beside a wrapped aside"
+        ],
+        reason:
+          "native-dom gap (layout): width: max-content and width: stretch on a display: table box are ignored and the box is sized shrink-to-fit within the available width (max-content table 400px vs Chromium 2226px; a stretch table 25px wide and centered vs 300px). (found while adding the project, reproduced against Chromium 159)"
+      },
+      {
+        tests: [
+          "ResizableWidgets > shows grips on the edges too on a touch screen",
+          "tables.css > fills the width of the content unless resized, on screen and in print"
+        ],
+        reason:
+          "needs a real browser: The test calls cdp().send() with an Emulation method (setEmulatedMedia or setTouchEmulationEnabled), which native-dom's browser mode documents as needing a real browser and rejects with NeedsBrowserError. (native-dom t837)"
+      },
+      {
+        tests: [
+          "aside styles > floats a wrapped aside at the side, 22em wide unless resized, with a gap to the text"
+        ],
+        reason:
+          "native-dom gap (layout): Line boxes don't shorten beside floats: text after a float starts at x=0 under it instead of beside it (span left 0 vs 163). (native-dom t837)"
+      },
+      {
+        tests: [
+          "aside styles > moves a heading below a wrapped aside that leaves no room for its longest word"
+        ],
+        reason:
+          "native-dom gap (layout): A block formatting context (display: flow-root) whose min-width: min-content doesn't fit beside a float is squeezed into the space beside it instead of being moved below the float. (found while adding the project, reproduced against Chromium 159)"
+      },
+      {
+        tests: ["showAnchor > scrolls the root of a page that has no scrolling element"],
+        reason:
+          "native-dom gap (missing API): document.scrollingElement ignores quirks mode and returns <html>, where Chromium returns null when html and body both clip their overflow (or body otherwise). (native-dom t837)"
+      },
+      {
+        tests: [
+          "dragging text out of the editor (#8280) > moves the text into a text box outside the editor"
+        ],
+        reason:
+          "native-dom gap (events/input): userEvent.dragAndDrop from selected text in a non-draggable element fires no drag events (native-dom's drag.ts drags only draggable elements), so the selection is not dragged and dropped into the text box. (native-dom t842)"
+      },
+      {
+        tests: [
+          "MainFormView > with the preview enabled > grows the math field to fit a tall formula"
+        ],
+        reason:
+          "native-dom gap (layout): min-height: min-content on a flex item is ignored, so the MathLive field doesn't grow to fit a tall formula (60px vs more than 80px). (native-dom t881)"
+      },
+      {
+        tests: [
+          "MathInputView > anchors the tooltips of the toggles to them, out of the scrolling field"
+        ],
+        reason:
+          "native-dom gap (style/CSS): CSS anchor positioning (anchor-name, position-area) isn't supported, so MathLive's tooltip rules under @supports (position-area: top) don't apply (position absolute and positionArea '' vs fixed and top). (native-dom t837)"
+      },
+      {
+        tests: ["MathInputView > lets a theme draw the menu headings"],
+        reason:
+          "native-dom gap (style/CSS): The resolved border-* shorthand leaves out a none style ('0px rgb(33, 33, 33)' vs Chromium '0px none rgb(33, 33, 33)'); fixed on wip/perf-2-t892 but not landed. (native-dom t881)"
+      },
+      {
+        tests: [
+          "TableTouchSelection > dragging > selects up to the cells at the edge when the handle leaves the table"
+        ],
+        reason:
+          "native-dom gap (layout): Collapsed table borders are approximated: edge cells end a whole border inside the table instead of half (td right 199 vs 199.5 in a 200px table), so elementsFromPoint 1px inside the table's bottom-right corner hits the table instead of the last cell. (found while adding the project, reproduced against Chromium 159)"
+      },
+      {
+        tests: [
+          "TableTouchSelection > overlay > fades in each time it shows, unless motion is reduced"
+        ],
+        reason:
+          "needs a real browser: The test needs cdp().send('Emulation.setEmulatedMedia') at line 132 (NeedsBrowserError); before that it fails at line 130 because a finished CSS animation doesn't restart when its element is shown again after display: none (style/animations, fixed on wip/perf-2-t892 but not landed). (native-dom t881)"
+      },
+      {
+        tests: ["TriliumVim > loads the modules of Vim mode only once it is turned on"],
+        reason:
+          "native-dom gap (missing API): performance.getEntriesByType('resource') has no entries for modules the browser-mode loader fetches, so the test can't see the vim modules load. (native-dom t837)"
+      },
+      {
+        tests: [
+          "scrollable bar > stops a hold at the edge or a canceled pointer, and holds the main button"
+        ],
+        reason:
+          "flaky on native-dom: animation frames come faster than in Chromium, so the hold reaches the edge a frame early (expected 171 to be 172); failed in 2 of 3 runs (native-dom t698, t851)",
+        modes: ["native-dom"],
+        runInPlace: true
+      }
+    ]
+  }
 ];
 
 export interface BrowserRun extends Partial<PeakMemory> {

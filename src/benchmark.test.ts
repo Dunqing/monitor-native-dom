@@ -19,6 +19,7 @@ import {
   suiteSides
 } from "./benchmark.js";
 import { dashboardRun } from "./benchmark-dashboard.js";
+import { browserProjects } from "./ci-matrix.js";
 import { mergeParts } from "./benchmark-merge.js";
 import { withRealmPool } from "./benchmark-pool.js";
 import { comparisons, markdown, median, summarize } from "./benchmark-summary.js";
@@ -155,9 +156,13 @@ describe("benchmark", () => {
       const left = Boolean(plan.notBenchmarked?.[suite.name]);
       expect(Boolean(suitePlan(plan, suite.name)), suite.name).toBe(doms.length > 1 && !left);
     }
+    const browser = browserProjects(
+      readFileSync(new URL("browser-mode.ts", import.meta.url), "utf8")
+    );
     for (const name of Object.keys(plan.notBenchmarked ?? {}))
       expect(
-        suites.some((suite) => suite.name === name),
+        suites.some((suite) => suite.name === name) ||
+          browser.some((project) => project.name === name),
         name
       ).toBe(true);
     expect(suitePlan(plan, "n8n")).toMatchObject({

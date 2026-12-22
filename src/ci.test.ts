@@ -25,6 +25,13 @@ describe("ci-matrix", () => {
     const all = matrix("all");
     expect(new Set(all.map((entry) => entry.id)).size).toBe(all.length);
   });
+
+  it("leaves the projects the plan's notBenchmarked lists out of benchmark matrices only", () => {
+    const ids = (benchmark: boolean) => matrix("all", benchmark).map((entry) => entry.id);
+    expect(ids(false)).toContain("browser-trilium-ckeditor5");
+    expect(ids(true)).not.toContain("browser-trilium-ckeditor5");
+    expect(ids(true)).toContain("browser-preact");
+  });
 });
 
 describe("compatibility-summary", () => {

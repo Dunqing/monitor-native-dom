@@ -8,7 +8,8 @@
     "isolateOffBaseline: Vitest suites also run every DOM with --no-isolate on the project's pool: happy-dom and jsdom are the matched reference for realmPool, and native-dom is compared with them like for like. Off by default: most projects' tests share state between files and fail on happy-dom and jsdom without isolation. On only where both pass without skipping any test."
   ],
   "notBenchmarked": {
-    "trilium-client": "Added on 2026-12-22 for Compatibility runs only; it joins the benchmark once its results have held for a while."
+    "trilium-client": "Added on 2026-12-22 for Compatibility runs only; it joins the benchmark once its results have held for a while.",
+    "trilium-ckeditor5": "Browser project added on 2026-12-22 for Compatibility runs only; it joins the benchmark once its results have held for a while."
   },
   "defaults": {
     "rounds": 2,
