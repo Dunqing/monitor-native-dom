@@ -1,0 +1,68 @@
+nonzero exits by side {'aa': 1, 'chromium': 36, 'happy-dom': 7, 'jsdom': 1, 'main': 2, 'realm': 1, 'realm-aa': 1}
+{'AMD EPYC 9V74 80-Core Processor': 74, 'AMD EPYC 9V45 96-Core Processor': 66, 'AMD EPYC 7763 64-Core Processor': 60, 'INTEL(R) XEON(R) PLATINUM 8573C': 45, 'Intel(R) Xeon(R) 6975P-C': 38, 'Intel(R) Xeon(R) 6973P-C': 11, 'Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz': 7}
+== any CPU
+RAW happy-dom, all run pairs                               n= 714 med= 18.8% p90= 44.3% p95= 49.5% max= 73.0% | >5%:  82% >10%:  73%
+RAW jsdom, all run pairs                                   n= 714 med= 17.4% p90= 43.2% p95= 48.4% max= 63.9% | >5%:  82% >10%:  72%
+RAW chromium, all run pairs                                n= 147 med= 13.7% p90= 30.6% p95= 33.5% max= 43.8% | >5%:  78% >10%:  63%
+RAW native main, same commit 34/36                         n=  43 med= 19.7% p90= 42.3% p95= 44.5% max= 49.1% | >5%:  84% >10%:  81%
+RATIO jsdom/happy-dom, all run pairs                       n= 672 med=  1.0% p90=  4.0% p95=  7.0% max= 17.4% | >5%:   8% >10%:   2%
+RATIO native/happy-dom same commit 34/36                   n=  34 med=  1.2% p90=  3.8% p95=  3.9% max=  5.9% | >5%:   3% >10%:   0%
+RATIO native/jsdom same commit 34/36                       n=  34 med=  1.9% p90=  4.2% p95=  4.8% max=  5.6% | >5%:   6% >10%:   0%
+RATIO native/chromium same commit 34/36                    n=   7 med=  5.4% p90=  6.9% p95=  7.6% max=  8.3% | >5%:  57% >10%:   0%
+RATIO realm/jsdom same commit 34/36                        n=  30 med=  1.6% p90= 10.1% p95= 11.0% max= 13.1% | >5%:  23% >10%:  13%
+== same CPU
+RAW happy-dom, all run pairs                               n= 132 med=  3.5% p90= 16.6% p95= 25.4% max= 32.5% | >5%:  33% >10%:  21%
+RAW jsdom, all run pairs                                   n= 130 med=  3.1% p90= 15.3% p95= 24.8% max= 33.1% | >5%:  34% >10%:  19%
+RAW chromium, all run pairs                                n=  20 med=  2.0% p90=  6.6% p95=  7.0% max=  9.1% | >5%:  15% >10%:   0%
+RAW native main, same commit 34/36                         n=   6 med=  3.6% p90=  6.8% p95=  8.4% max= 10.0% | >5%:  17% >10%:  17%
+RATIO jsdom/happy-dom, all run pairs                       n= 121 med=  0.9% p90=  3.8% p95=  4.4% max=  9.7% | >5%:   5% >10%:   1%
+RATIO native/happy-dom same commit 34/36                   n=   6 med=  0.7% p90=  1.1% p95=  1.1% max=  1.2% | >5%:   0% >10%:   0%
+RATIO native/jsdom same commit 34/36                       n=   5 med=  0.8% p90=  1.5% p95=  1.5% max=  1.6% | >5%:   0% >10%:   0%
+RATIO realm/jsdom same commit 34/36                        n=   5 med=  0.8% p90=  1.1% p95=  1.2% max=  1.2% | >5%:   0% >10%:   0%
+== diff CPU
+RAW happy-dom, all run pairs                               n= 582 med= 22.8% p90= 45.9% p95= 51.6% max= 73.0% | >5%:  93% >10%:  85%
+RAW jsdom, all run pairs                                   n= 584 med= 21.7% p90= 45.1% p95= 49.9% max= 63.9% | >5%:  93% >10%:  84%
+RAW chromium, all run pairs                                n= 127 med= 16.9% p90= 31.4% p95= 33.6% max= 43.8% | >5%:  88% >10%:  73%
+RAW native main, same commit 34/36                         n=  37 med= 20.8% p90= 42.6% p95= 45.3% max= 49.1% | >5%:  95% >10%:  92%
+RATIO jsdom/happy-dom, all run pairs                       n= 551 med=  1.1% p90=  4.1% p95=  7.4% max= 17.4% | >5%:   8% >10%:   2%
+RATIO native/happy-dom same commit 34/36                   n=  28 med=  1.3% p90=  3.8% p95=  4.0% max=  5.9% | >5%:   4% >10%:   0%
+RATIO native/jsdom same commit 34/36                       n=  29 med=  2.0% p90=  4.4% p95=  5.0% max=  5.6% | >5%:   7% >10%:   0%
+RATIO native/chromium same commit 34/36                    n=   7 med=  5.4% p90=  6.9% p95=  7.6% max=  8.3% | >5%:  57% >10%:   0%
+RATIO realm/jsdom same commit 34/36                        n=  25 med=  2.1% p90= 10.4% p95= 11.1% max= 13.1% | >5%:  28% >10%:  16%
+== stored reference by CPU model vs measured beside
+stored happy-dom vs actual                                 n= 172 med=  2.8% p90= 17.1% p95= 24.8% max= 32.5% | >5%:  29% >10%:  19%
+stored jsdom vs actual                                     n= 173 med=  2.7% p90= 13.5% p95= 24.0% max= 33.1% | >5%:  28% >10%:  16%
+== paired on one runner (main vs aa, true change 0)
+PAIRED project pool rounds<=1                              n= 301 med=  1.1% p90=  3.7% p95=  5.3% max= 21.0% | >5%:   6% >10%:   1%
+PAIRED realmPool rounds<=1                                 n= 273 med=  1.1% p90=  3.1% p95=  4.2% max=  9.5% | >5%:   2% >10%:   0%
+PAIRED project pool rounds<=2                              n= 301 med=  0.8% p90=  2.8% p95=  3.3% max=  8.8% | >5%:   2% >10%:   0%
+PAIRED realmPool rounds<=2                                 n= 273 med=  0.8% p90=  2.6% p95=  3.0% max=  7.3% | >5%:   1% >10%:   0%
+PAIRED project pool rounds<=3                              n= 245 med=  0.6% p90=  2.2% p95=  3.1% max=  7.0% | >5%:   1% >10%:   0%
+PAIRED realmPool rounds<=3                                 n= 224 med=  0.8% p90=  2.3% p95=  2.9% max=  7.6% | >5%:   1% >10%:   0%
+PAIRED project pool rounds<=5                              n= 196 med=  0.6% p90=  1.4% p95=  2.0% max=  4.7% | >5%:   0% >10%:   0%
+PAIRED realmPool rounds<=5                                 n= 189 med=  0.5% p90=  1.6% p95=  1.9% max=  3.6% | >5%:   0% >10%:   0%
+== RATIO change jsdom/happy-dom & native same commit by rounds used (units with 5 rounds)
+k=1 jsdom/happy all pairs                                  n= 420 med=  1.5% p90=  5.7% p95=  9.2% max= 20.4% | >5%:  12% >10%:   4%
+k=1 native/happy 34/36                                     n=  21 med=  1.5% p90=  3.7% p95=  3.8% max=  5.4% | >5%:   5% >10%:   0%
+k=2 jsdom/happy all pairs                                  n= 420 med=  1.1% p90=  3.9% p95=  6.4% max= 16.2% | >5%:   7% >10%:   1%
+k=2 native/happy 34/36                                     n=  21 med=  1.6% p90=  4.8% p95=  5.6% max=  5.8% | >5%:  10% >10%:   0%
+k=3 jsdom/happy all pairs                                  n= 420 med=  1.1% p90=  3.7% p95=  6.3% max= 18.2% | >5%:   7% >10%:   2%
+k=3 native/happy 34/36                                     n=  21 med=  1.1% p90=  5.2% p95=  5.3% max=  5.6% | >5%:  14% >10%:   0%
+k=5 jsdom/happy all pairs                                  n= 420 med=  1.1% p90=  4.0% p95=  6.4% max= 17.4% | >5%:   7% >10%:   2%
+k=5 native/happy 34/36                                     n=  21 med=  1.1% p90=  3.7% p95=  3.8% max=  5.9% | >5%:   5% >10%:   0%
+{'AMD EPYC 7763 64-Core Processor': 1.22, 'AMD EPYC 9V45 96-Core Processor': 0.84, 'AMD EPYC 9V74 80-Core Processor': 1.02, 'INTEL(R) XEON(R) PLATINUM 8573C': 1.09, 'Intel(R) Xeon(R) 6973P-C': 0.87, 'Intel(R) Xeon(R) 6975P-C': 0.88, 'Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz': 1.17}
+n8n parts, CPU-normalised median round minutes
+run             30    31    32    34    36    37    38  mean
+u                                                           
+suite-n8n#1   13.9  13.2  12.4  12.9  12.8  13.9  13.9  13.3
+suite-n8n#10  15.4  16.6  15.7  16.1  16.2  16.2  17.4  16.2
+suite-n8n#11  17.7  19.2  17.8  16.9  16.3  18.9  19.0  18.0
+suite-n8n#12  13.1  13.2  13.4  12.6  12.5  12.2  11.6  12.7
+suite-n8n#2   15.8  15.7  13.0  18.2  17.1  16.0  14.3  15.7
+suite-n8n#3   12.8  14.9  14.6  13.3  13.2  14.7  13.7  13.9
+suite-n8n#4   14.1  15.8  15.3  16.3  15.5  15.1  16.5  15.5
+suite-n8n#5   15.8  14.1  14.3  14.0  15.4  14.1  13.9  14.5
+suite-n8n#6   14.3  14.3  18.2  13.1  14.2  14.8  13.4  14.6
+suite-n8n#7   15.7  14.5  14.1  13.9  15.1  14.8  14.7  14.7
+suite-n8n#8   17.5  14.6  15.6  15.7  13.9  17.5  15.7  15.8
+suite-n8n#9   13.2  13.3  15.0  13.8  13.3  13.8  14.5  13.8

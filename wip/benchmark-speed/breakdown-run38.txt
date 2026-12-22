@@ -1,0 +1,67 @@
+jobs 80 total 2276
+non-measure {'Merge parts': 1, 'Publish project results': 10, 'Summary': 0, 'Publish dashboard data': 0, 'Plan': 0, 'Build native-dom': 2}
+phase {'warmup': 396, 'timed': 1577, 'profile': 204}
+steps [('Free disk space', 32), ('Set up the checkout', 20), ("Install the project's Chromium", 8), ('Install native-dom twice (the second is the A/A control)', 6), ('Save the checkout', 3), ('Restore the checkout', 3), ('Run pnpm/action-setup@v6', 3), ('Run actions/setup-node@v5', 2), ('Upload the reports', 1), ('Set up job', 1), ('Count the CPU profiles by category', 1), ('Restore the packed packages', 1), ('Run actions/checkout@v6', 1), ('Run pnpm install --frozen-lockfile', 1)]
+jsdom {'warmup': 80, 'timed': 309, 'profile': 55} 444
+main {'warmup': 75, 'timed': 290, 'profile': 42} 407
+aa {'warmup': 74, 'timed': 290, 'profile': 35} 399
+happy-dom {'warmup': 68, 'timed': 274, 'profile': 50} 392
+realm {'warmup': 44, 'timed': 185, 'profile': 22} 251
+realm-aa {'warmup': 44, 'timed': 185} 229
+chromium {'warmup': 7, 'timed': 32} 39
+noisolate-native-dom {'warmup': 2, 'timed': 4} 6
+noisolate-happy-dom {'warmup': 2, 'timed': 4} 6
+noisolate-jsdom {'warmup': 2, 'timed': 4} 6
+--proj
+suite n8n 1167 {'warmup': 190, 'main': 200, 'happy-dom': 231, 'jsdom': 225, 'aa': 199, 'realm': 142, 'realm-aa': 142, 'timed': 950}
+suite element-web 139 {'warmup': 35, 'main': 25, 'happy-dom': 26, 'jsdom': 30, 'aa': 25, 'realm': 14, 'realm-aa': 14, 'timed': 100}
+suite mattermost 109 {'warmup': 28, 'main': 32, 'jsdom': 37, 'aa': 32, 'timed': 73}
+suite reka-ui-core 92 {'warmup': 16, 'main': 15, 'happy-dom': 17, 'jsdom': 22, 'aa': 15, 'realm': 11, 'realm-aa': 11, 'timed': 75}
+browser base-ui-solid 91 {'warmup': 16, 'main': 20, 'chromium': 19, 'aa': 20, 'realm': 15, 'realm-aa': 15, 'timed': 75}
+suite chatwoot 85 {'warmup': 13, 'main': 15, 'happy-dom': 20, 'jsdom': 27, 'aa': 8, 'realm': 8, 'realm-aa': 4, 'timed': 36, 'profile': 33}
+suite directus 72 {'warmup': 18, 'main': 11, 'happy-dom': 13, 'jsdom': 18, 'aa': 11, 'realm': 7, 'realm-aa': 7, 'timed': 49}
+suite antd 67 {'warmup': 13, 'main': 11, 'happy-dom': 16, 'jsdom': 16, 'aa': 11, 'realm': 7, 'realm-aa': 4, 'timed': 25, 'profile': 27}
+suite lexical 58 {'warmup': 13, 'main': 9, 'happy-dom': 7, 'jsdom': 8, 'aa': 9, 'realm': 8, 'realm-aa': 4, 'noisolate-native-dom': 4, 'noisolate-happy-dom': 4, 'noisolate-jsdom': 4, 'timed': 24, 'profile': 21}
+browser vuetify 43 {'warmup': 7, 'main': 8, 'chromium': 10, 'aa': 8, 'realm': 8, 'realm-aa': 8, 'timed': 34}
+suite mantine 38 {'warmup': 7, 'main': 9, 'happy-dom': 10, 'jsdom': 10, 'aa': 9, 'timed': 13, 'profile': 16}
+suite nuxt-ui 35 {'warmup': 7, 'main': 9, 'happy-dom': 10, 'aa': 9, 'realm': 4, 'realm-aa': 2, 'timed': 13, 'profile': 14}
+suite radix-ui 28 {'warmup': 3, 'main': 4, 'happy-dom': 5, 'jsdom': 8, 'aa': 4, 'realm': 2, 'realm-aa': 1, 'noisolate-native-dom': 1, 'noisolate-happy-dom': 1, 'noisolate-jsdom': 1, 'timed': 13, 'profile': 11}
+suite vueuse 27 {'warmup': 2, 'main': 4, 'happy-dom': 6, 'jsdom': 9, 'aa': 4, 'realm': 2, 'realm-aa': 1, 'timed': 11, 'profile': 13}
+suite gitbutler 25 {'warmup': 1, 'main': 3, 'happy-dom': 4, 'jsdom': 4, 'aa': 3, 'realm': 2, 'realm-aa': 1, 'timed': 7, 'profile': 8}
+suite element-plus 24 {'warmup': 5, 'main': 4, 'happy-dom': 5, 'jsdom': 6, 'aa': 4, 'realm': 3, 'realm-aa': 1, 'timed': 9, 'profile': 9}
+suite tanstack-react-query 20 {'warmup': 1, 'main': 3, 'happy-dom': 4, 'jsdom': 5, 'aa': 3, 'realm': 2, 'realm-aa': 1, 'noisolate-native-dom': 0, 'noisolate-happy-dom': 0, 'noisolate-jsdom': 0, 'timed': 6, 'profile': 12}
+suite tiptap 18 {'warmup': 3, 'main': 3, 'happy-dom': 4, 'jsdom': 6, 'aa': 3, 'realm': 2, 'realm-aa': 1, 'timed': 7, 'profile': 7}
+browser bits-ui 18 {'warmup': 3, 'main': 3, 'chromium': 4, 'aa': 3, 'realm': 3, 'realm-aa': 3, 'timed': 14}
+suite tldraw-ui 18 {'warmup': 3, 'main': 3, 'happy-dom': 3, 'jsdom': 4, 'aa': 3, 'realm': 2, 'realm-aa': 1, 'timed': 6, 'profile': 7}
+suite tldraw-editor 16 {'warmup': 1, 'main': 3, 'happy-dom': 3, 'jsdom': 5, 'aa': 2, 'realm': 1, 'realm-aa': 0, 'timed': 4, 'profile': 10}
+suite svelte 15 {'warmup': 3, 'main': 2, 'happy-dom': 3, 'jsdom': 3, 'aa': 2, 'realm': 2, 'realm-aa': 1, 'timed': 5, 'profile': 5}
+browser vueuse 13 {'warmup': 1, 'main': 2, 'chromium': 1, 'aa': 2, 'realm': 1, 'realm-aa': 1, 'timed': 5}
+suite react-hook-form 12 {'warmup': 1, 'main': 3, 'happy-dom': 3, 'jsdom': 3, 'aa': 3, 'timed': 5, 'profile': 6}
+browser bootstrap 9 {'warmup': 2, 'main': 2, 'chromium': 2, 'aa': 2, 'realm': 1, 'realm-aa': 1, 'timed': 6}
+browser umbraco-ui 6 {'warmup': 1, 'main': 1, 'chromium': 1, 'aa': 1, 'realm': 1, 'realm-aa': 1, 'timed': 5}
+browser preact 6 {'warmup': 1, 'main': 1, 'chromium': 1, 'aa': 1, 'realm': 1, 'realm-aa': 1, 'timed': 4}
+suite tanstack-solid-query 6 {'warmup': 0, 'main': 1, 'happy-dom': 1, 'jsdom': 1, 'aa': 1, 'realm': 1, 'realm-aa': 0, 'noisolate-native-dom': 0, 'noisolate-happy-dom': 0, 'noisolate-jsdom': 0, 'timed': 2, 'profile': 3}
+suite tanstack-lit-query 6 {'warmup': 0, 'main': 1, 'happy-dom': 1, 'aa': 1, 'realm': 1, 'realm-aa': 0, 'timed': 2, 'profile': 2}
+--jobs
+141 suite n8n / Measure part 11 139 20 AMD EPYC 7763 64-Core Processor 02:19 04:40
+130 suite n8n / Measure part 10 128 29 AMD EPYC 7763 64-Core Processor 02:28 04:37
+117 suite n8n / Measure part 8 115 15 AMD EPYC 7763 64-Core Processor 02:13 04:11
+111 suite n8n / Measure part 4 108 12 INTEL(R) XEON(R) PLATINUM 8573C 02:10 04:01
+97 suite n8n / Measure part 9 95 17 INTEL(R) XEON(R) PLATINUM 8573C 02:16 03:53
+93 suite n8n / Measure part 1 91 33 INTEL(R) XEON(R) PLATINUM 8573C 02:32 04:05
+92 suite reka-ui-core / Measure 91 37 AMD EPYC 7763 64-Core Processor 02:36 04:08
+91 browser base-ui-solid / Measure 90 2 AMD EPYC 7763 64-Core Processor 02:01 03:32
+91 suite n8n / Measure part 2 87 2 AMD EPYC 9V74 80-Core Processor 02:01 03:32
+88 suite n8n / Measure part 5 86 75 AMD EPYC 9V74 80-Core Processor 03:14 04:42
+85 suite chatwoot / Measure 82 30 INTEL(R) XEON(R) PLATINUM 8573C 02:29 03:54
+78 suite n8n / Measure part 12 76 73 INTEL(R) XEON(R) PLATINUM 8573C 03:12 04:30
+76 suite n8n / Measure part 7 74 20 AMD EPYC 9V45 96-Core Processor 02:19 03:35
+74 suite element-web / Measure part 1 72 2 AMD EPYC 9V45 96-Core Processor 02:01 03:15
+73 suite n8n / Measure part 6 71 19 Intel(R) Xeon(R) 6975P-C 02:18 03:31
+73 suite n8n / Measure part 3 70 27 AMD EPYC 9V45 96-Core Processor 02:26 03:38
+67 suite antd / Measure 65 2 AMD EPYC 7763 64-Core Processor 02:01 03:08
+65 suite element-web / Measure part 2 62 2 AMD EPYC 9V45 96-Core Processor 02:01 03:06
+58 suite lexical / Measure 57 2 AMD EPYC 9V45 96-Core Processor 02:01 02:59
+54 suite mattermost / Measure part 1 50 2 Intel(R) Xeon(R) 6973P-C 02:01 02:56
+54 suite mattermost / Measure part 2 51 2 AMD EPYC 9V74 80-Core Processor 02:01 02:55
+43 browser vuetify / Measure 41 78 Intel(R) Xeon(R) 6975P-C 03:17 04:00

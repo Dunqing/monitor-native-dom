@@ -1,0 +1,47 @@
+warmup / timed median, by project
+{'browser-base-ui-solid': 1.019, 'browser-bits-ui': 1.098, 'browser-bootstrap': 1.249, 'browser-preact': 0.998, 'browser-umbraco-ui': 1.035, 'browser-vuetify': 1.065, 'browser-vueuse': 1.058, 'suite-antd': 1.018, 'suite-chatwoot': 1.124, 'suite-directus': 1.126, 'suite-element-plus': 1.102, 'suite-element-web': 1.031, 'suite-gitbutler': 1.104, 'suite-lexical': 0.996, 'suite-mantine': 1.062, 'suite-mattermost': 1.194, 'suite-n8n': 1.001, 'suite-nuxt-ui': 1.087, 'suite-radix-ui': 1.07, 'suite-react-hook-form': 1.024, 'suite-reka-ui-core': 1.055, 'suite-svelte': 1.232, 'suite-tanstack-lit-query': 1.249, 'suite-tanstack-react-query': 1.068, 'suite-tanstack-solid-query': 1.403, 'suite-tiptap': 1.054, 'suite-tldraw-editor': 1.15, 'suite-tldraw-ui': 1.072, 'suite-vueuse': 1.048}
+n8n warmup bias main happy-dom median 1.10% p90 4.47%
+n8n warmup bias main jsdom median 1.11% p90 4.44%
+n8n warmup bias main aa median 0.62% p90 5.43%
+n8n native/happy, native/jsdom ratio by run
+run           30     31     32     34     36     37     38
+side                                                      
+happy-dom  1.145  1.155  1.156  1.148  1.134  1.159  1.161
+jsdom      1.127  1.116  1.129  1.118  1.114  1.126  1.130
+n8n whole jsdom/happy all pairs rounds [1]           n=  21 med  1.9% p90  3.1% max  4.3% >5%   0% >10%   0%
+   n8n native/happy 34v36                            n=   1 med  1.2% p90  1.2% max  1.2% >5%   0% >10%   0%
+   n8n native/jsdom 34v36                            n=   1 med  2.5% p90  2.5% max  2.5% >5%   0% >10%   0%
+   n8n native/happy vs 5-round estimate, same run    n=   7 med  0.4% p90  0.7% max  0.7% >5%   0% >10%   0%
+   n8n main/aa                                       n=   7 med  0.7% p90  1.1% max  1.1% >5%   0% >10%   0%
+n8n whole jsdom/happy all pairs rounds [1, 2]        n=  21 med  0.9% p90  2.2% max  2.4% >5%   0% >10%   0%
+   n8n native/happy 34v36                            n=   1 med  1.9% p90  1.9% max  1.9% >5%   0% >10%   0%
+   n8n native/jsdom 34v36                            n=   1 med  1.7% p90  1.7% max  1.7% >5%   0% >10%   0%
+   n8n native/happy vs 5-round estimate, same run    n=   7 med  0.3% p90  0.8% max  0.8% >5%   0% >10%   0%
+   n8n main/aa                                       n=   7 med  0.5% p90  0.9% max  1.0% >5%   0% >10%   0%
+n8n whole jsdom/happy all pairs rounds [1, 2, 3]     n=  21 med  0.8% p90  1.4% max  2.0% >5%   0% >10%   0%
+   n8n native/happy 34v36                            n=   1 med  0.8% p90  0.8% max  0.8% >5%   0% >10%   0%
+   n8n native/jsdom 34v36                            n=   1 med  0.3% p90  0.3% max  0.3% >5%   0% >10%   0%
+   n8n native/happy vs 5-round estimate, same run    n=   7 med  0.3% p90  0.6% max  0.8% >5%   0% >10%   0%
+   n8n main/aa                                       n=   7 med  0.5% p90  0.7% max  1.0% >5%   0% >10%   0%
+n8n whole jsdom/happy all pairs rounds [1, 2, 3, 4, 5] n=  21 med  0.7% p90  1.3% max  1.8% >5%   0% >10%   0%
+   n8n native/happy 34v36                            n=   1 med  1.2% p90  1.2% max  1.2% >5%   0% >10%   0%
+   n8n native/jsdom 34v36                            n=   1 med  0.4% p90  0.4% max  0.4% >5%   0% >10%   0%
+   n8n native/happy vs 5-round estimate, same run    n=   7 med  0.0% p90  0.0% max  0.0% >5%   0% >10%   0%
+   n8n main/aa                                       n=   7 med  0.2% p90  0.5% max  0.5% >5%   0% >10%   0%
+n8n whole jsdom/happy all pairs rounds [0, 1, 2]     n=  21 med  0.7% p90  1.5% max  1.6% >5%   0% >10%   0%
+   n8n native/happy 34v36                            n=   1 med  0.8% p90  0.8% max  0.8% >5%   0% >10%   0%
+   n8n native/jsdom 34v36                            n=   1 med  0.1% p90  0.1% max  0.1% >5%   0% >10%   0%
+   n8n native/happy vs 5-round estimate, same run    n=   7 med  0.3% p90  0.8% max  0.8% >5%   0% >10%   0%
+   n8n main/aa                                       n=   7 med  0.5% p90  0.7% max  1.0% >5%   0% >10%   0%
+n8n 2/12 parts: change error vs whole                n=1386 med  1.2% p90  3.2% max  7.6% >5%   2% >10%   0%
+   level bias sd 6.1%
+n8n 3/12 parts: change error vs whole                n=4620 med  1.1% p90  2.7% max  6.0% >5%   0% >10%   0%
+   level bias sd 4.9%
+n8n 4/12 parts: change error vs whole                n=10395 med  1.0% p90  2.3% max  4.6% >5%   0% >10%   0%
+   level bias sd 4.1%
+n8n 6/12 parts: change error vs whole                n=19404 med  0.8% p90  1.7% max  3.6% >5%   0% >10%   0%
+   level bias sd 3.0%
+ALL projects native/happy-dom 34v36                  n=  21 med  1.2% p90  3.8% max  5.9% >5%   5% >10%   0%
+ALL projects native/jsdom 34v36                      n=  20 med  2.0% p90  3.5% max  5.6% >5%   5% >10%   0%
+ALL projects native/chromium 34v36                   n=   7 med  5.4% p90  6.9% max  8.3% >5%  57% >10%   0%
+same-commit false alarms, all refs agree: >5%: 5 >10%: 0 of 29

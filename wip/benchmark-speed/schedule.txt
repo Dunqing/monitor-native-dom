@@ -1,0 +1,47 @@
+38 actual 160 peak 20 total 2263 n8n 1167 longest 141 | floor 113; same start order 158; longest first 141; +n8n in 24, longest first 121
+37 actual 170 peak 20 total 2218 n8n 1160 longest 140 | floor 111; same start order 167; longest first 140; +n8n in 24, longest first 124
+36 actual 155 peak 20 total 2141 n8n 1029 longest 116 | floor 107; same start order 155; longest first 116; +n8n in 24, longest first 122
+34 actual 170 peak 20 total 2178 n8n 1036 longest 115 | floor 109; same start order 170; longest first 115; +n8n in 24, longest first 122
+32 actual 191 peak 20 total 2173 n8n 1094 longest 116 | floor 109; same start order 191; longest first 116; +n8n in 24, longest first 117
+31 actual 161 peak 20 total 2181 n8n 1080 longest 127 | floor 109; same start order 153; longest first 127; +n8n in 24, longest first 117
+30 actual 191 peak 20 total 2253 n8n 1181 longest 119 | floor 113; same start order 191; longest first 119; +n8n in 24, longest first 124
+now                                              total  2263 (+0%) wall longest-first  141
+no realm-aa                                      total  2034 (-10%) wall longest-first  124
+n8n 3 rounds                                     total  1883 (-17%) wall longest-first  100
+n8n 2 rounds                                     total  1693 (-25%) wall longest-first   92
+n8n no warmup                                    total  2073 (-8%) wall longest-first  118
+all max 3 rounds                                 total  1750 (-23%) wall longest-first   98
+no profiles                                      total  2059 (-9%) wall longest-first  141
+native only, no A/A (main+realm)                 total   744 (-67%) wall longest-first   45
+native only + A/A                                total  1371 (-39%) wall longest-first   86
+paired old/new both pools, +AA both, no refs     total  1965 (-13%) wall longest-first  127
+paired old/new both pools, no AA, no refs        total  1338 (-41%) wall longest-first   86
+n8n: 3 rounds, no realm-aa; rest same            total  1788 (-21%) wall longest-first   95
+n8n: 2 rounds, no realm-aa; rest same            total  1622 (-28%) wall longest-first   92
+without n8n 1096 92
+--- combos
+A: n8n 3 executions                       1693   92
+A + no realm-aa                           1536   81
+A + native only no AA                      573   37
+A + paired no AA no refs                   996   72
+A + paired +AA no refs                    1452  108
+A + paired AND refs (one job)             2116  127
+n8n 2 executions                          1503   92
+--- random start order
+now                                       180 median,  206 p90 (total 2263)
+now, long jobs first                      141 median,  184 p90 (total 2263)
+A                                         131 median,  146 p90 (total 1693)
+A, long first                             105 median,  111 p90 (total 1693)
+A + reka,chatwoot in 2                    125 median,  143 p90 (total 1701)
+A + reka,chatwoot in 2, long first        108 median,  112 p90 (total 1701)
+native only main+realm                     59 median,   66 p90 (total 744)
+native+AA                                 110 median,  124 p90 (total 1371)
+paired+AA no refs                         159 median,  180 p90 (total 1965)
+paired noAA no refs                       108 median,  123 p90 (total 1338)
+A+paired noAA no refs                      81 median,  102 p90 (total 996)
+A+paired+refs                             166 median,  189 p90 (total 2116)
+all max 3 rounds                          134 median,  149 p90 (total 1750)
+no realm-aa                               160 median,  183 p90 (total 2034)
+no profiles                               167 median,  193 p90 (total 2059)
+without n8n  103 median,  112 p90 (total 1096)
+n8n 3 of 12 parts, as now  121 median,  142 p90 (total 1377)

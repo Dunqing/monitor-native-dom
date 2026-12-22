@@ -1,0 +1,5 @@
+raw seconds, any CPU               n=1428 flag at 5%: false 82%, catches +5% 50%, +10% 58% | flag at 10%: false 73%, catches +5% 42%, +10% 50%
+raw seconds, same CPU model        n=262 flag at 5%: false 34%, catches +5% 50%, +10% 82% | flag at 10%: false 20%, catches +5% 18%, +10% 50%
+ratio, across runs (jsdom/happy)   n=672 flag at 5%: false 8%, catches +5% 50%, +10% 96% | flag at 10%: false 2%, catches +5% 4%, +10% 50%
+ratio, native/ref #34 v #36        n=68 flag at 5%: false 4%, catches +5% 50%, +10% 98% | flag at 10%: false 0%, catches +5% 2%, +10% 50%
+paired, one runner (main/aa)       n=301 flag at 5%: false 0%, catches +5% 50%, +10% 100% | flag at 10%: false 0%, catches +5% 0%, +10% 50%
