@@ -106,7 +106,7 @@ export function incomparable(before, after, metric) {
  * Whether an `incomparable` reason means the test setup or the reference's version changed, so a
  * trend's level may move for that alone. Another machine is routine and moves it little.
  */
-export const isSetupChange = (reason) =>
+const isSetupChange = (reason) =>
   Boolean(reason) && !["missing", "not comparable", "different machine"].includes(reason);
 
 /**
@@ -162,7 +162,7 @@ export function projectChange(beforeRows, afterRows, metric) {
 }
 
 /** The projects of a run that a trend can follow. */
-export function trendProjects(run, kind) {
+function trendProjects(run, kind) {
   const leads = kind === "browser" ? ["browser", "browser-realm"] : ["main", "realm"];
   return [
     ...new Set(
@@ -593,11 +593,16 @@ export function pairedCommand(project, base, head) {
   return `gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main -f ref=${head} -f baseline=${base} -f suites=suite:${project}`;
 }
 
+/** Whether a suite runs in parts, which a paired run can't measure. */
+export const isSplit = (run, project) =>
+  run.rows.some((row) => row.project === project && row.group !== "browser" && row.parts > 1);
+
 /** The last cell of a flagged row: how to confirm the change on one machine, where possible. */
-function confirmCell(create, link, { project, kind, metric, base, head }) {
+function confirmCell(create, link, { project, kind, metric, base, head, split }) {
   const confirm = create("td", undefined, "change-confirm");
   const note = (text) => confirm.append(create("span", text, "secondary"));
   if (kind === "browser") note("Not available for browser projects");
+  else if (split) note("Not available for suites run in parts");
   else if (metric !== "wallMs") note("Wall time only");
   else if (base === head) note("Same build");
   else {
@@ -719,7 +724,8 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
         kind,
         metric: "wallMs",
         base: drift.first.nativeCommit,
-        head: drift.last.nativeCommit
+        head: drift.last.nativeCommit,
+        split: isSplit(run, project)
       })
     );
     tbody.append(tr);
@@ -870,7 +876,8 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
         kind,
         metric,
         base: previous.nativeCommit,
-        head: run.nativeCommit
+        head: run.nativeCommit,
+        split: isSplit(run, project)
       })
     );
     tbody.append(tr);

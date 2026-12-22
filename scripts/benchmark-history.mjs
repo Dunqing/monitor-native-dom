@@ -25,7 +25,7 @@ const leftOutCounts = (excluded) =>
   );
 
 const historyRow = (row) => ({
-  ...pick(row, ["group", "project", "pool", "reference", "endToEnd"]),
+  ...pick(row, ["group", "project", "pool", "reference", "endToEnd", "parts"]),
   ...(row.machine?.cpu ? { machine: { cpu: row.machine.cpu } } : {}),
   ...(row.native ? { native: side(row.native) } : {}),
   ...(row.other ? { other: side(row.other) } : {}),

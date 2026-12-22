@@ -52,16 +52,59 @@ it("raises a slowdown when it repeats, or at once when it is well beyond the noi
   expect(ids(runs(1.5, 1.5, 1.2, 1.5, 1.5))).toEqual([]);
 });
 
-it("ignores one build measured twice, and ends when the setup changes", () => {
-  const same = "f".repeat(40);
-  expect(ids([run(1, 1.5, { commit: same }), run(2, 1.2, { commit: same })])).toEqual([]);
-  expect(ids([...runs(1.5, 1.2), run(3, 1.2, { setup: "b" })])).toEqual([]);
+it("measures from a project's level, which one odd run doesn't set", () => {
+  // An unusually fast run makes the normal ones after it look slow.
+  expect(ids(runs(1.5, 1.5, 1.62, 1.5, 1.5, 1.5))).toEqual([]);
+  // The level is the project's own: a slowdown that lands while it has no result still counts.
+  const gap = runs(1.5, 1.5, 1.5, undefined, undefined, 1.05, 1.05);
+  expect(ids(gap)).toEqual(["slower:suite-antd:6"]);
 });
 
-it("doesn't raise an accepted slowdown again, but does raise the next one", () => {
-  const accepted = new Set(["slower:suite-antd:2"]);
-  expect(ids(runs(1.5, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2, 1.2), accepted)).toEqual([]);
-  expect(ids(runs(1.5, 1.2, 1.2, 0.9), accepted)).toEqual(["slower:suite-antd:4"]);
+it("ignores one build measured twice", () => {
+  const same = "f".repeat(40);
+  expect(ids([run(1, 1.5), run(2, 1.5, { commit: same }), run(3, 1.2, { commit: same })])).toEqual(
+    []
+  );
+});
+
+it("keeps a slowdown until half of it is back, whatever the machine", () => {
+  const other = (number: number, ratio: number) => {
+    const result = run(number, ratio);
+    for (const row of result.rows) row.history.key = "other machine";
+    return result;
+  };
+  const slow = runs(1.5, 1.5, 1.38, 1.38);
+  expect(ids(slow)).toEqual(["slower:suite-antd:3"]);
+  // Between machines 8% is within the noise, but nothing has come back.
+  expect(ids([...slow, other(5, 1.38), other(6, 1.38)])).toEqual(["slower:suite-antd:3"]);
+  expect(ids([...slow, other(5, 1.47), other(6, 1.47)])).toEqual([]);
+});
+
+it("keeps watching while one reference still compares", () => {
+  const slow = runs(1.5, 1.5, 1.2);
+  const updated = run(4, 1.2);
+  Object.assign(updated.rows[0].other, { domVersion: "2.0.0" });
+  updated.rows[0].history = { key: "b", ratioKey: "b", wallMs: 0.02 };
+  expect(ids([...slow, updated])).toEqual(["slower:suite-antd:3"]);
+  expect(ids([...slow, run(4, 1.2, { setup: "b" })])).toEqual([]);
+});
+
+it("lists a further slowdown as its own, and leaves accepted ones out", () => {
+  const twice = runs(1.5, 1.5, 1.2, 1.2, 1.2, 0.8, 0.8);
+  expect(ids(twice)).toEqual(["slower:suite-antd:3", "slower:suite-antd:6"]);
+  expect(ids(twice, new Set(["slower:suite-antd:3"]))).toEqual(["slower:suite-antd:6"]);
+  expect(ids(twice, new Set(ids(twice)))).toEqual([]);
+});
+
+it("asks for a larger loss from browser projects", () => {
+  const browser = (...ratios: number[]) =>
+    runs(...ratios).map((result) => ({
+      ...result,
+      projects: result.projects.map((project) => ({ ...project, kind: "browser" })),
+      rows: result.rows.map((row) => ({ ...row, group: "browser" }))
+    }));
+  expect(ids(browser(1.5, 1.5, 1.38, 1.38))).toEqual([]);
+  expect(ids(browser(1.5, 1.5, 1.32, 1.32))).toEqual(["slower:browser-antd:3"]);
 });
 
 it("raises slow drift that no single step shows, once", () => {
@@ -78,8 +121,15 @@ it("raises a project that stopped reporting, and a run that measured nothing", (
   expect(ids(runs(1.5, undefined))).toEqual([]);
   expect(ids(runs(1.5, undefined, undefined))).toEqual(["missing:suite-antd:2"]);
   expect(ids(runs(1.5, undefined, undefined, 1.5, 1.5))).toEqual([]);
+  expect(ids(runs(1.5, undefined, undefined, 1.5, undefined, 1.5))).toEqual([
+    "missing:suite-antd:2"
+  ]);
   const empty = run(3, undefined, { reported: false });
   expect(ids([...runs(1.5, 1.5), empty])).toEqual(["empty:3"]);
+  // A build that stays broken is one problem.
+  expect(ids([...runs(1.5, 1.5), empty, run(4, undefined, { reported: false })])).toEqual([
+    "empty:3"
+  ]);
   expect(ids([...runs(1.5, 1.5), empty, run(4, 1.5)])).toEqual([]);
 });
 
@@ -107,8 +157,8 @@ it("opens, updates and closes one issue", () => {
   ).toEqual(["issues/7"]);
   const nothing = run(4, undefined, { reported: false });
   expect(planAlert([...bad, nothing], [open]).map(({ path }: { path: string }) => path)).toEqual([
-    "issues/7",
-    "issues/7/comments"
+    "issues/7/comments",
+    "issues/7"
   ]);
 
   // Closed by a person: accepted. Closed by the workflow: the list is emptied.
@@ -117,6 +167,17 @@ it("opens, updates and closes one issue", () => {
   expect(comment.path).toBe("issues/7/comments");
   expect(close.body).toMatchObject({ state: "closed" });
   expect(close.body.body).toContain("<!-- benchmark-alert [] -->");
+  expect(comment.body.body).toContain("Nothing left to look at");
+  // A setup change says nothing about the slowdown.
+  const [changed] = planAlert([...bad, run(4, 1.2, { setup: "b" })], [open]);
+  expect(changed.body.body).toContain("don't compare: antd");
+
+  // A paired run can't measure a suite that runs in parts.
+  const split = bad.map((result) => ({
+    ...result,
+    rows: result.rows.map((row) => ({ ...row, parts: 12 }))
+  }));
+  expect(planAlert(split, [])[0].body.body).not.toContain("gh workflow run");
 });
 
 it("keeps every finished full run in the history", () => {

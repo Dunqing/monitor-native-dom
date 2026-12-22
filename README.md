@@ -257,13 +257,15 @@ three runs' median is at least 5% from the first three's, and the runs between t
 After each full run, the [Benchmark workflow](.github/workflows/benchmark.yml) keeps one GitHub
 issue up to date (`scripts/benchmark-alert.mjs`). It opens when a project's wall time:
 
-- got slower by the rules above twice in a row, or once by at least twice the threshold;
+- fell below its level, the median of its last three comparable results, by more than the
+  threshold above twice in a row, or once by at least twice the threshold;
 - drifted slower;
 - had no usable result twice in a row, or a run measured nothing at all.
 
-Each entry links to the project and the native-dom commits, with the command that confirms it on one
-machine. A new entry on an open issue also gets a comment. The issue closes itself once every
-project is fine for two runs in a row, or no longer compares because its setup changed. Close it
+Browser projects vary more, so they need a loss of at least 10%. Each entry links to the project and the native-dom commits, with the command that confirms it on one
+machine, where a paired run can measure it. A new entry on an open issue also gets a comment. An
+entry ends once half of the loss is back for two runs in a row, or when a setup change means that
+nothing compares any more, which a comment says. The issue closes when none are left. Close it
 yourself to accept the current results: what it listed won't be raised again.
 
 The feed keeps the latest 14 full runs. `history.jsonl`, also on `benchmark-data`, keeps a smaller
