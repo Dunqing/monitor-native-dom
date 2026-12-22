@@ -85,14 +85,35 @@ describe("incremental benchmark feed", () => {
     expect(updateFeed(feed, first)).toBe(feed);
   });
 
-  it("shows an active run first and falls back to the latest complete full run", () => {
-    const active = { ...project("suite-vueuse", "success"), full: false };
-    const full = { ...metadata, id: 30, number: 3 };
-    const targeted = { ...metadata, id: 20, number: 2, full: false };
-    expect(orderedRuns([full, targeted, active], Date.parse(metadata.publishedAt))[0]).toBe(active);
-    expect(
-      orderedRuns([full, targeted, active], Date.parse(metadata.publishedAt) + 9 * 3_600_000)[0]
-    ).toBe(full);
+  it("opens with the latest finished full run and links to the one in progress", async () => {
+    const { defaultRun, runNotice } = await import(
+      new URL("../dashboard/dashboard.js", import.meta.url).href
+    );
+    const now = Date.parse(metadata.publishedAt);
+    const active = { ...project("suite-vueuse", "success"), id: 50, number: 5 };
+    const full = { ...metadata, id: 30, number: 3, projects: [] };
+    const older = { ...full, id: 10, number: 1 };
+    const targeted = { ...full, id: 40, number: 4, full: false };
+    const runs = orderedRuns([older, full, active, targeted]);
+    expect(runs).toEqual([active, targeted, full, older]);
+    expect(defaultRun(runs, now)).toBe(full);
+    // With no finished full run, the one in progress is all there is.
+    expect(defaultRun([targeted, active], now)).toBe(active);
+
+    const notice = (shown: object, at = now) =>
+      runNotice(runs, shown, at)
+        .map((part: string | { text: string }) => (typeof part === "string" ? part : part.text))
+        .join("");
+    const total = matrix.length;
+    expect(notice(full)).toBe(`Run #5 is in progress: 1 of ${total} projects finished.`);
+    expect(notice(older)).toBe(
+      `Newer results: run #3. Run #5 is in progress: 1 of ${total} projects finished.`
+    );
+    expect(notice(active)).toBe(
+      "Run #5 is still in progress, so these figures cover only part of it. Show run #3, the latest finished run"
+    );
+    // A run that stopped publishing is not in progress any more.
+    expect(notice(full, now + 9 * 3_600_000)).toBe("");
   });
 
   it("stops treating an unfinished run as live once a newer full run finished after it", async () => {

@@ -167,6 +167,7 @@ h1 {
   font-weight: 550;
 }
 #message,
+#notice,
 #no-rows,
 noscript {
   display: block;
@@ -174,6 +175,9 @@ noscript {
   background: var(--subtle);
   border-inline-start: 2px solid var(--axis);
   font-size: 13px;
+}
+#notice {
+  margin: 0;
 }
 [hidden] {
   display: none !important;

@@ -400,9 +400,72 @@ export const isLive = (run, now = Date.now(), runs = []) =>
       lastUpdate(other) >= lastUpdate(run)
   );
 
-export function orderedRuns(runs, now = Date.now()) {
-  const priority = (run) => (isLive(run, now, runs) ? 2 : run.full ? 1 : 0);
-  return [...runs].sort((a, b) => priority(b) - priority(a) || b.number - a.number);
+/** Every run, newest first. */
+export const orderedRuns = (runs) => [...runs].sort((a, b) => b.number - a.number);
+
+/**
+ * The run the page opens with: the newest finished full run. A run in progress has only some of
+ * its projects, so its totals would mislead; it leads only when there is nothing else to show.
+ */
+export function defaultRun(runs, now = Date.now()) {
+  const priority = (run) =>
+    run.full && !run.inProgress ? 3 : isLive(run, now, runs) ? 2 : run.full ? 1 : 0;
+  return [...runs].sort((a, b) => priority(b) - priority(a) || b.number - a.number)[0];
+}
+
+/** How many of a run's projects have finished. */
+export const finishedProjects = (run) =>
+  run.inProgress ? run.projects.filter(({ status }) => status).length : run.projects.length;
+
+/**
+ * What to say above the results about other runs, as parts of text and `{ run, text }` links:
+ * the shown run is still going, another one is, or a newer full run has finished.
+ */
+export function runNotice(runs, shown, now = Date.now()) {
+  const progress = (run) => `${finishedProjects(run)} of ${run.projects.length} projects finished`;
+  const latest = defaultRun(runs, now);
+  const newer = latest.number > shown.number && !latest.inProgress ? latest : undefined;
+  const parts = [];
+  if (isLive(shown, now, runs)) {
+    parts.push(
+      `Run #${shown.number} is still in progress, so these figures cover only part of it.`
+    );
+    if (latest !== shown)
+      parts.push(" ", { run: latest, text: `Show run #${latest.number}, the latest finished run` });
+    return parts;
+  }
+  if (newer) parts.push("Newer results: ", { run: newer, text: `run #${newer.number}` }, ".");
+  for (const run of runs)
+    if (run !== shown && isLive(run, now, runs))
+      parts.push(
+        parts.length ? " " : "",
+        { run, text: `Run #${run.number}` },
+        ` is in progress: ${progress(run)}.`
+      );
+  return parts;
+}
+
+/**
+ * Runs `render`, which replaces part of the page, and gives the keyboard focus back to the new
+ * copy of the control that had it: the same kind of control with the same name, or else in the
+ * same place, under the nearest ancestor with an id.
+ */
+export function keepFocus(document, render) {
+  const active = document.activeElement;
+  const scope = active?.parentElement?.closest("[id]");
+  if (!scope) return render();
+  const alike = () =>
+    [...(document.getElementById(scope.id)?.querySelectorAll(active.tagName) ?? [])].filter(
+      ({ className }) => String(className) === String(active.className)
+    );
+  const nameOf = (node) => node.title || node.getAttribute("aria-label") || node.textContent.trim();
+  const [index, name] = [alike().indexOf(active), nameOf(active)];
+  const result = render();
+  if (!active.isConnected) {
+    const nodes = alike();
+    (nodes.find((node) => nameOf(node) === name) ?? nodes[index])?.focus({ preventScroll: true });
+  }
+  return result;
 }
 
 /** The metrics the tables can show, by their name in the URL (?metric=memory). */
@@ -580,7 +643,6 @@ export function renderDashboard(root, feed) {
   const filter = get("#project");
   let runs = [];
   let run;
-  let selectedRun;
   // A run picked by number in the URL (?run=13), applied once the feed has it.
   let linkedRun = new URL(root.ownerDocument.location.href).searchParams.get("run");
   // Per table: the column to sort by, as "<group index>:<reference>".
@@ -622,7 +684,21 @@ export function renderDashboard(root, feed) {
   let target;
 
   function update(nextFeed) {
-    renderExperiments(get("#experiments"), nextFeed.experiments, { create, link });
+    keepFocus(root.ownerDocument, () => show(nextFeed));
+  }
+
+  // What the results were last drawn from: the shown run and the runs its trends look back on.
+  let drawn;
+  let drawnExperiments;
+  const drawnFrom = () => JSON.stringify(runs.filter(({ number }) => number <= run.number));
+
+  function show(nextFeed) {
+    // Drawing again closes nothing the reader opened, but skip it when nothing changed.
+    const experiments = JSON.stringify(nextFeed.experiments ?? []);
+    if (experiments !== drawnExperiments) {
+      drawnExperiments = experiments;
+      renderExperiments(get("#experiments"), nextFeed.experiments, { create, link });
+    }
     runs = orderedRuns(nextFeed.runs);
     if (!runs.length) {
       get("#results").hidden = true;
@@ -634,31 +710,27 @@ export function renderDashboard(root, feed) {
       );
       return;
     }
-    runSelect.replaceChildren(
-      ...runs.map((run) =>
-        option(
-          String(run.id),
-          [
-            `#${run.number}`,
-            shortDate.format(new Date(run.publishedAt)),
-            !run.full && "targeted",
-            run.inProgress && (isLive(run, Date.now(), runs) ? "running" : "partial")
-          ]
-            .filter(Boolean)
-            .join(" · ")
-        )
-      )
+    const labels = runs.map((run) =>
+      [
+        `#${run.number}`,
+        shortDate.format(new Date(run.publishedAt)),
+        !run.full && "targeted",
+        run.inProgress && (isLive(run, Date.now(), runs) ? "in progress" : "partial")
+      ]
+        .filter(Boolean)
+        .join(" · ")
     );
+    // New options would close the open list, so only when they differ.
+    if (labels.join("\n") !== [...runSelect.options].map(({ text }) => text).join("\n"))
+      runSelect.replaceChildren(...runs.map((run, index) => option(String(run.id), labels[index])));
+    // The run in the URL, then the one already shown: a refresh never moves the reader.
     const linked = linkedRun && runs.find(({ number }) => String(number) === linkedRun);
-    if (linked) {
-      selectedRun = String(linked.id);
-      linkedRun = undefined;
-    }
-    if (selectedRun && runs.some(({ id }) => String(id) === selectedRun)) {
-      runSelect.value = selectedRun;
-    }
+    if (linked) linkedRun = undefined;
+    run = linked || runs.find(({ id }) => id === run?.id) || defaultRun(runs);
+    runSelect.value = String(run.id);
     if (!get("#message").hidden) get(".directory").open = false;
-    renderRun();
+    renderNotice();
+    if (drawnFrom() !== drawn) renderRun();
     get("#message").hidden = true;
     get("#results").hidden = false;
   }
@@ -1282,13 +1354,34 @@ export function renderDashboard(root, feed) {
     get("#no-rows").hidden = shown > 0 || (metricEmpty && !filter.value.trim());
   }
 
+  function renderNotice() {
+    const notice = get("#notice");
+    const parts = runNotice(runs, run).map((part) => {
+      if (typeof part === "string") return part;
+      const url = new URL(root.ownerDocument.location.href);
+      url.searchParams.set("run", String(part.run.number));
+      const anchor = link(part.text, url.href);
+      anchor.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        selectRun(part.run);
+        runSelect.focus({ preventScroll: true });
+      });
+      return anchor;
+    });
+    // It is announced when it changes, so leave it alone when it doesn't.
+    const text = parts.map((part) => part.textContent ?? part).join("");
+    if (notice.textContent !== text || notice.dataset.url !== root.ownerDocument.location.href)
+      notice.replaceChildren(...parts);
+    notice.dataset.url = root.ownerDocument.location.href;
+    notice.hidden = !parts.length;
+  }
+
   function renderRun() {
-    run = runs.find(({ id }) => String(id) === runSelect.value);
+    drawn = drawnFrom();
     const missing = run.projects.filter(({ reported }) => !reported);
     const got = run.projects.length - missing.length;
-    const finished = run.inProgress
-      ? run.projects.filter(({ status }) => status).length
-      : run.projects.length;
+    const finished = finishedProjects(run);
     const failed = run.projects.filter(({ status }) => status === "failure").length;
     const progress = run.inProgress
       ? `${finished} of ${run.projects.length} projects finished`
@@ -1362,15 +1455,21 @@ export function renderDashboard(root, feed) {
     renderRows();
   }
 
-  runSelect.addEventListener("change", () => {
-    selectedRun = runSelect.value;
+  function selectRun(next) {
+    run = next;
+    linkedRun = undefined;
+    runSelect.value = String(run.id);
     open.clear();
     renderRun();
     // Keep the picked run in the URL so the page can be linked as shown.
     const url = new URL(root.ownerDocument.location.href);
     url.searchParams.set("run", String(run.number));
     root.ownerDocument.defaultView?.history.replaceState(null, "", url);
-  });
+    renderNotice();
+  }
+  runSelect.addEventListener("change", () =>
+    selectRun(runs.find(({ id }) => String(id) === runSelect.value))
+  );
   filter.addEventListener("input", renderRows);
 
   // Open, highlight and scroll to the project the hash names, if this run has it.

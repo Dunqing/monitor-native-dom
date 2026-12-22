@@ -58,12 +58,23 @@ export function renderExperiments(section, experiments, { create, link }) {
   const list = [...(experiments ?? [])].sort((a, b) => b.number - a.number);
   section.hidden = list.length === 0;
   const body = section.querySelector(".experiments-body");
-  const cards = list.map((experiment) => card(experiment, { create, link }));
+  // A refresh keeps the cards the reader opened.
+  const opened = new Set(
+    [...body.querySelectorAll("details[open]")].map((node) => node.dataset.key)
+  );
+  const cards = list.map((experiment) => {
+    const node = card(experiment, { create, link });
+    node.dataset.key = String(experiment.id);
+    node.open = opened.has(node.dataset.key);
+    return node;
+  });
   if (cards.length <= shown) {
     body.replaceChildren(...cards);
     return;
   }
   const older = create("details", undefined, "experiments-older");
+  older.dataset.key = "older";
+  older.open = opened.has("older");
   const count = cards.length - shown;
   older.append(
     create("summary", `${count} older ${count === 1 ? "experiment" : "experiments"}`),

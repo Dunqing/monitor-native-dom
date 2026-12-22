@@ -114,8 +114,8 @@ share, which moves ratios by a few percent: check the machine before reading a s
 runs as a native-dom change.
 
 For native-dom `main` runs from monitor `main`, each project publishes to the dashboard when its
-job finishes. The page refreshes about once a minute during an active run; earlier runs remain
-selectable. The final Actions summary archives the matrix. Runs against another branch, tag, or
+job finishes. The page opens with the newest finished full run and links to the one in progress; it
+refreshes about once a minute during an active run, and earlier runs remain selectable. The final Actions summary archives the matrix. Runs against another branch, tag, or
 explicit SHA are available in Actions but do not update the dashboard. Raw reports are Actions
 artifacts; set `upload-logs`
 for detailed benchmark logs, which can contain test output and stack traces. Benchmark jobs set
