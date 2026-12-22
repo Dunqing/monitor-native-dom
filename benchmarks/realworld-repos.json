@@ -153,6 +153,11 @@
       "dir": "antd",
       "url": "https://github.com/ant-design/ant-design",
       "commit": "2e65ea2e21643f26f0c78c12a4a29c7a2b04b78b"
+    },
+    {
+      "dir": "trilium",
+      "url": "https://github.com/TriliumNext/Trilium",
+      "commit": "11f3e3feb81170a7e5636e1d9f2e998a82bbc5aa"
     }
   ]
 }

@@ -1,0 +1,255 @@
+{
+  "source": "TriliumNext/Trilium 11f3e3fe apps/client, Vitest 5.1.2, with the release binding (native-dom 24547c2). Every test here passes on happy-dom 21.0.4, the project's own; each failure was checked against Playwright's Chromium 159.0.8154.112 and failed in 3 of 3 runs of its file.",
+  "groups": [
+    {
+      "reason": "test/environment issue: Trilium's stubHighlightApi (src/test/highlights.ts) swaps Highlight for a Set subclass and puts a Map on CSS's prototype, but CSS.highlights is a real HighlightRegistry own property in native-dom, as in Chromium 159, so its set() rejects the fake (\"parameter 2 is not of type 'Highlight'\"); in one test the throw comes from an effect after it ends, an unhandled error that fails the run; with CSS.highlights replaced by a Map, all 368 tests of these files pass",
+      "tests": [
+        "Board filtering > marks the matched tokens in the card titles",
+        "ContentEmbed > lets the find search text, and shows a collapsed box for a current match",
+        "ContentEmbed > lets the find search the boxes in its text, and shows a collapsed one",
+        "FindInHtml > drives the find bar, and marks it stale as embeds change",
+        "FindInHtml > findBoxClosed clears the primary and the secondary marks together",
+        "FindInHtml > highlightExtraTokens marks non-seed tokens with the muted secondary class only",
+        "FindInHtml > highlightExtraTokens safely handles tokens containing regex metacharacters",
+        "FindInHtml > marks the seed term with the primary find-result class and counts matches",
+        "FindInHtml > shows the tab that holds the current match",
+        "FindInHtml checks > changes nothing once its check fails after the content arrives or the search",
+        "FindInHtml checks > names the ranges of its matches; scrolls at once only for an instant step",
+        "HighlightedHtml > leaves math out of the match and of the marks",
+        "HighlightedHtml > marks again when the markup or the tokens change, and clears without tokens",
+        "HighlightedHtml > renders the markup and marks a match across inline formatting",
+        "HighlightedText > marks the matched tokens and clears them when the tokens go away",
+        "HighlightedText > re-applies the marks when the text changes under the same tokens",
+        "HtmlNoteFindTarget > leaves the matches of an embed to the target of its content",
+        "HtmlNoteFindTarget > opens a collapsed block around an embed, and no block around its own content",
+        "HtmlNoteFindTarget > searches the content of a box around the boxes nested in it",
+        "HtmlNoteFindTarget > searches the content of a note around its embeds, and reveals a match",
+        "LinkMentionList > filters the headings and anchors by the text typed after the link",
+        "LinkMentionList > keeps the width of the notes, and their height until the text filters",
+        "LinkMentionList > matches words in any order, ignoring accents, and nests headings per kind",
+        "LinkMentionList > opens on the first match, also where a later one is named as the text",
+        "LinkMentionList > says so when no heading or anchor matches, and leaves the keys to the host",
+        "PdfPages while filtering > asks for no thumbnail it already has, whatever the query",
+        "PdfPages while filtering > keeps its place when the viewer moves to another page",
+        "PdfPages while filtering > lists the pages whose number matches from the lowest, back at the top of the list",
+        "SearchResultCard > links with the words the note matched, falling back to the search tokens (#11787)",
+        "SearchResultCard > renders the title, breadcrumb, snippet HTML, badges, and a bare-noteId link",
+        "WindowedHighlight > draws against the viewport without a scroller, and groups ranges by their block under the root",
+        "WindowedHighlight > draws every range where the browser has no IntersectionObserver",
+        "WindowedHighlight > draws the blocks within one view of the visible part, then follows the observer",
+        "addHighlights / removeHighlights > adds to and removes from a named highlight at its priority",
+        "createNoteMentionList > links the note picked, then points its link at a heading, in a text editor",
+        "the outline while its tab filters > lists the matches flat with the headings above them, then the tree again",
+        "useEditorCompletions > follows a note picked after an @ with its headings and anchors when enabled, and links the one picked",
+        "useImperativeSearchHighlighlighting > caps the matches of a regex token",
+        "useImperativeSearchHighlighlighting > clears previous highlights once the tokens are cleared",
+        "useImperativeSearchHighlighlighting > highlights matches and opens the collapsed <details> that contains them",
+        "useImperativeSearchHighlighlighting > keeps a decomposed accent inside the match it belongs to",
+        "useImperativeSearchHighlighlighting > leaves a collapsed block closed when it holds no match",
+        "useImperativeSearchHighlighlighting > leaves the DOM of the highlighted element untouched",
+        "useImperativeSearchHighlighlighting > leaves the content of script and style elements alone",
+        "useImperativeSearchHighlighlighting > matches a final sigma whatever the case of the text",
+        "useImperativeSearchHighlighlighting > matches a multi-word token as one phrase across any whitespace, ignoring case",
+        "useImperativeSearchHighlighlighting > skips an invalid regex token without throwing",
+        "useImperativeSearchHighlighlighting > still highlights when given legacy string[] input",
+        "useImperativeSearchHighlighlighting > stops drawing its highlights once unmounted",
+        "useImperativeSearchHighlighlighting > wraps a CJK substring match inside a larger word",
+        "useImperativeSearchHighlighlighting > wraps a diacritic match when searching a plain, unaccented token (#10616)",
+        "useImperativeSearchHighlighlighting > wraps an unaccented match when searching an accented token",
+        "useImperativeSearchHighlighlighting > wraps every match of a regex-typed token (#5332)",
+        "useImperativeSearchHighlighlighting > wraps only the non-empty matches of a regex that can match nothing"
+      ]
+    },
+    {
+      "reason": "test/environment issue: calls window.happyDOM (setURL, settings), which only happy-dom has",
+      "tests": [
+        "an email channel with OAuth 2.0 > signs in by redirect on a server under a path: names the address to register, opens the provider in a new tab, and follows the sign-in to its end",
+        "live print > ignores the end of a job that a newer live print replaced",
+        "live print > keeps a single target when a second live print starts before the first ended",
+        "live print > marks the target, prints the light baseline and applies printCss, then restores everything",
+        "live print > prints scroll containers at full height without a scrollbar",
+        "live print > prints through the browser dialog and restores the window afterwards",
+        "live print > prints without a printCss stylesheet that fails to load",
+        "loadCustomCss > links code/css targets, skips others and tolerates missing or failing targets",
+        "parseNavigationStateFromUrl > compares against window.location by default",
+        "renderEmbedPreview > omits the player's origin param when not served from a web origin (desktop custom protocol)"
+      ]
+    },
+    {
+      "reason": "test/environment issue: passes a plain EventTarget as MessageEventInit.source, which Chromium 159 rejects too (it must be a Window, MessagePort or ServiceWorker)",
+      "tests": [
+        "PdfViewer for a document of its own > asks its frame where it reads, and reports each reading of its own load",
+        "PdfViewer for a document of its own > builds the ToC cache of its document, and saves only the answers of its own frame"
+      ]
+    },
+    {
+      "reason": "test/environment issue: stubs showPopover() with vi.fn(), so the popover menu stays display: none and focus() is refused, as in Chromium 159",
+      "tests": [
+        "useTopLayerContextMenu > closes the menu when the note scrolls, keeping the focus in the drawing"
+      ]
+    },
+    {
+      "reason": "test/environment issue: the wizard's last step calls location.reload() unmocked; native-dom throws NotSupportedError (it doesn't navigate, docs/migration.md#navigation) and the rejection is unhandled after the test ends, which fails the run; Chromium would reload the page",
+      "tests": [
+        "the menu, and what each way out of it commits to > leaves the knowledge base alone and reopens it when that way back is taken"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: CSS values serialize as Chromium 159 does, where happy-dom keeps the authored text: colors as rgb()/rgba() (hex, hsl(), transparent), numbers to 6 significant digits (88.2812%, 12.7222px, translateY(-23.3333%)), 0 lengths as 0px, calc(100% * x) simplified, box-shadow color first, computed align-items flex-start as flow-start, min-width auto as 0px outside flex and grid, and form.method in lowercase",
+      "tests": [
+        "GpxPreview > decodes a binary response and paints the profile in the note's own colour",
+        "Next theme of the drawing's properties panel > draws the groups as cards in both layouts, larger in the phone layout",
+        "Next theme of the drawing's properties panel > frames the phone panel as a menu, which scrolls inside its frame in the sheet",
+        "Next theme of the drawing's properties panel > lays out the phone groups in two columns of at least 270px, spaced by borders",
+        "PickerColumn > moves a clicked value to the center on a spring, and reports it at once",
+        "PickerColumn > moves at once with motion turned off",
+        "PickerColumn > moves to a new `value` unreported, and shows its own value until `value` changes",
+        "PickerColumn > turns past the ends of a looping column, and stops at the ends of others",
+        "PickerColumn > under a finger > follows it, and glides on after a flick, slowing down to stop on a value",
+        "PickerColumn > under a finger > settles on the nearest value after a slow drag, and stops a glide it touches",
+        "PickerColumn > under a finger > shows the value in the center in place while a glide is fast",
+        "PickerColumn > vibrates as the user moves each value to the center, not for a new `value`",
+        "PickerColumn > with `emptyLabel` > adds an entry for no value before the first value that can be picked",
+        "PickerColumn > with `emptyLabel` > follows new limits without moving the values or giving a tick",
+        "PickerColumn > with `emptyLabel` > moves to the entry for a new `value` of `undefined`, the short way round",
+        "PickerColumn > with `emptyLabel` > picks the entry with a click or a key, and reports `undefined` for it",
+        "PickerColumn > with `emptyLabel` > turns through the entry in a looping column, whose copies repeat it",
+        "PickerColumn > with `loopStart` > reads from it: the entry comes before it, Home goes there and End before it",
+        "PickerColumn > with `min` and `max` > disables the values outside them, and stops at them instead of turning",
+        "PickerColumn > with `min` and `max` > keep a finger, a glide and a held arrow within them",
+        "Plugin type widget > reads the colors of the theme as plain colors, each from the first property that the theme declares",
+        "ScrollRail lines > draws a highlight's hue at the theme's saturation and lightness, and a gray in its gray",
+        "TabSwipe > on the note screen of a phone > pulls the note past the last tab against a growing resistance, and springs it back",
+        "Timeline > the estimate and the width > settles the estimate again once the scroll rests, and keeps the view",
+        "buildColumnDefinitions — colour columns > shows a colour as the chip a set of colours wears, and an unset one as nothing",
+        "embed boxes > lets an extended code block, and no other embed, sit beside a wrapped box",
+        "extractHighlightsFromStaticHtml > formatting nested with a coloured run > reports a bold highlight once",
+        "logoutCommand > submits a CSRF-protected form navigation to the logout route",
+        "setupLeftPaneResizer > in the vertical layout, reserves the peek button while it shows",
+        "setupLeftPaneResizer > when left pane is hidden in vertical layout, reserves launcher-pane width",
+        "spreadsheet preview styling > lets a cell's own styling outrank the preview defaults, which still reach a plain cell",
+        "the slash command menu > is as wide as a menu when it opens as a submenu",
+        "the slash command menu > puts the icon of a row beside the first line of its title, in a submenu too",
+        "time > fits the columns to the height of the days and their header beside them",
+        "useBoardDrag, carrying a card > carries a copy under the pointer without redrawing the board"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: vi.spyOn on location.assign, reload or href, or vi.stubGlobal('location'), fails because Location's members and window.location are [LegacyUnforgeable] and non-configurable in Chromium 159 as in native-dom (Cannot redefine property)",
+      "tests": [
+        "PasswordLogin > includes the TOTP token only when TOTP is enabled",
+        "PasswordLogin > posts the password read from the DOM (autofill-safe) and navigates on success",
+        "SyncFailed > finishes setup directly when the retry converges before the next transition",
+        "SyncInProgress > finishes by reloading in a browser and leaves the window to the main process on Electron",
+        "electron-aware helpers > reloadFrontendApp falls back to location.reload without electron and skips logging when no reason",
+        "electron-aware helpers > restartDesktopApp restarts via electron or reloads otherwise",
+        "getNetworkAddresses, deciding whose word to trust for this device's address > distrusts a bracketed IPv6 loopback address the same way",
+        "getNetworkAddresses, deciding whose word to trust for this device's address > distrusts its own loopback address and asks the server instead, as a webview on the same device would hit",
+        "getNetworkAddresses, deciding whose word to trust for this device's address > still asks the server in Electron, whose location points at the internal protocol rather than a real listener",
+        "getNetworkAddresses, deciding whose word to trust for this device's address > trusts the page's own address when a plain browser reached it over the network",
+        "login App — SSO branch > navigates to the OpenID route when the SSO button is clicked",
+        "set-password App > posts to the set-password route once valid, and opens the app when taken"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: inserting an iframe without src fires a trusted load event at once, as in Chromium 159, so the PDF viewer starts one more table-of-contents build before the test's own fake load (request ids and call counts are off by one); happy-dom fires none",
+      "tests": [
+        "the build of the table of contents > asks nothing where the cache is valid, or where the server reads the PDF itself",
+        "the build of the table of contents > asks the viewer to build after a load where the server cannot read the PDF, and saves its answer",
+        "the build of the table of contents > builds the PDF a reload brings, and drops the late answer for the one before",
+        "the build of the table of contents > builds the bytes of the last of several saves, which go to the viewer with the request",
+        "the build of the table of contents > does not retry a table of contents that the server refuses",
+        "the build of the table of contents > remembers the heading titles of a ready cache, and none of a stale one",
+        "the build of the table of contents > saves nothing for a failed build, nor for an answer after its time ran out",
+        "the build of the table of contents > starts nothing for a save that completes after the viewer loaded another document",
+        "the coordinator of the build > fails when its PUT fails, and when the viewer does not answer in time",
+        "the coordinator of the build > is building from before its GET, and leaves a failed answer on a demand",
+        "the coordinator of the build > joins a running build of a save, and builds a later demand from the save's bytes",
+        "the coordinator of the build > lets a viewer load supersede the build of a save"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: the plugin's srcdoc iframe really loads, as in Chromium 159, and its trusted load connects the component to the real inner frame, so the test's fake load reads as the frame navigating away and later messages go unanswered; happy-dom never loads it",
+      "tests": [
+        "Plugin type widget > draws only the latest picture that the split editor asked for",
+        "Plugin type widget > keeps the frame of a split editor off screen, and asks it for each picture, which the page shows",
+        "Plugin type widget > reads and writes the options of a plugin for its frame, once it asks",
+        "Plugin type widget > runs a plugin in a frame that it feeds by messages, never in the page",
+        "Plugin type widget > saves a file that the frame hands over only for a plugin with the permission",
+        "Plugin type widget > sends the frame the colors, variables and font of a new theme of the same color scheme",
+        "Plugin type widget > sends the frame the saved picture, and the content that loaded before it connected",
+        "Plugin type widget > shows the note as loading until the plugin has rendered, and while it asks for it, with the frame hidden",
+        "Plugin type widget > starts the frame again when the loading overlay retries a plugin that does not finish loading"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: waits one setTimeout(0) for work that Preact effects or CodeMirror defer to requestAnimationFrame; in Chromium 159, as in native-dom, the timeout runs before the next frame, where happy-dom runs the frame first",
+      "tests": [
+        "Board drag and drop > brings the column the card landed in to the middle, on a board that snaps",
+        "Board drag and drop > holds open a gap the height of the card being carried",
+        "Board drag and drop > opens the gap without a transition as a card is lifted",
+        "Board drag and drop > takes back the room the gap held once the card is let go",
+        "Board drag and drop > takes the transforms off without a transition once a card has landed",
+        "SpaceUsage page on a phone > lets the selection go when the ground under it moves",
+        "createSearchFieldEditor > lists the names after # as the attribute panel does, leaving Enter to the search until one is arrowed to"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: without layout the submenu is never placed and stays visibility: hidden, so focus() on its filter input is refused, as in Chromium 159 for a hidden element; happy-dom focuses it",
+      "tests": [
+        "Dropdown > filters the rows a filterable submenu of components draws from data, on a desktop and on a phone",
+        "contextMenu > keyboard > filtering a filterable submenu > gives Right and Left to the menu where the caret has nowhere to go",
+        "contextMenu > keyboard > filtering a filterable submenu > leaves editing to the input, and keeps the keys that pick a match",
+        "contextMenu > keyboard > filtering a filterable submenu > lets Escape empty the input before it closes anything, and gives the menu its keys back",
+        "contextMenu > keyboard > filtering a filterable submenu > offers an input to filter with, which typing from the menu moves into"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: assigning a plain object to window.location navigates to '[object Object]' through the href setter, as in Chromium 159, instead of replacing location",
+      "tests": [
+        "CSRF token handling > isCsrfError returns true only for 403 with the invalid-token message",
+        "WebSocket transport > derives a wss:// URI from an https origin"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: DOMParser returns a parsererror document for the unclosed <svg>, as in Chromium 159, so getSizeFromSvg finds no viewBox and returns null",
+      "tests": ["getSizeFromSvg > parses viewbox"]
+    },
+    {
+      "reason": "Chromium-correct: the reopened find bar is rendered, so jQuery's :visible is true (getClientRects().length 1, as in Chromium 159) and reopen waits for a search the test is still holding; happy-dom reports it hidden",
+      "tests": [
+        "FindWidget requests > runs a close's cleanup after the request before it; recovers from a failure"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: removing the focused textarea fires blur and focusout, as in Chromium 159, and the blur closes the field; happy-dom fires neither",
+      "tests": [
+        "Board card > opens the field under the focused card for Enter, and over it for Shift and Enter"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: without layout the scale is 0/0, and 'rotate(90deg) scale(NaN)' is invalid in Chromium 159 as in native-dom, so style.transform stays empty",
+      "tests": [
+        "VideoPreview > view controls > rotates in quarter turns, scaling the sideways ones down to fit"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: DOMPurify keeps the <p> of '<p>x</p>', as in Chromium 159; under happy-dom it strips it to the text the test expects",
+      "tests": [
+        "ChatMessage thinking > marks only the text after the last thought or tool call as the reply"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: Radix's DialogOverlay passes a forwardRef object as the element name, and createElementNS throws InvalidCharacterError for '[object Object]', as in Chromium 159; happy-dom creates the element",
+      "tests": [
+        "installRadixPortalFixes > keeps Univer's dialog open when an item in a dropdown inside it is picked"
+      ]
+    },
+    {
+      "reason": "Chromium-correct: element.click() gives the click event which 1, as in Chromium 159, so Trilium's document-level link handler follows the clicked result into an app context the test never set up (appContext.tabManager is undefined), an unhandled error after the test passes; happy-dom 21.0.4 leaves which undefined and the handler ignores the click",
+      "tests": [
+        "QuickSearch > leaves the results closed for an empty query, and closes them when one is opened"
+      ]
+    }
+  ]
+}

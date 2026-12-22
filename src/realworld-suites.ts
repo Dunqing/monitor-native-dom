@@ -175,6 +175,26 @@ const mantineActFiles = [
 const gitbutlerJsonImport =
   'loads emojibase-data/en/compact.json through Node without the "type: json" import attribute';
 
+// Trilium client test files that pin jsdom in a docblock; see trilium-client.
+const triliumJsdomFiles = [
+  "src/plugins/plugin_print.spec.ts",
+  "src/services/bookmark_jump_preview.spec.ts",
+  "src/services/content_renderer_text.spec.ts",
+  "src/services/link_targets_marks.spec.ts",
+  "src/services/sanitize_content.spec.ts",
+  "src/widgets/collections/presentation/model.spec.ts",
+  "src/widgets/dialogs/confirm.spec.tsx",
+  "src/widgets/sidebar/Backlinks.spec.tsx",
+  "src/widgets/type_widgets/code/Code.spec.tsx",
+  "src/widgets/type_widgets/handwriting/handwriting_export.spec.ts",
+  "src/widgets/type_widgets/handwriting/handwriting_print.spec.ts",
+  "src/widgets/type_widgets/markdown/Markdown.spec.ts",
+  "src/widgets/type_widgets/mind_map/MindMap.spec.tsx",
+  "src/widgets/type_widgets/mind_map/export.spec.ts",
+  "src/widgets/type_widgets/text/ai_assistant_stream.spec.ts",
+  "src/widgets/type_widgets/text/ai_quick_actions.spec.ts"
+];
+
 function mantineFiles(files: string[]): string {
   return `/packages/(?:${files.join("|")})$`;
 }
@@ -1217,6 +1237,35 @@ export const suites: Suite[] = [
       }
     ],
     commands: vitestCommands([])
+  },
+  {
+    name: "trilium-client",
+    ecosystem: "react",
+    tier: "apps",
+    cwd: join(defaultRoot, "trilium", "apps", "client"),
+    description:
+      "Trilium Notes' client (Preact) at 11f3e3fe on Vitest 5.1.2, overriding its default happy-dom.",
+    // Its tests are written against happy-dom 21, newer than the harness's, and some
+    // files set happy-dom settings in a docblock.
+    ownHappyDom: true,
+    excludedFiles: [
+      ...triliumJsdomFiles.map((glob) => ({
+        glob,
+        reason:
+          "pins jsdom in a docblock, which overrides the harness's environment, so every side would run jsdom"
+      })),
+      {
+        glob: "src/services/shortcuts.spec.ts",
+        reason:
+          "assigns window.document at the top level, which is getter-only in Chromium 159 as in native-dom, so the file fails to load (72 tests)"
+      }
+    ],
+    // vitestCommands passes the harness's happy-dom environment; Vitest's built-in one loads
+    // the suite's own happy-dom, as ownHappyDom intends.
+    commands: {
+      ...vitestCommands([], ["native-dom"]),
+      "happy-dom": ["pnpm", "exec", "vitest", "run", "--environment", "happy-dom", "--reporter=dot"]
+    }
   }
 ];
 

@@ -7,6 +7,9 @@
     "Split the large suites so each part's job takes about 60-100 minutes with three rounds and a warmup: n8n in 12 parts (about 5 hours a round whole), Directus, Element Web and Mattermost in 2. n8n skips the warmup: its first round runs as fast as the later ones, and in seven full runs that round and the next two gave the same ratios as five warmed rounds to within 1%. Suites with one DOM (tanstack-query-core) aren't compared.",
     "isolateOffBaseline: Vitest suites also run every DOM with --no-isolate on the project's pool: happy-dom and jsdom are the matched reference for realmPool, and native-dom is compared with them like for like. Off by default: most projects' tests share state between files and fail on happy-dom and jsdom without isolation. On only where both pass without skipping any test."
   ],
+  "notBenchmarked": {
+    "trilium-client": "Added on 2026-12-22 for Compatibility runs only; it joins the benchmark once its results have held for a while."
+  },
   "defaults": {
     "rounds": 2,
     "ownCostRuns": 1,

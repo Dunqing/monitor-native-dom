@@ -297,6 +297,8 @@ at-a-glance tiles or trends. Branch names and commits are public on the page.
 
 [Compatibility](.github/workflows/compatibility.yml) runs selected entries once on native-dom
 on **Node 24**. The summary reports test results and wall time; it does not enforce timing budgets.
+It covers every suite and browser project, Benchmark the same set except the suites that
+`notBenchmarked` in `benchmarks/benchmark-plan.json` lists, with why (Trilium's client, for now).
 
 ```sh
 gh workflow run compatibility.yml -R Dunqing/monitor-native-dom --ref main \
