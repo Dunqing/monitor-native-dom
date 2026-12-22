@@ -69,26 +69,25 @@ const diagnosticViews = new Set(["realm-matched", "noisolate", "vm"]);
 const referenceOrder = ["happy-dom", "jsdom", "chromium"];
 const metricText = {
   wallMs: {
+    title: "Wall time",
     label: "wall time",
     more: "slower",
     less: "faster",
-    win: "Faster",
-    description:
-      "Median wall time of the timed rounds; small print shows the fastest–slowest round."
+    win: "Faster"
   },
   peakPssMB: {
+    title: "Peak memory",
     label: "peak memory",
     more: "more memory",
     less: "less memory",
-    win: "Less memory",
-    description: "Median peak proportional memory (PSS) of the whole process tree."
+    win: "Less memory"
   },
   ownCostMs: {
+    title: "DOM + setup",
     label: "DOM + setup",
     more: "more DOM time",
     less: "less DOM time",
-    win: "Less DOM time",
-    description: "Environment setup plus DOM CPU time. This is not total runner CPU."
+    win: "Less DOM time"
   }
 };
 const reasonText = {
@@ -132,36 +131,6 @@ export function ratioFor(row, metric) {
   if (row.reasons.length || (metric === "ownCostMs" && row.invalidProfile)) return;
   if (positive(actual) && positive(reference) && positive(reference / actual))
     return reference / actual;
-}
-
-export function historicalChange(row, metric, run, runs) {
-  const current = row.native?.[metric];
-  const noise = row.history?.[metric];
-  if (!row.history?.key || !positive(current) || !Number.isFinite(noise)) return;
-  let baseline;
-  for (const previous of runs) {
-    if (
-      previous.number >= run.number ||
-      previous.nativeCommit === run.nativeCommit ||
-      (baseline && previous.number <= baseline.number)
-    )
-      continue;
-    const match = previous.rows.find(
-      (candidate) =>
-        candidate.history?.key === row.history.key &&
-        Number.isFinite(candidate.history[metric]) &&
-        positive(candidate.native?.[metric])
-    );
-    if (match)
-      baseline = {
-        number: previous.number,
-        value: match.native[metric],
-        noise: match.history[metric]
-      };
-  }
-  if (!baseline || Math.abs(Math.log(current / baseline.value)) <= Math.max(noise, baseline.noise))
-    return;
-  return { number: baseline.number, percent: (current / baseline.value - 1) * 100 };
 }
 
 function format(value, metric) {
@@ -261,8 +230,6 @@ export function excludedText(excluded) {
   if (!excluded || typeof excluded !== "object") return;
   const count = (value) => (Number.isSafeInteger(value) && value > 0 ? value : 0);
   const byDom = Object.entries(excluded.byDom ?? {}).map(([dom, n]) => [dom, count(n)]);
-  const tests =
-    count(excluded.nativeDom) + count(excluded.skipList) + byDom.reduce((sum, [, n]) => sum + n, 0);
   const files = count(excluded.excludedFiles);
   const parts = [
     count(excluded.nativeDom) && `${count(excluded.nativeDom)} native-dom fails`,
@@ -271,17 +238,7 @@ export function excludedText(excluded) {
     files && `${files} file${files === 1 ? "" : "s"} excluded`,
     count(excluded.runInPlace) && `${count(excluded.runInPlace)} known failures run in place`
   ].filter(Boolean);
-  if (!tests && !files && !parts.length) return;
-  const short = [
-    tests && `${tests} test${tests === 1 ? "" : "s"}`,
-    files && `${files} file${files === 1 ? "" : "s"}`
-  ]
-    .filter(Boolean)
-    .join(" + ");
-  return {
-    short: short ? `${short} skipped on every DOM` : undefined,
-    detail: `Skipped on every DOM: ${parts.join(", ")}`
-  };
+  if (parts.length) return `Skipped on every DOM: ${parts.join(", ")}`;
 }
 
 /** A project whose left-out share reaches this gets a note in its row. */
@@ -346,14 +303,6 @@ export function profilesLink(run, project, viewKey) {
   const entry = run.projects?.find(({ name, kind: k }) => name === project.project && k === kind);
   const match = profilesPattern.exec(entry?.profiles ?? "");
   return match && match[1] === String(run.id) ? entry.profiles : undefined;
-}
-
-/** A reference's version when every row in the view agrees on it, for the column header. */
-export function sharedVersion(projects, reference) {
-  const versions = new Set(
-    projects.flatMap((project) => project.pairs[reference]?.other?.domVersion ?? [])
-  );
-  return versions.size === 1 ? [...versions][0] : undefined;
 }
 
 /** One entry per project: native-dom once, with each reference that ran beside it. */
@@ -738,6 +687,11 @@ export function renderDashboard(root, feed) {
   let run;
   // A run picked by number in the URL (?run=13), applied once the feed has it.
   let linkedRun = new URL(root.ownerDocument.location.href).searchParams.get("run");
+  // Keeps the entry's scroll position, which followTabs saves.
+  const replaceUrl = (url) => {
+    const { history } = root.ownerDocument.defaultView;
+    history.replaceState(history.state, "", url);
+  };
   // Per table: the column to sort by, as "<group index>:<reference>", and the direction.
   const sorting = {};
   // The metric both tables show; the URL keeps it (?metric=memory) so a link opens the same view.
@@ -752,7 +706,7 @@ export function renderDashboard(root, feed) {
     const name = Object.keys(tableMetrics).find((key) => tableMetrics[key] === metric);
     if (metric === "wallMs") url.searchParams.delete("metric");
     else url.searchParams.set("metric", name);
-    root.ownerDocument.defaultView?.history.replaceState(null, "", url);
+    replaceUrl(url);
   }
   for (const input of metricInputs) {
     input.checked = input.value === metric;
@@ -769,7 +723,7 @@ export function renderDashboard(root, feed) {
     const url = new URL(root.ownerDocument.location.href);
     if (showDiagnostics.checked) url.searchParams.set("diagnostics", "1");
     else url.searchParams.delete("diagnostics");
-    root.ownerDocument.defaultView?.history.replaceState(null, "", url);
+    replaceUrl(url);
     if (run) renderRows();
   });
   const open = new Set();
@@ -842,8 +796,6 @@ export function renderDashboard(root, feed) {
     get("#results").hidden = false;
   }
 
-  const scoreTitles = { wallMs: "Wall time", peakPssMB: "Peak memory", ownCostMs: "DOM + setup" };
-
   // The comparisons the page leads with, in the matrix's order; diagnostics fold away below them.
   const scoreGroups = [
     ["Same test pool", "main", ["happy-dom", "jsdom"]],
@@ -901,7 +853,7 @@ export function renderDashboard(root, feed) {
         create("span", ` · wins ${counts.win} of ${counts.comparable}`, "tile-of")
       );
       value.title = `${metricText[metric].win} than ${referenceLabel(reference)} on ${counts.win} of ${counts.comparable} comparable projects; ${counts.even} even, ${counts.loss} ${metricText[metric].more}, ${counts.invalid} not comparable.`;
-      more.append(create("dt", scoreTitles[metric]), value);
+      more.append(create("dt", metricText[metric].title), value);
     }
     const wall = headline(projects, reference, "wallMs");
     if (!wall.comparable) {
@@ -1123,7 +1075,7 @@ export function renderDashboard(root, feed) {
     const first = groups.map((group) => group.projects.get(project.project)).find(Boolean);
     const left = excludedText(first?.excluded);
     const bits = [];
-    if (left) bits.push(left.detail);
+    if (left) bits.push(left);
     if (first?.parts > 1)
       bits.push(`Split into ${first.parts} parts: wall time is their sum, peak memory the largest`);
     const versions = groups
@@ -1191,9 +1143,7 @@ export function renderDashboard(root, feed) {
       empty = create("p", undefined, "metric-empty");
       section.querySelector(".section-head").after(empty);
     }
-    const label = { wallMs: "wall time", peakPssMB: "peak memory", ownCostMs: "DOM + setup" }[
-      metric
-    ];
+    const label = metricText[metric].label;
     empty.textContent = groups.length
       ? `No projects here match “${filter.value.trim()}”.`
       : `No ${label} figures for these projects.`;
@@ -1412,9 +1362,7 @@ export function renderDashboard(root, feed) {
                 verdict(projects.get(name)?.pairs[reference], other).ratio !== undefined
             )
         );
-        const label = { wallMs: "wall time", peakPssMB: "peak memory", ownCostMs: "DOM + setup" }[
-          metric
-        ];
+        const label = metricText[metric].label;
         td.textContent = top
           ? `Not comparable: ${top.replace(/ \(.*\)$/, "")}`
           : elsewhere
@@ -1438,7 +1386,7 @@ export function renderDashboard(root, feed) {
           points: series(history, kind, name, reference, metric)
         }));
         const td = create("td", undefined, "trend");
-        td.append(trendChart(root.ownerDocument, lines, scoreTitles[metric], create, name));
+        td.append(trendChart(root.ownerDocument, lines, metricText[metric].title, create, name));
         tr.append(td);
       }
       body.push(tr);
@@ -1477,6 +1425,8 @@ export function renderDashboard(root, feed) {
     const context = { run, runs, create, link, swatch, document: root.ownerDocument };
     renderChanges(get("#changes"), context);
     renderDrift(get("#drift"), context);
+    // The notice already says that such a run measured nothing.
+    for (const id of ["#changes", "#drift"]) get(id).hidden = isEmpty(run);
     const shown = renderMatrix("suite") + renderMatrix("browser");
     get("#diagnostics-toggle").hidden = !run.rows.some(({ group }) => diagnosticViews.has(group));
     for (const scroller of root.querySelectorAll(".matrix-scroller")) markScroll(scroller);
@@ -1494,7 +1444,7 @@ export function renderDashboard(root, feed) {
         : query
           ? `No projects match “${query}”.`
           : "No projects in this run.";
-    get("#no-rows").hidden = shown > 0 || (metricEmpty && !unmatched);
+    get("#no-rows").hidden = isEmpty(run) || shown > 0 || (metricEmpty && !unmatched);
   }
 
   function renderNotice() {
@@ -1613,7 +1563,7 @@ export function renderDashboard(root, feed) {
     // Keep the picked run in the URL so the page can be linked as shown.
     const url = new URL(root.ownerDocument.location.href);
     url.searchParams.set("run", String(run.number));
-    root.ownerDocument.defaultView?.history.replaceState(null, "", url);
+    replaceUrl(url);
     renderNotice();
   }
   runSelect.addEventListener("change", () =>
@@ -1622,13 +1572,16 @@ export function renderDashboard(root, feed) {
   filter.addEventListener("input", renderRows);
 
   // Open, highlight and scroll to the project the hash names, if this run has it.
-  function followHash() {
+  function followHash(event) {
     let hash;
     try {
       hash = decodeURIComponent(root.ownerDocument.location.hash.slice(1));
     } catch {
       return;
     }
+    // Back to a project already followed: leave the page as the reader left it.
+    const returning = event && root.ownerDocument.defaultView.history.state?.top !== undefined;
+    if (returning && hash === target) return;
     // A link to a section: the browser looked for it before the results were shown.
     const section = root.querySelector(`.sections a[href="#${CSS.escape(hash)}"]`);
     if (section) {
@@ -1695,14 +1648,14 @@ function followTabs(root) {
   document.addEventListener("click", (event) => {
     if (event.target.closest?.('a[href^="#"]')) save();
   });
-  // Added before the results' own listener, which scrolls to what the hash names.
-  window.addEventListener("hashchange", (event) => {
+  window.addEventListener("hashchange", () => {
     const view = viewOf(document.location.hash);
     if (view === root.dataset.view) return;
     const top = window.history.state?.top;
     show(view);
     window.scrollTo(0, top ?? 0);
-    if (top !== undefined) event.stopImmediatePropagation();
+    // Again after the results' own listener, which scrolls to what the hash names.
+    if (top !== undefined) window.requestAnimationFrame(() => window.scrollTo(0, top));
   });
 }
 

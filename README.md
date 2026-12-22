@@ -265,7 +265,7 @@ DOM calls directly (jsdom's parse5, cssstyle and so on) counts as that DOM. The 
 
 The raw profiles are not uploaded by default. For a flamegraph, dispatch a run with
 `-f upload-profiles=true`: each project then gets a 7-day `profiles-<project>` download, linked
-from its details as **Raw CPU profiles ↓**. Drop a `.cpuprofile` from
+from its details as **CPU profiles ↓**. Drop a `.cpuprofile` from
 `profiles/<side>/<suite>-<dom>/` on [speedscope](https://www.speedscope.app) or load it in Chrome
 DevTools' Performance panel. The repository is public, so anyone signed in to GitHub can download
 them, and they name native-dom's JS functions and source files (not its source, and no test

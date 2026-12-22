@@ -731,13 +731,16 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
 }
 
 /**
- * Renders the "Since the previous nightly" section. `create(tag, text, className)` and
+ * Renders the "Since the previous run" section. `create(tag, text, className)` and
  * `link(text, href)` come from the dashboard.
  */
 export function renderChanges(section, { run, runs, create, link, swatch, document }) {
   hideTrendTip();
   const body = section.querySelector(".changes-body");
-  const [previous] = trendRuns(runs, run).slice(1);
+  // A cancelled run has only some of its projects, so it is no run to compare with.
+  const previous = trendRuns(runs, run)
+    .slice(1)
+    .find((other) => !other.inProgress);
   const heading = section.querySelector(".changes-lead");
   if (!previous) {
     heading.replaceChildren("No earlier full run to compare with yet.");

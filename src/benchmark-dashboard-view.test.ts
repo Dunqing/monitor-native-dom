@@ -168,10 +168,8 @@ it("separates matched and end-to-end realmPool rows", () => {
   expect(projectRows([legacy], "realm")[0].endToEnd).toBe(true);
 });
 
-it("summarizes what every side left out, and shared reference versions", async () => {
-  const { excludedText, sharedVersion } = await import(
-    new URL("../dashboard/dashboard.js", import.meta.url).href
-  );
+it("summarizes what every side left out", async () => {
+  const { excludedText } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
   const left = excludedText({
     excludedFiles: 2,
     nativeDom: 5,
@@ -179,16 +177,12 @@ it("summarizes what every side left out, and shared reference versions", async (
     skipList: 4,
     runInPlace: 1
   });
-  expect(left.short).toBe("13 tests + 2 files skipped on every DOM");
-  expect(left.detail).toBe(
+  expect(left).toBe(
     "Skipped on every DOM: 5 native-dom fails, 3 happy-dom fails, 1 happy-dom + jsdom fails, 4 benchmark skip list, 2 files excluded, 1 known failures run in place"
   );
   expect(
     excludedText({ excludedFiles: 0, nativeDom: 0, byDom: {}, skipList: 0, runInPlace: 0 })
   ).toBeUndefined();
-  const versioned = (version: string) => ({ pairs: { jsdom: { other: { domVersion: version } } } });
-  expect(sharedVersion([versioned("29.1.1"), versioned("29.1.1")], "jsdom")).toBe("29.1.1");
-  expect(sharedVersion([versioned("29.1.1"), versioned("29.0.0")], "jsdom")).toBeUndefined();
 });
 
 it("counts the tests native-dom fails once per project, against the tests that ran", async () => {
