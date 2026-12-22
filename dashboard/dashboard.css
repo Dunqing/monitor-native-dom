@@ -1246,10 +1246,6 @@ table.changes td .change-chip + .secondary {
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }
-.spark-break {
-  stroke: var(--line);
-  stroke-width: 1;
-}
 .spark-line {
   fill: none;
   stroke: var(--swatch);

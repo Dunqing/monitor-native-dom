@@ -1,3 +1,4 @@
+import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 
 const {
@@ -6,6 +7,7 @@ const {
   runChanges,
   leadGroup,
   series,
+  sparkline,
   trendRuns,
   incomparable,
   pairedCommand
@@ -94,19 +96,47 @@ describe("day-to-day change", () => {
     ]);
   });
 
-  it("marks a break in a trend where setup changed", () => {
-    const runs = [1, 2, 3].map((number) => ({
+  it("names a setup change in a trend, also across a run without a result", () => {
+    const run = (number: number, rows: ReturnType<typeof row>[]) => ({
       number,
       full: true,
       nativeCommit: `c${number}`,
-      rows: [row("jsdom", 100, 200, { key: number < 3 ? "a" : "b" })]
-    }));
-    const points = series([...runs].reverse(), "suite", "query", "jsdom", "wallMs");
-    expect(points.map(({ breakBefore }: { breakBefore: boolean }) => breakBefore)).toEqual([
-      false,
-      false,
-      true
+      rows
+    });
+    const runs = [
+      run(4, [row("jsdom", 100, 200, { key: "b" })]),
+      run(3, []),
+      run(2, [row("jsdom", 100, 200, { key: "a" })]),
+      run(1, [row("jsdom", 100, 200, { key: "a" })])
+    ];
+    const points = series(runs, "suite", "query", "jsdom", "wallMs");
+    expect(points.map(({ reason }: { reason?: string }) => reason)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      "setup changed"
     ]);
+    expect(points[2].gap).toBe(true);
+  });
+
+  it("draws one continuous line past missing runs and setup changes", () => {
+    const { document } = new Window();
+    const draw = (points: object[]) => sparkline(document, [{ reference: "jsdom", points }]);
+    const svg = draw([
+      { ratio: 2 },
+      { gap: true },
+      { ratio: 2.1, reason: "setup changed" },
+      { ratio: 2 },
+      { gap: true }
+    ]);
+    const paths = svg.querySelectorAll("path");
+    expect(paths).toHaveLength(1);
+    expect(paths[0].getAttribute("d")).toMatch(/^M[^ML]+L[^ML]+L[^ML]+$/);
+    // Only the baseline: no tick for the setup change.
+    expect(svg.querySelectorAll("line")).toHaveLength(1);
+    // The dot marks the newest value, short of the right edge when the newest run has none.
+    expect(Number(svg.querySelector("circle").getAttribute("cx"))).toBeLessThan(129);
+    expect(draw([{ gap: true }]).querySelector("path")).toBeNull();
   });
 
   it("builds the paired-run command for the two builds", () => {

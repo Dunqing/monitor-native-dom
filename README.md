@@ -229,11 +229,12 @@ headline counts and medians, which use only comparable pairs.
 
 **Day to day.** Each run lands on a different GitHub runner, so the dashboard tracks native-dom's
 ratio against the references that ran beside it rather than raw seconds. Each table's trend column
-draws that ratio, for the metric shown, over the last 14 full runs, broken where the setup or a
-reference's version changed. **Since the previous run** lists projects whose ratio moved, against
-every comparable reference in the same direction, by more than either run's A/A noise and at least
-5%. These are leads, not verdicts: confirm a library suite with the paired run its row offers, which
-compares the two native-dom builds on one runner.
+draws that ratio, for the metric shown, over the last 14 full runs. The line passes over runs with
+no comparable result, and over changes of setup or reference version, which its hover text names.
+**Since the previous run** lists projects whose ratio moved, against every comparable reference in
+the same direction, by more than either run's A/A noise and at least 5%. These are leads, not
+verdicts: confirm a library suite with the paired run its row offers, which compares the two
+native-dom builds on one runner.
 
 ### CPU breakdown and flamegraphs
 

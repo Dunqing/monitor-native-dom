@@ -138,8 +138,9 @@ export function runChanges(run, previous, kind) {
 }
 
 /**
- * One reference's ratio over runs, oldest first, with a break wherever runs can't compare. It
- * follows the comparison the newest run leads with for the project.
+ * One reference's ratio over runs, oldest first. A run without a comparable value is a gap; a
+ * `reason` says why a value can't be compared with the last one before it. It follows the
+ * comparison the newest run leads with for the project.
  */
 export function series(runsNewestFirst, kind, project, reference, metric) {
   const inView = viewOf(kind, leadGroup(runsNewestFirst[0]?.rows ?? [], kind, project));
@@ -153,11 +154,9 @@ export function series(runsNewestFirst, kind, project, reference, metric) {
     const ratio = ratioOf(row, metric);
     if (!ratio) {
       points.push({ run, gap: true });
-      previous = undefined;
       continue;
     }
-    const reason = previous ? incomparable(previous, row) : undefined;
-    points.push({ run, ratio, breakBefore: Boolean(reason && reason !== "missing"), reason });
+    points.push({ run, ratio, reason: previous && incomparable(previous, row) });
     previous = row;
   }
   return points;
@@ -171,7 +170,8 @@ const ratioText = (ratio) => `${ratio.toFixed(2)}×`;
 
 /**
  * A small line of one project's ratio over runs: one line per reference on a log scale, 1× as a
- * dashed baseline, a gap where a run had no comparable value, and a tick where setup changed.
+ * dashed baseline. The line runs straight past runs without a comparable value, and across setup
+ * changes, which the hover text names.
  */
 export function sparkline(document, lines, { width = 132, height = 30 } = {}) {
   const ns = "http://www.w3.org/2000/svg";
@@ -217,29 +217,13 @@ export function sparkline(document, lines, { width = 132, height = 30 } = {}) {
   };
   add("line", { x1: 0, x2: width, y1: y(1), y2: y(1), class: "spark-base" });
   for (const { reference, points } of lines) {
-    let path = "";
-    let pen = false;
-    points.forEach((point, index) => {
-      if (!point.ratio) {
-        pen = false;
-        return;
-      }
-      if (point.breakBefore) {
-        add("line", { x1: x(index), x2: x(index), y1: 1, y2: height - 1, class: "spark-break" });
-        pen = false;
-      }
-      path += `${pen ? "L" : "M"}${x(index).toFixed(1)} ${y(point.ratio).toFixed(1)}`;
-      pen = true;
-    });
-    if (path) add("path", { d: path, class: `spark-line side-${reference}` });
-    const last = points.at(-1);
-    if (last?.ratio)
-      add("circle", {
-        cx: x(points.length - 1),
-        cy: y(last.ratio),
-        r: 2.4,
-        class: `spark-dot side-${reference}`
-      });
+    // Each value keeps its run's place, so the lines of a chart stay aligned.
+    const drawn = points.flatMap(({ ratio }, index) => (ratio ? [[x(index), y(ratio)]] : []));
+    if (!drawn.length) continue;
+    const path = drawn.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join("L");
+    add("path", { d: `M${path}`, class: `spark-line side-${reference}` });
+    const [cx, cy] = drawn.at(-1);
+    add("circle", { cx, cy, r: 2.4, class: `spark-dot side-${reference}` });
   }
   return svg;
 }
@@ -252,7 +236,7 @@ export function sparkTitle(lines, metricLabel) {
         points[index].ratio ? `${reference} ${ratioText(points[index].ratio)}` : undefined
       )
       .filter(Boolean);
-    const note = lines.map(({ points }) => points[index].reason).find((r) => r && r !== "missing");
+    const note = lines.map(({ points }) => points[index].reason).find(Boolean);
     return `#${point.run.number} ${point.run.nativeCommit.slice(0, 7)}: ${values.join(", ") || "–"}${note ? ` (${note})` : ""}`;
   });
   return `${metricLabel} ratio (reference ÷ native-dom), oldest first; the line is drawn against its usual level:\n${(rows ?? []).join("\n")}`;
