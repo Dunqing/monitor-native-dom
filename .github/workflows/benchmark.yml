@@ -52,7 +52,12 @@ jobs:
   plan:
     name: Plan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Looks up the commit the last full run used.
+      actions: read
     outputs:
+      unchanged: ${{ steps.unchanged.outputs.unchanged }}
       sha: ${{ steps.sha.outputs.sha }}
       base: ${{ steps.sha.outputs.base }}
       builds: ${{ steps.sha.outputs.builds }}
@@ -103,6 +108,37 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # A scheduled run that would only repeat the last full run stops here. Anything this step
+      # can't tell counts as a change. A dispatched run always measures.
+      - name: Check for changes since the last full run
+        id: unchanged
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NATIVE_COMMIT: ${{ steps.sha.outputs.sha }}
+        run: |
+          if ! { git fetch --quiet --depth=1 origin benchmark-data && git show FETCH_HEAD:results.json > "$RUNNER_TEMP/feed.json"; }; then
+            echo "::warning::Can't read the results feed; measuring."
+            exit 0
+          fi
+          last=$(pnpm -s exec tsx src/benchmark-unchanged.ts last "$RUNNER_TEMP/feed.json")
+          changes=""
+          # The compare API lists at most 300 files: a full list may be cut short, so it is unknown.
+          if [ -n "$last" ] &&
+            commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$last" --jq .head_sha) &&
+            gh api "repos/$GITHUB_REPOSITORY/compare/$commit...$GITHUB_SHA" \
+              --jq 'if (.status == "ahead" or .status == "identical") and (.files | length) < 300 then .files[] | .filename, (.previous_filename // empty) else error("unknown changes") end' > "$RUNNER_TEMP/changes.txt"; then
+            changes="$RUNNER_TEMP/changes.txt"
+          fi
+          reason=$(pnpm -s exec tsx src/benchmark-unchanged.ts check "$RUNNER_TEMP/feed.json" "$NATIVE_COMMIT" "$changes")
+          if [ -n "$reason" ]; then
+            echo "Measuring: $reason." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+            echo "Skipped: nothing changed since [the last full run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$last)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Matrix
         id: matrix
         env:
@@ -121,6 +157,7 @@ jobs:
   build:
     name: Build native-dom (${{ matrix.sha }})
     needs: plan
+    if: needs.plan.outputs.unchanged != 'true'
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -213,7 +250,7 @@ jobs:
   summary:
     name: Summary
     needs: [plan, benchmark]
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.base == ''
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.unchanged != 'true' && needs.plan.outputs.base == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
