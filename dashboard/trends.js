@@ -99,8 +99,19 @@ export function incomparable(before, after, metric) {
  * Whether an `incomparable` reason means the test setup or the reference's version changed, so a
  * trend's level may move for that alone. Another machine is routine and moves it little.
  */
-export const isSetupChange = (reason) =>
+const isSetupChange = (reason) =>
   Boolean(reason) && !["missing", "not comparable", "different machine"].includes(reason);
+
+/**
+ * Whether the setup changed and the ratio moved with it, by at least 10% and more than either
+ * run's A/A noise. Most setup changes leave the ratio where it was, so a trend marks only these.
+ */
+function isSetupStep(before, after, metric) {
+  if (!isSetupChange(incomparable(before, after, metric))) return false;
+  const noise = [noiseOf(before, metric), noiseOf(after, metric)].filter(Number.isFinite);
+  const change = Math.log(ratioOf(after, metric) / ratioOf(before, metric));
+  return Math.abs(change) >= Math.max(machineFloor, ...noise);
+}
 
 /**
  * How native-dom's ratio against one reference moved between two runs: `change` is the log of
@@ -240,8 +251,9 @@ export function projectDrift(runsNewestFirst, kind, project) {
 
 /**
  * One reference's ratio over runs, oldest first. A run without a comparable value is a gap; a
- * `reason` says why a value can't be compared with the last one before it. It follows the
- * comparison the newest run leads with for the project.
+ * `reason` says why a value can't be compared with the last one before it, and `setupStep`
+ * whether it moved as the setup changed. It follows the comparison the newest run leads with for
+ * the project.
  */
 export function series(runsNewestFirst, kind, project, reference, metric) {
   const inView = viewOf(kind, leadGroup(runsNewestFirst[0]?.rows ?? [], kind, project));
@@ -261,7 +273,8 @@ export function series(runsNewestFirst, kind, project, reference, metric) {
       run,
       ratio,
       tie: row.tie?.[metric] ?? Math.abs(Math.log(ratio)) < Math.log(evenBand),
-      reason: previous && incomparable(previous, row, metric)
+      reason: previous && incomparable(previous, row, metric),
+      setupStep: Boolean(previous) && isSetupStep(previous, row, metric)
     });
     previous = row;
   }
@@ -287,8 +300,9 @@ export const referenceLabel = (reference) => (reference === "chromium" ? "Chromi
 /**
  * A small line of one project's ratio over runs: one line per reference on a log scale, 1× as a
  * dashed baseline, and a dot per value. The line runs straight past runs without a comparable
- * value, and across setup changes, whose dots are hollow and which the tooltip names. `mark(index)` highlights one run and
- * `indexAt(fraction)` finds the run nearest a place across the width.
+ * value, and across setup changes, which the tooltip names; the dot is hollow where the ratio
+ * moved with one. `mark(index)` highlights one run and `indexAt(fraction)` finds the run nearest a
+ * place across the width.
  */
 export function sparkline(document, lines, { width = 240, height = 52 } = {}) {
   const ns = "http://www.w3.org/2000/svg";
@@ -330,8 +344,8 @@ export function sparkline(document, lines, { width = 240, height = 52 } = {}) {
   add("line", { x1: 0, x2: width, y1: y(1), y2: y(1), class: "spark-base" });
   for (const { reference, points } of lines) {
     // Each value keeps its run's place, so the lines of a chart stay aligned.
-    const drawn = points.flatMap(({ ratio, reason }, index) =>
-      ratio ? [[x(index), y(ratio), isSetupChange(reason)]] : []
+    const drawn = points.flatMap(({ ratio, setupStep }, index) =>
+      ratio ? [[x(index), y(ratio), setupStep]] : []
     );
     if (!drawn.length) continue;
     const path = drawn.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join("L");

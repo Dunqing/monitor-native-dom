@@ -191,20 +191,40 @@ describe("day-to-day change", () => {
     expect(points[2].gap).toBe(true);
   });
 
+  it("marks a setup change in a trend only when the ratio moved with it, beyond noise", () => {
+    const step = (after: ReturnType<typeof row>) =>
+      series(
+        [
+          { number: 2, full: true, nativeCommit: "c2", rows: [after] },
+          { number: 1, full: true, nativeCommit: "c1", rows: [row("jsdom", 100, 200)] }
+        ],
+        "suite",
+        "query",
+        "jsdom",
+        "wallMs"
+      )[1].setupStep;
+    expect(step(row("jsdom", 100, 230, { key: "b" }))).toBe(true);
+    expect(step(row("jsdom", 100, 170, { key: "b" }))).toBe(true);
+    expect(step(row("jsdom", 100, 212, { key: "b" }))).toBe(false);
+    expect(step(row("jsdom", 100, 230, { key: "b", noise: 0.3 }))).toBe(false);
+    // The same setup: native-dom or the reference moved.
+    expect(step(row("jsdom", 100, 230))).toBe(false);
+  });
+
   it("draws one continuous line past missing runs and setup changes", () => {
     const { document } = new Window();
     const draw = (points: object[]) => sparkline(document, [{ reference: "jsdom", points }]).svg;
     const svg = draw([
       { ratio: 2 },
       { gap: true },
-      { ratio: 2.1, reason: "setup changed" },
-      { ratio: 2 },
+      { ratio: 2.4, reason: "setup changed", setupStep: true },
+      { ratio: 2.4, reason: "setup changed", setupStep: false },
       { gap: true }
     ]);
     const paths = svg.querySelectorAll("path");
     expect(paths).toHaveLength(1);
     expect(paths[0].getAttribute("d")).toMatch(/^M[^ML]+L[^ML]+L[^ML]+$/);
-    // Only the baseline: the setup change shows as a hollow dot, not a line.
+    // Only the baseline: a setup change that moved the ratio shows as a hollow dot, not a line.
     expect(svg.querySelectorAll("line")).toHaveLength(1);
     expect(
       [...svg.querySelectorAll("circle")].map((dot) => dot.classList.contains("is-setup"))

@@ -233,11 +233,11 @@ the headline counts and medians, which use only comparable pairs.
 **Day to day.** Each run lands on a different GitHub runner, so the dashboard tracks native-dom's
 ratio against the references that ran beside it rather than raw seconds. Each table's trend column
 draws that ratio, for the metric shown, over the last 14 full runs. The line passes over runs with
-no comparable result, and over changes of setup or reference version, whose dots are hollow. Up is
-better for native-dom, and the dashed line is each line's usual level, not 1×. Hover a run for its ratios, or
-focus the chart and use the arrow keys; the tooltip names any such change. Click the run (or press
-Enter) to open its native-dom commits on GitHub, compared with the last run before it that had a
-result.
+no comparable result, and over changes of setup or reference version; a dot is hollow where the
+ratio also moved by at least 10% and more than either run's A/A noise. Up is better for native-dom,
+and the dashed line is each line's usual level, not 1×. Hover a run for its ratios, or focus the
+chart and use the arrow keys; the tooltip names every such change. Click the run (or press Enter) to
+open its native-dom commits on GitHub, compared with the last run before it that had a result.
 **Since the previous run** lists projects whose ratio moved, against every comparable reference in
 the same direction, by more than either run's A/A noise and at least 5%. GitHub often assigns
 another CPU, so wall-time ratios also compare across machines, where the least is 10%; memory ratios

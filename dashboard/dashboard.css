@@ -1346,7 +1346,7 @@ table.changes td .change-chip + .secondary {
 .spark-dot {
   fill: var(--swatch);
 }
-/* The test setup changed since the value before. */
+/* The ratio moved as the test setup changed. */
 .spark-dot.is-setup {
   fill: var(--surface);
   stroke: var(--swatch);

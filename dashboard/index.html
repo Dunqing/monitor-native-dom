@@ -193,7 +193,7 @@
                 <circle class="spark-dot" cx="31" cy="3" r="3" />
               </svg>
               Trend: up is better for native-dom, dashed is the line's usual level, a hollow dot is
-              a change of test setup
+              a jump as the test setup changed
             </li>
           </ul>
         </div>
@@ -320,9 +320,10 @@
             <li>
               <strong>Trend:</strong> the ratio over the recent full runs, in the metric shown. Up
               is better for native-dom. Each line is drawn against its own usual level, the dashed
-              line, not against 1×. A hollow dot marks a change of test setup (the project's
-              version, the harness, or the other DOM's version) since the result before it: a step
-              there may come from the setup, not from native-dom.
+              line, not against 1×. A hollow dot marks a move of 10% or more, beyond noise, as the
+              test setup changed (the project's version, the harness, or the other DOM's version):
+              it may come from the setup, not from native-dom. The tooltip names every setup change,
+              with or without a move.
             </li>
           </ul>
         </details>
