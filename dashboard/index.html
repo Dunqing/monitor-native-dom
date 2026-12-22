@@ -89,6 +89,10 @@
           ><span id="updated">Updated</span>
         </div>
       </header>
+      <nav class="tabs" aria-label="Views">
+        <a href="#benchmarks" aria-current="page">Benchmarks</a>
+        <a href="#build-comparisons">Build comparisons</a>
+      </nav>
       <p id="message" class="is-loading" role="status">Loading the latest report…</p>
       <noscript
         >Enable JavaScript to view measurements, or read the run summary in GitHub
@@ -114,7 +118,6 @@
           <a href="#browser-matrix">Browser projects</a>
           <a href="#changes">Since the previous run</a>
           <a href="#drift">Slow drift</a>
-          <a href="#experiments">Experiments</a>
           <a href="#reading">How to read</a>
         </nav>
         <section id="scorecard" aria-labelledby="scorecard-title">
@@ -282,7 +285,8 @@
             <div class="tip" id="about-changes" popover>
               Flagged when native-dom moved the same way against every comparable DOM, beyond noise
               and by at least 5%, or 10% on different machines. Confirm copies a command that runs
-              both builds on one machine.
+              both builds on one machine; the result appears under
+              <a href="#build-comparisons">Build comparisons</a>.
             </div>
             <p class="changes-lead"></p>
           </div>
@@ -304,21 +308,6 @@
             <p class="changes-lead"></p>
           </div>
           <div class="drift-body"></div>
-        </section>
-        <section id="experiments" aria-labelledby="experiments-title" hidden>
-          <div class="section-head">
-            <h2 id="experiments-title">Experiments</h2>
-            <button
-              class="info"
-              type="button"
-              popovertarget="about-experiments"
-              aria-label="About experiments"
-            ></button>
-            <div class="tip" id="about-experiments" popover>
-              A native-dom build against its base, on one machine. Not part of the scores.
-            </div>
-          </div>
-          <div class="experiments-body"></div>
         </section>
         <details class="fold" id="reading">
           <summary>How to read</summary>
@@ -371,6 +360,27 @@
             </li>
           </ul>
         </details>
+      </section>
+      <section id="build-comparisons" aria-labelledby="build-comparisons-title" hidden>
+        <div class="section-head">
+          <h2 id="build-comparisons-title">Build comparisons</h2>
+          <button
+            class="info"
+            type="button"
+            popovertarget="about-build-comparisons"
+            aria-label="About build comparisons"
+          ></button>
+          <div class="tip" id="about-build-comparisons" popover>
+            Each one times two native-dom builds, usually a branch and main, on one machine. They
+            never count toward the benchmark scores.
+            <a
+              href="https://github.com/Dunqing/monitor-native-dom#build-comparisons-a-branch-against-main"
+              >Start one</a
+            >
+          </div>
+          <p>Is a native-dom change faster or slower?</p>
+        </div>
+        <div class="experiments-body"></div>
       </section>
       <details class="fold directory">
         <summary>

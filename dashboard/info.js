@@ -69,6 +69,9 @@ export function placeInfo(document) {
   });
 }
 
+/** Closes the open popover, before what it belongs to goes out of view. */
+export const closeInfo = (document) => openTip(document)?.hidePopover();
+
 /**
  * Runs `render`, which replaces part of the page, and keeps the open popover, if any, with its
  * button: reopened if it was drawn again, moved if the page above it changed height.

@@ -1,11 +1,10 @@
-// Experiments: a native-dom build (usually a branch) paired against its base (usually main) on
-// one runner, round by round. They are listed apart from the daily runs.
+// The Build comparisons tab: a native-dom build (usually a branch) paired against its base
+// (usually main) on one runner, round by round. The feed and workflow call them experiments.
 
 import { shortDate } from "./trends.js";
 
 const nativeRepo = "https://github.com/Dunqing/native-dom";
 const repo = "https://github.com/Dunqing/monitor-native-dom";
-const shown = 3;
 const words = {
   wall: { faster: "faster", slower: "slower" },
   memory: { faster: "less memory", slower: "more memory" }
@@ -45,12 +44,12 @@ const seconds = (ms) => (positive(ms) ? `${(ms / 1000).toFixed(2)} s` : undefine
 const megabytes = (mb) => (positive(mb) ? `${mb.toFixed(0)} MB` : undefined);
 
 /**
- * Renders the experiments into `section`, newest first; older ones fold away. `create(tag,
- * text, className)` and `link(text, href)` build the DOM.
+ * Renders the comparisons into `section`, newest first. `create(tag, text, className)` and
+ * `link(text, href)` build the DOM.
  */
 export function renderExperiments(section, experiments, { create, link }) {
   const list = [...(experiments ?? [])].sort((a, b) => b.number - a.number);
-  section.hidden = list.length === 0;
+  section.hidden = false;
   const body = section.querySelector(".experiments-body");
   // A refresh keeps the cards the reader opened.
   const opened = new Set(
@@ -62,19 +61,9 @@ export function renderExperiments(section, experiments, { create, link }) {
     node.open = opened.has(node.dataset.key);
     return node;
   });
-  if (cards.length <= shown) {
-    body.replaceChildren(...cards);
-    return;
-  }
-  const older = create("details", undefined, "experiments-older");
-  older.dataset.key = "older";
-  older.open = opened.has("older");
-  const count = cards.length - shown;
-  older.append(
-    create("summary", `${count} older ${count === 1 ? "experiment" : "experiments"}`),
-    ...cards.slice(shown)
+  body.replaceChildren(
+    ...(cards.length ? cards : [create("p", "No comparisons yet.", "changes-empty")])
   );
-  body.replaceChildren(...cards.slice(0, shown), older);
 }
 
 function card(experiment, { create, link }) {

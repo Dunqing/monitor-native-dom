@@ -13,12 +13,12 @@ a result anyone can open. Push the branch to `Dunqing/native-dom` first; the run
 to a commit when it starts and prints both in its summary. Dispatching needs `gh` signed in with
 write access to this repository.
 
-| Question                                                     | Run                                                                                 |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Does my branch break or fix tests that real suites observe?  | [Compatibility](#compatibility-in-actions) on the suites it reaches                 |
-| Is my branch faster or slower than main?                     | Benchmark with `baseline=main`: an [experiment](#experiments-a-branch-against-main) |
-| How does native-dom compare with happy-dom, jsdom, Chromium? | Benchmark without `baseline`; the daily run already covers `main`                   |
-| Does it change spec-defined behavior (WPT)?                  | native-dom's own WPT workflow, not this repository (see below)                      |
+| Question                                                     | Run                                                                                            |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Does my branch break or fix tests that real suites observe?  | [Compatibility](#compatibility-in-actions) on the suites it reaches                            |
+| Is my branch faster or slower than main?                     | Benchmark with `baseline=main`: a [build comparison](#build-comparisons-a-branch-against-main) |
+| How does native-dom compare with happy-dom, jsdom, Chromium? | Benchmark without `baseline`; the daily run already covers `main`                              |
+| Does it change spec-defined behavior (WPT)?                  | native-dom's own WPT workflow, not this repository (see below)                                 |
 
 ```sh
 # Pass counts: one job per suite or browser-mode project, on Node 24.
@@ -33,7 +33,7 @@ gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
 `--ref main` is the monitor's workflow branch; leave it at `main`. `-f ref=` is the native-dom
 branch, tag or commit. Pick the suites the change can reach (`pnpm -s compatibility:matrix all`
 lists them); `suites=all` runs all 31 entries for Compatibility, including the large apps, and
-TanStack React Query and Lexical for an experiment. Changes to `requestAnimationFrame`, microtask
+TanStack React Query and Lexical for a build comparison. Changes to `requestAnimationFrame`, microtask
 checkpoints, timers, or observer and scroll steps also run `suite:element-plus`.
 
 **Watch the run.** `gh workflow run` prints no run id, so take the newest dispatch of the
@@ -59,10 +59,10 @@ about once a minute. Building native-dom comes first and takes several minutes o
   `gh run download "$run" -R Dunqing/monitor-native-dom -p 'results-*'`. Test output and stack
   traces stay out of both; dispatch with `-f upload-logs=true` for a `logs-<kind>-<name>`
   artifact with the full logs.
-- **Experiment**: the run's summary gives each project's change in wall time and peak memory per
+- **Build comparison**: the run's summary gives each project's change in wall time and peak memory per
   pool, as faster, slower or within noise, and the `benchmark-experiment` artifact holds the same
   as JSON. A run dispatched from monitor `main` also appears on the
-  [dashboard](https://monitor-native-dom.void.app/) under Experiments, with the branch name and
+  [dashboard](https://monitor-native-dom.void.app/) under Build comparisons, with the branch name and
   both commits, which are public.
 - A failure that also fails on `main` isn't yours: compare with the latest daily run or the
   [known failures](benchmarks/realworld-known-failures). A new failure is either a native-dom bug
@@ -272,7 +272,7 @@ them, and they name native-dom's JS functions and source files (not its source, 
 output). Profiles, and so the CPU breakdown, exist only where the round plan profiles DOM + setup:
 the large suites also need `profile-large`, and browser projects have none.
 
-### Experiments: a branch against main
+### Build comparisons: a branch against main
 
 Pass `baseline` to compare two native-dom revisions on the same runner, such as an optimization
 branch against main. In paired mode, `suites=all` selects TanStack React Query and Lexical. Browser
@@ -288,9 +288,9 @@ rounds, on the project pool and, for Vitest suites, on `realmPool`. Wall time an
 count as faster or slower only if every round moved the same way and the median change exceeds 10%
 and the largest A/A swing; otherwise the change is within noise.
 
-A paired run started from main publishes as an **experiment**: the dashboard lists it under
-Experiments, with the branch, both commits and each project's result per pool. Experiments are kept
-apart from the daily runs (the feed's `experiments` list, newest 10) and never count toward the
+A paired run started from main publishes as a **build comparison**, in the dashboard's
+[tab of that name](https://monitor-native-dom.void.app/#build-comparisons), with the branch, both
+commits and each project's result per pool. Build comparisons are kept apart from the daily runs (the feed's `experiments` list, newest 10) and never count toward the
 at-a-glance tiles or trends. Branch names and commits are public on the page.
 
 ## Compatibility in Actions

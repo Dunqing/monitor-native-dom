@@ -189,11 +189,41 @@ noscript {
 #notice {
   margin: 0;
 }
+/* The page's two tabs. The hash picks one (setView in dashboard.js). */
+.tabs {
+  gap: 24px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.tabs a {
+  padding: 9px 0;
+  font-weight: 600;
+}
+.tabs a:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+.tabs a[aria-current] {
+  margin-bottom: -1px;
+  border-bottom: 2px solid var(--point);
+  color: var(--ink);
+}
+main[data-view="builds"] > #results,
+main[data-view="builds"] > .directory,
+main[data-view="builds"] .schedule,
+main:not([data-view="builds"]) > #build-comparisons {
+  display: none;
+}
+#build-comparisons {
+  margin-top: 24px;
+}
 /* Keeps what follows below the screen until the results take its place, so nothing jumps. */
 #message.is-loading {
   margin-bottom: 100vh;
 }
 @media (scripting: none) {
+  .tabs,
   #message.is-loading {
     display: none;
   }
@@ -1460,17 +1490,15 @@ ul.notes {
   padding-left: 18px;
   line-height: 1.55;
 }
-/* Experiments: a build against its base on one runner, apart from the daily runs. */
+/* Build comparisons: a build against its base on one runner, apart from the daily runs. */
 .experiments-body {
   display: grid;
   gap: 10px;
 }
-.experiment,
-.experiments-older {
+
+.experiment {
   /* Let the table scroll inside the card on narrow screens. */
   min-width: 0;
-}
-.experiment {
   padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -1553,19 +1581,6 @@ ul.notes {
   margin: 8px 0 0;
   font-size: 12px;
   color: var(--muted);
-}
-.experiments-older > summary {
-  padding: 3px 0;
-  cursor: pointer;
-  width: fit-content;
-  font-size: 13px;
-  color: var(--muted);
-}
-.experiments-older[open] summary {
-  margin-bottom: 10px;
-}
-.experiments-older > .experiment + .experiment {
-  margin-top: 10px;
 }
 
 /* Wide tables: a fading right edge while more columns are off screen. */
@@ -1798,6 +1813,7 @@ h3 + .info {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  .tabs,
   .sections,
   .info,
   .matrix .trend,

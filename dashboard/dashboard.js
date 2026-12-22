@@ -1,4 +1,4 @@
-import { info, keepInfo, placeInfo } from "./info.js";
+import { closeInfo, info, keepInfo, placeInfo } from "./info.js";
 import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
 import {
   evenBand,
@@ -760,7 +760,7 @@ export function renderDashboard(root, feed) {
     const experiments = JSON.stringify(nextFeed.experiments ?? []);
     if (experiments !== drawnExperiments) {
       drawnExperiments = experiments;
-      renderExperiments(get("#experiments"), nextFeed.experiments, { create, link });
+      renderExperiments(get("#build-comparisons"), nextFeed.experiments, { create, link });
     }
     runs = orderedRuns(nextFeed.runs);
     const directory = get(".directory");
@@ -1589,6 +1589,23 @@ export function renderDashboard(root, feed) {
   );
   filter.addEventListener("input", renderRows);
 
+  const pageTitle = root.ownerDocument.title;
+  // The tab the hash names; every other hash is in the benchmarks. CSS hides the other tab.
+  function setView(hash) {
+    // #experiments is the tab's name in older links.
+    const builds = hash === "build-comparisons" || hash === "experiments";
+    const view = builds ? "builds" : "benchmarks";
+    if (root.dataset.view === view) return;
+    const switched = root.dataset.view !== undefined;
+    closeInfo(root.ownerDocument);
+    root.dataset.view = view;
+    for (const tab of root.querySelectorAll(".tabs a"))
+      if ((tab.hash === "#build-comparisons") === builds) tab.setAttribute("aria-current", "page");
+      else tab.removeAttribute("aria-current");
+    root.ownerDocument.title = builds ? `Build comparisons · ${pageTitle}` : pageTitle;
+    if (switched) root.ownerDocument.defaultView?.scrollTo(0, 0);
+  }
+
   // Open, highlight and scroll to the project the hash names, if this run has it.
   function followHash() {
     let hash;
@@ -1597,6 +1614,7 @@ export function renderDashboard(root, feed) {
     } catch {
       return;
     }
+    setView(hash);
     // A link to a section: the browser looked for it before the results were shown.
     const section = root.querySelector(`.sections a[href="#${CSS.escape(hash)}"]`);
     if (section) {
