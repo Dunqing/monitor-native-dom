@@ -210,7 +210,7 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
   const fileMaps: Record<string, string>[] = [];
   for (const { round, run, report } of samples) {
     const { tests, workload } = run;
-    if (workload?.files) fileMaps.push(workload.files);
+    if (round && workload?.files) fileMaps.push(workload.files);
     if (participant && participant.dom !== ("dom" in run ? run.dom : run.mode)) {
       issues.add("unexpected environment");
     }
@@ -232,8 +232,9 @@ function measure(samples: Sample[], side: string, { name, plan }: EntrySummary):
       (!workload?.digest || !workload.pools?.length || workload.count !== tests?.total)
     )
       issues.add("unverified tests");
-    // Which tests ran, not how they ended: an accepted failure is still a test that ran.
-    if (tests)
+    // Which tests ran, not how they ended: an accepted failure is still a test that ran. Only
+    // timed rounds: a warmup that lost a test file to a crashed page changes no measurement.
+    if (round && tests)
       workloads.add(
         [
           tests.passed + tests.failed,

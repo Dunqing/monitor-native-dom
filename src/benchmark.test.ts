@@ -21,7 +21,7 @@ import {
 import { dashboardRun } from "./benchmark-dashboard.js";
 import { mergeParts } from "./benchmark-merge.js";
 import { withRealmPool } from "./benchmark-pool.js";
-import { markdown, median, summarize } from "./benchmark-summary.js";
+import { comparisons, markdown, median, summarize } from "./benchmark-summary.js";
 import { jsdomVmVitestEnvironment, suites } from "./realworld-suites.js";
 
 describe("benchmark", () => {
@@ -514,6 +514,26 @@ describe("benchmark-summary", () => {
       write("chromium", round, { workload: { digest: "other", count: 10, pools: ["forks"] } });
     expect(row("threads")).toContain("different tests");
     expect(row("threads")).not.toContain("2.00x");
+  });
+
+  it("compares the tests of timed rounds only, not the warmup's", () => {
+    const shortRun = {
+      exitCode: 1,
+      unhandledErrors: true,
+      unhandledErrorOrigins: ["Error in an unknown file"],
+      failedTests: [],
+      tests: { passed: 8, total: 8, failed: 0, skipped: 0, todo: 0 },
+      workload: { digest: "fewer", count: 8, pools: ["forks"], domIsolate: [true] }
+    };
+    const reasonsWith = (round: number) => {
+      const { dir, write } = fixture();
+      write("happy-dom", round, shortRun);
+      const [entry] = summarize(dir);
+      return [...comparisons([entry!], "main", "build")].find(({ ref }) => ref === "happy-dom")!
+        .reasons;
+    };
+    expect(reasonsWith(0)).toEqual([]);
+    expect(reasonsWith(1)).toContain("tests changed");
   });
 
   it("names the test files behind tests changed and different tests", () => {
