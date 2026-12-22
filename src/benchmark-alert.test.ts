@@ -55,6 +55,7 @@ it("raises a slowdown when it repeats, or at once when it is well beyond the noi
 it("measures from a project's level, which one odd run doesn't set", () => {
   // An unusually fast run makes the normal ones after it look slow.
   expect(ids(runs(1.5, 1.5, 1.62, 1.5, 1.5, 1.5))).toEqual([]);
+  expect(ids(runs(1.5, 1.62, 1.5, 1.5, 1.5))).toEqual([]);
   // The level is the project's own: a slowdown that lands while it has no result still counts.
   const gap = runs(1.5, 1.5, 1.5, undefined, undefined, 1.05, 1.05);
   expect(ids(gap)).toEqual(["slower:suite-antd:6"]);
@@ -113,6 +114,11 @@ it("raises slow drift that no single step shows, once", () => {
   expect(found).toHaveLength(1);
   expect(found[0]).toMatch(/^drift:suite-antd:\d+$/);
   expect(ids(drift, new Set(found))).toEqual([]);
+  // What is left of a slowdown that was partly fixed is no drift.
+  const before = [1.5, 1.51, 1.49, 1.52, 1.5, 1.48, 1.51, 1.5];
+  const partly = runs(...before, 1.1, 1.1, 1.1, 1.35, 1.36, 1.35, 1.36, 1.35, 1.36);
+  for (let count = 9; count <= partly.length; count++)
+    expect(ids(partly.slice(0, count), new Set(["slower:suite-antd:9"]))).toEqual([]);
   // A listed slowdown explains the drift it causes.
   expect(ids(runs(1.5, 1.5, 1.5, 1.2, 1.19, 1.18, 1.17))).toEqual(["slower:suite-antd:4"]);
 });

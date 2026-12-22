@@ -257,7 +257,7 @@ three runs' median is at least 5% from the first three's, and the runs between t
 After each full run, the [Benchmark workflow](.github/workflows/benchmark.yml) keeps one GitHub
 issue up to date (`scripts/benchmark-alert.mjs`). It opens when a project's wall time:
 
-- fell below its level, the median of its last three comparable results, by more than the
+- fell below its level, the median of its last three comparable results (at least two), by more than the
   threshold above twice in a row, or once by at least twice the threshold;
 - drifted slower;
 - had no usable result twice in a row, or a run measured nothing at all.

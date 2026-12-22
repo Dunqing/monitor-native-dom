@@ -42,7 +42,11 @@ const levelRuns = 3;
 const rowsOf = (run, { kind, project }, lead = leadGroup(run.rows, kind, project)) =>
   run.rows.filter((row) => viewOf(kind, lead)(row) && row.project === project);
 const hasResult = (run, project) => rowsOf(run, project).some((row) => ratioOf(row, metric));
-const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+const median = (values) => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return (sorted[Math.ceil(middle) - 1] + sorted[Math.floor(middle)]) / 2;
+};
 
 /**
  * A project's level before `run`, per reference: the last results among `earlier` (oldest first)
@@ -86,7 +90,7 @@ const isSlower = (changes, times = 1) =>
  *
  * - `slower`: below the project's level before it, twice in a row, or once by twice the noise. The
  *   level starts anew after each, so a further slowdown is an entry of its own.
- * - `drift`: the dashboard's slow drift, over the runs since the last listed slowdown.
+ * - `drift`: the dashboard's slow drift, over the runs since the last listed slowdown or recovery.
  * - `missing`: no usable result twice in a row.
  * - `empty`: the newest run measured nothing at all.
  *
@@ -159,7 +163,10 @@ function judge(project, key, run, incomparable) {
     const recovered = changes.some(({ change }) => change > -entry.loss / 2);
     entry.good = recovered ? entry.good + 1 : 0;
     if (!recovered) Object.assign(entry, { changes, latest: run });
-    return entry.good < 2;
+    if (entry.good === 1) entry.recovery = run.number;
+    if (entry.good < 2) return true;
+    project.recovery = entry.recovery;
+    return false;
   });
 
   const isLarge = (changes) => lossOf(changes) >= smallestLoss[kind];
@@ -186,7 +193,8 @@ function judge(project, key, run, incomparable) {
     if (isSlower(step, back === 1 ? clear : 1) && isSlower(now) && isLarge(step) && isLarge(now))
       add("slower", since, { base, level, changes: now, loss: lossOf(step) });
   }
-  const from = lastSince(["slower", "drift"]);
+  // What a recovery left of a loss is not a new drift.
+  const from = Math.max(lastSince(["slower", "drift"]), project.recovery ?? 0);
   const recent = runs.filter(({ number }) => number >= from).slice(-14);
   const drift = projectDrift(recent.toReversed(), kind, name);
   if (drift.kind === "slower" && isLarge(drift.changes)) {
