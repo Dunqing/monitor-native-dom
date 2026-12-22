@@ -143,7 +143,7 @@ it("uses the feed's A/A tie and indicative flags when present", () => {
   const tied = { ...base, tie: { wallMs: true, peakPssMB: false }, indicative: false };
   expect(verdict(tied, "wallMs")).toMatchObject({ kind: "even", noise: true });
   expect(verdictText(verdict(tied, "wallMs"), "happy-dom", "wallMs")).toBe(
-    "Tie: within A/A noise (1.29×)"
+    "Even: within noise (1.29×)"
   );
   // 1.01× outside a tight A/A band is a real, if small, difference.
   const rhf = { ...rows[4], tie: { wallMs: false }, indicative: true };
@@ -179,9 +179,9 @@ it("summarizes what every side left out, and shared reference versions", async (
     skipList: 4,
     runInPlace: 1
   });
-  expect(left.short).toBe("13 tests + 2 files left out on every side");
+  expect(left.short).toBe("13 tests + 2 files skipped on every DOM");
   expect(left.detail).toBe(
-    "Left out on every side: 5 native-dom fails, 3 happy-dom fails, 1 happy-dom + jsdom fails, 4 benchmark skip list, 2 files excluded, 1 known failures run in place"
+    "Skipped on every DOM: 5 native-dom fails, 3 happy-dom fails, 1 happy-dom + jsdom fails, 4 benchmark skip list, 2 files excluded, 1 known failures run in place"
   );
   expect(
     excludedText({ excludedFiles: 0, nativeDom: 0, byDom: {}, skipList: 0, runInPlace: 0 })
@@ -217,6 +217,12 @@ it("counts the tests native-dom fails once per project, against the tests that r
   expect(leftOutText(leftOut([]))).toBe("");
 });
 
+it("finds a project however its name is written", async () => {
+  const { searchKey } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
+  expect(searchKey("tanstack-react-query")).toContain(searchKey(" React Query"));
+  expect(searchKey("--")).toBe("");
+});
+
 it("links a project's CPU profiles only from its own run's downloads", async () => {
   const { profilesLink } = await import(new URL("../dashboard/dashboard.js", import.meta.url).href);
   const url = "https://github.com/Dunqing/monitor-native-dom/actions/runs/42/artifacts/7";
@@ -234,7 +240,7 @@ it("links a project's CPU profiles only from its own run's downloads", async () 
   expect(profilesLink(elsewhere, { project: "svelte" }, "main")).toBeUndefined();
 });
 
-it("leads with the project pool, then realmPool end-to-end, then the isolation-off diagnostic", async () => {
+it("leads with the same test pool, then native-dom's default pool, then the isolation-off diagnostic", async () => {
   const { matrixGroups, cellStep } = await import(
     new URL("../dashboard/dashboard.js", import.meta.url).href
   );
@@ -242,29 +248,29 @@ it("leads with the project pool, then realmPool end-to-end, then the isolation-o
   const titles = (groups: { title: string; note?: string }[]) =>
     groups.map(({ title, note }) => `${title}${note ? ` (${note})` : ""}`);
   expect(titles(matrixGroups([...rows, e2e], "suite"))).toEqual([
-    "Project pool · wall time",
-    "Project pool · peak memory",
-    "Project pool · DOM + setup",
-    "realmPool vs project pool · wall time (end-to-end)",
-    "realmPool vs project pool · peak memory (end-to-end)",
-    "realmPool vs project pool · DOM + setup (end-to-end)"
+    "Same test pool · wall time (the project's own pool)",
+    "Same test pool · peak memory (the project's own pool)",
+    "Same test pool · DOM + setup (the project's own pool)",
+    "native-dom's default pool · wall time (realmPool)",
+    "native-dom's default pool · peak memory (realmPool)",
+    "native-dom's default pool · DOM + setup (realmPool)"
   ]);
   const matched = { ...rows[0], group: "realm-matched", pool: "realmPool" };
   expect(titles(matrixGroups([...rows, e2e, matched], "suite"))).toEqual([
-    "Project pool · wall time",
-    "Project pool · peak memory",
-    "Project pool · DOM + setup",
-    "realmPool vs project pool · wall time (end-to-end)",
-    "realmPool vs project pool · peak memory (end-to-end)",
-    "realmPool vs project pool · DOM + setup (end-to-end)",
+    "Same test pool · wall time (the project's own pool)",
+    "Same test pool · peak memory (the project's own pool)",
+    "Same test pool · DOM + setup (the project's own pool)",
+    "native-dom's default pool · wall time (realmPool)",
+    "native-dom's default pool · peak memory (realmPool)",
+    "native-dom's default pool · DOM + setup (realmPool)",
     "realmPool vs isolation off · wall time (cost of isolation)",
     "realmPool vs isolation off · peak memory (cost of isolation)"
   ]);
   expect(titles(matrixGroups(rows, "browser"))).toEqual([
-    "Project pool · wall time",
-    "Project pool · peak memory",
-    "realmPool vs project pool · wall time (end-to-end)",
-    "realmPool vs project pool · peak memory (end-to-end)"
+    "Same test pool · wall time (the project's own pool)",
+    "Same test pool · peak memory (the project's own pool)",
+    "native-dom's default pool · wall time (realmPool)",
+    "native-dom's default pool · peak memory (realmPool)"
   ]);
   expect([1.1, 1 / 1.3, 1.6, 2.5, 1 / 4].map(cellStep)).toEqual([1, 2, 3, 4, 5]);
 });
@@ -276,12 +282,12 @@ it("shows one metric at a time, chosen by ?metric= in the URL", async () => {
   const e2e = { ...rows[0], group: "realm", pool: "realmPool" };
   const titles = (groups: { title: string }[]) => groups.map(({ title }) => title);
   expect(titles(matrixGroups([...rows, e2e], "suite", "wallMs"))).toEqual([
-    "Project pool · wall time",
-    "realmPool vs project pool · wall time"
+    "Same test pool · wall time",
+    "native-dom's default pool · wall time"
   ]);
   expect(titles(matrixGroups([...rows, e2e], "suite", "peakPssMB"))).toEqual([
-    "Project pool · peak memory",
-    "realmPool vs project pool · peak memory"
+    "Same test pool · peak memory",
+    "native-dom's default pool · peak memory"
   ]);
   expect(titles(matrixGroups(rows, "browser", "ownCostMs"))).toEqual([]);
   const page = "https://example.test/?run=3";
@@ -319,12 +325,21 @@ it("names the machine a project ran on, and each part's when they differ", () =>
 });
 
 it("lists a run's recorded failures by project and counts them", () => {
-  const failure = (test: string) => ({ side: "native-dom, project pool", test, runs: 1, of: 3 });
+  const failure = (test: string, side = "native-dom, project pool") => ({
+    side,
+    test,
+    runs: 1,
+    of: 3
+  });
   const groups = failureGroups({
     projects: [
       { name: "nuxt-ui", kind: "suite", failures: [failure("Unhandled ReferenceError in a.ts")] },
       { name: "vueuse", kind: "suite" },
-      { name: "bits-ui", kind: "browser", failures: [failure("a > b"), failure("a > c")] }
+      {
+        name: "bits-ui",
+        kind: "browser",
+        failures: [failure("a > b", "Chromium"), failure("a > c", "Chromium")]
+      }
     ]
   });
   expect(groups.map(({ project }: { project: string }) => project)).toEqual([
@@ -332,10 +347,13 @@ it("lists a run's recorded failures by project and counts them", () => {
     "bits-ui (browser)"
   ]);
   expect(failureSummary(groups)).toBe(
-    "3 failures recorded in 2 projects; their runs still counted"
+    "3 test failures in runs that still counted: 1 in native-dom, 2 in Chromium"
   );
   expect(failureSummary(failureGroups({ projects: [] }))).toBe("");
+  expect(failureSummary(groups.slice(1))).toBe(
+    "2 test failures in runs that still counted: none in native-dom, 2 in Chromium"
+  );
   expect(failureSummary(groups.slice(0, 1))).toBe(
-    "1 failure recorded in 1 project; their runs still counted"
+    "1 test failure in runs that still counted: 1 in native-dom"
   );
 });

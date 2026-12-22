@@ -17,54 +17,50 @@ const source =
   "https://raw.githubusercontent.com/Dunqing/monitor-native-dom/benchmark-data/results.json";
 // Browser rows mix two native-dom pools against one Chromium run, so each pool gets its own view
 // and every table row stays one project.
-// Each view is named by where each side runs. The project pool, the same pool for every DOM, is
-// the DOM comparison and leads; realmPool is native-dom's own pool, compared end-to-end against
+// Each view is named by where each side runs. The project's own pool, the same for every DOM, is
+// the DOM comparison and leads; realmPool is native-dom's default pool, compared end-to-end against
 // the others on the project's pool, and, for opted-in projects, against them with isolation off.
 const views = {
   main: {
     group: "main",
-    label: "Project pool",
-    description: "Every DOM on the project's own pool and settings, or Jest: a DOM comparison."
+    note: "the project's own pool",
+    description:
+      "Every DOM on the project's own Vitest pool or Jest, with its settings: a DOM comparison."
   },
   realm: {
     group: "realm",
-    label: "realmPool vs project pool",
-    note: "end-to-end",
+    note: "realmPool",
     endToEnd: true,
     description:
-      "native-dom on realmPool, its own pool; happy-dom and jsdom on the project's pool. What switching to native-dom gets you, including realmPool's own speedup, so not a DOM comparison."
+      "native-dom on realmPool, its default pool; happy-dom and jsdom on the project's pool. What switching to native-dom gets you, including realmPool's own speedup, so not a DOM comparison."
   },
   "realm-matched": {
     group: "realm-matched",
-    label: "realmPool vs isolation off",
     note: "cost of isolation",
     description:
       "native-dom on realmPool; happy-dom and jsdom with Vitest isolation off, which shares one environment between files and breaks most suites. Shows what realmPool's per-file isolation still costs. Only projects that opt in."
   },
   noisolate: {
     group: "noisolate",
-    label: "Isolation off",
     description:
       "Every DOM on the project's pool with Vitest isolation off, which shares one environment between files and breaks most suites. Like for like, but only projects that opt in."
   },
   browser: {
     group: "browser",
-    label: "Project pool",
+    note: "the project's own pool",
     description: "native-dom's browser mode against Chromium, both on the project's pool.",
     pool: (pool) => pool !== "realmPool"
   },
   "browser-realm": {
     group: "browser",
-    label: "realmPool vs project pool",
-    note: "end-to-end",
+    note: "realmPool",
     endToEnd: true,
     description:
-      "native-dom's browser mode on realmPool, its own pool, against Chromium on the project's pool. Includes realmPool's own speedup.",
+      "native-dom's browser mode on realmPool, its default pool, against Chromium on the project's pool. Includes realmPool's own speedup.",
     pool: (pool) => pool === "realmPool"
   },
   vm: {
     group: "vm",
-    label: "Matched vmForks",
     description: "Every DOM on Vitest's vmForks pool. Optional."
   }
 };
@@ -123,7 +119,7 @@ const shortReason = (reason) =>
     ? "failed"
     : /different tests|changed between rounds/.test(reason)
       ? "unstable"
-      : "n/c";
+      : "not comparable";
 // Differences under 5% are called even, as are wall times whose round ranges overlap.
 export { evenBand };
 const ratioText = (number) =>
@@ -246,7 +242,7 @@ export function verdictText(result, reference, metric) {
     case "loss":
       return `${name} ${ratioText(1 / result.ratio)} ${words.less}`;
     case "even":
-      if (result.noise) return `Tie: within A/A noise (${ratioText(result.ratio)})`;
+      if (result.noise) return `Even: within noise (${ratioText(result.ratio)})`;
       return result.overlap && Math.abs(Math.log(result.ratio)) >= Math.log(evenBand)
         ? `Even: rounds overlap (${ratioText(result.ratio)})`
         : `About even (${ratioText(result.ratio)})`;
@@ -283,8 +279,8 @@ export function excludedText(excluded) {
     .filter(Boolean)
     .join(" + ");
   return {
-    short: short ? `${short} left out on every side` : undefined,
-    detail: `Left out on every side: ${parts.join(", ")}`
+    short: short ? `${short} skipped on every DOM` : undefined,
+    detail: `Skipped on every DOM: ${parts.join(", ")}`
   };
 }
 
@@ -429,6 +425,9 @@ export function typicalText(typical, metric) {
     : `typically ${ratioText(1 / typical)} ${words.more}`;
 }
 
+/** What the filter compares: letters and digits only, so "React Query" finds react-query. */
+export const searchKey = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
 const lastUpdate = (run) => Date.parse(run.updatedAt ?? run.publishedAt);
 // Scheduled jobs can take six hours. A cancelled workflow never publishes completion, so a run
 // also stops being live once a newer full run finished after its last update. Runs can overlap
@@ -546,18 +545,18 @@ export function matrixGroups(rows, kind, only) {
       : [];
   if (kind === "browser")
     return [
-      ...group("browser", "wallMs", "Project pool · wall time"),
-      ...group("browser", "peakPssMB", "Project pool · peak memory"),
-      ...group("browser-realm", "wallMs", "realmPool vs project pool · wall time"),
-      ...group("browser-realm", "peakPssMB", "realmPool vs project pool · peak memory")
+      ...group("browser", "wallMs", "Same test pool · wall time"),
+      ...group("browser", "peakPssMB", "Same test pool · peak memory"),
+      ...group("browser-realm", "wallMs", "native-dom's default pool · wall time"),
+      ...group("browser-realm", "peakPssMB", "native-dom's default pool · peak memory")
     ];
   return [
-    ...group("main", "wallMs", "Project pool · wall time"),
-    ...group("main", "peakPssMB", "Project pool · peak memory"),
-    ...group("main", "ownCostMs", "Project pool · DOM + setup"),
-    ...group("realm", "wallMs", "realmPool vs project pool · wall time"),
-    ...group("realm", "peakPssMB", "realmPool vs project pool · peak memory"),
-    ...group("realm", "ownCostMs", "realmPool vs project pool · DOM + setup"),
+    ...group("main", "wallMs", "Same test pool · wall time"),
+    ...group("main", "peakPssMB", "Same test pool · peak memory"),
+    ...group("main", "ownCostMs", "Same test pool · DOM + setup"),
+    ...group("realm", "wallMs", "native-dom's default pool · wall time"),
+    ...group("realm", "peakPssMB", "native-dom's default pool · peak memory"),
+    ...group("realm", "ownCostMs", "native-dom's default pool · DOM + setup"),
     ...group("realm-matched", "wallMs", "realmPool vs isolation off · wall time"),
     ...group("realm-matched", "peakPssMB", "realmPool vs isolation off · peak memory"),
     ...group("noisolate", "wallMs", "Isolation off · wall time"),
@@ -594,7 +593,7 @@ export function summaryText(rows) {
   return [
     ...sentence("With every DOM on the project's own pool, native-dom is", "main"),
     ...sentence(
-      "With native-dom on realmPool, its own pool, and the others on the project's pool, it is",
+      "With native-dom on realmPool, its default pool, and the others on the project's pool, it is",
       "realm"
     )
   ].join(" ");
@@ -659,10 +658,21 @@ export function failureGroups(run) {
 }
 
 export function failureSummary(groups) {
-  const count = groups.reduce((sum, { failures }) => sum + failures.length, 0);
-  if (!count) return "";
-  return `${count} ${count === 1 ? "failure" : "failures"} recorded in ${groups.length} ${groups.length === 1 ? "project" : "projects"}; their runs still counted`;
+  // A side reads "native-dom, project pool", or only the DOM: count by DOM, native-dom first.
+  const byDom = new Map([["native-dom", 0]]);
+  for (const { side } of groups.flatMap(({ failures }) => failures)) {
+    const dom = side.split(",")[0];
+    byDom.set(dom, (byDom.get(dom) ?? 0) + 1);
+  }
+  const total = [...byDom.values()].reduce((sum, count) => sum + count, 0);
+  if (!total) return "";
+  const sides = [...byDom].map(([dom, count]) => `${count || "none"} in ${dom}`);
+  return `${total} test ${total === 1 ? "failure" : "failures"} in runs that still counted: ${sides.join(", ")}`;
 }
+
+const zone = new Intl.DateTimeFormat("en-GB", { timeZoneName: "short" });
+const zoneName = (date) =>
+  zone.formatToParts(date).find(({ type }) => type === "timeZoneName")?.value ?? "";
 
 export function renderDashboard(root, feed) {
   const get = (selector) => root.querySelector(selector);
@@ -692,7 +702,7 @@ export function renderDashboard(root, feed) {
   let run;
   // A run picked by number in the URL (?run=13), applied once the feed has it.
   let linkedRun = new URL(root.ownerDocument.location.href).searchParams.get("run");
-  // Per table: the column to sort by, as "<group index>:<reference>".
+  // Per table: the column to sort by, as "<group index>:<reference>", and the direction.
   const sorting = {};
   // The metric both tables show; the URL keeps it (?metric=memory) so a link opens the same view.
   let metric = metricFromUrl(root.ownerDocument.location.href);
@@ -747,7 +757,10 @@ export function renderDashboard(root, feed) {
       renderExperiments(get("#experiments"), nextFeed.experiments, { create, link });
     }
     runs = orderedRuns(nextFeed.runs);
+    const directory = get(".directory");
     if (!runs.length) {
+      directory.open = true;
+      get("#message").classList.remove("is-loading");
       get("#results").hidden = true;
       get("#message").hidden = false;
       get("#message").replaceChildren(
@@ -775,7 +788,13 @@ export function renderDashboard(root, feed) {
     if (linked) linkedRun = undefined;
     run = linked || runs.find(({ id }) => id === run?.id) || defaultRun(runs);
     runSelect.value = String(run.id);
-    if (!get("#message").hidden) get(".directory").open = false;
+    // Opened only while there were no results to show.
+    if (!get("#message").hidden) directory.open = false;
+    const updated = new Date(Math.max(...runs.map(lastUpdate)));
+    const time = create("time", `${shortDate.format(updated)} ${zoneName(updated)}`.trim());
+    time.dateTime = updated.toISOString();
+    get("#updated").replaceChildren("Updated ", time, " · runs daily");
+    get("#updated").title = "Every time on this page is in your time zone";
     renderNotice();
     if (drawnFrom() !== drawn) renderRun();
     get("#message").hidden = true;
@@ -786,20 +805,20 @@ export function renderDashboard(root, feed) {
 
   // The comparisons the page leads with, in the matrix's order; diagnostics fold away below them.
   const scoreGroups = [
-    ["Project pool", "main", ["happy-dom", "jsdom"]],
-    ["Project pool", "browser", ["chromium"]],
-    ["realmPool vs project pool", "realm", ["happy-dom", "jsdom"]],
-    ["realmPool vs project pool", "browser-realm", ["chromium"]],
+    ["Same test pool", "main", ["happy-dom", "jsdom"]],
+    ["Same test pool", "browser", ["chromium"]],
+    ["native-dom's default pool", "realm", ["happy-dom", "jsdom"]],
+    ["native-dom's default pool", "browser-realm", ["chromium"]],
     ["realmPool vs isolation off", "realm-matched", ["happy-dom", "jsdom"]],
     ["Isolation off", "noisolate", ["happy-dom", "jsdom"]],
     ["vmForks", "vm", ["happy-dom", "jsdom"]]
   ];
   const diagnosticPools = new Set(["realmPool vs isolation off", "Isolation off", "vmForks"]);
   const scoreBlurbs = {
-    "Project pool":
-      "Every DOM runs with the project's own test settings: DOM against DOM, like for like.",
-    "realmPool vs project pool":
-      "native-dom runs on realmPool, its own test pool; the others stay on the project's. What switching gets you.",
+    "Same test pool":
+      "Every DOM runs in the project's own pool, the workers its test files run in: DOM against DOM, like for like.",
+    "native-dom's default pool":
+      "native-dom runs in realmPool, the pool it uses unless you choose one; the others stay in the project's. What switching gets you, realmPool's own speed included.",
     "realmPool vs isolation off":
       "Opted-in projects only: happy-dom and jsdom with Vitest isolation off, which most suites can't run. How much realmPool's per-file isolation still costs, not a DOM loss.",
     "Isolation off":
@@ -839,7 +858,7 @@ export function renderDashboard(root, feed) {
       value.append(
         create("strong", ratio),
         tone === "even" ? "" : counts.typical > 1 ? " less" : " more",
-        create("span", ` · ${counts.win}/${counts.comparable}`, "tile-of")
+        create("span", ` · less on ${counts.win} of ${counts.comparable}`, "tile-of")
       );
       value.title = `${metricText[metric].win} than ${referenceLabel(reference)} on ${counts.win} of ${counts.comparable} comparable projects; ${counts.even} even, ${counts.loss} ${metricText[metric].more}, ${counts.invalid} not comparable.`;
       more.append(create("dt", scoreTitles[metric]), value);
@@ -882,7 +901,7 @@ export function renderDashboard(root, feed) {
     const count = create("p", undefined, "tile-count");
     const items = parts.map(([, text]) => text);
     if (!wall.win) items.unshift(`faster on 0 of ${wall.comparable}`);
-    if (wall.invalid) items.push(`${wall.invalid} n/c`);
+    if (wall.invalid) items.push(`${wall.invalid} not comparable`);
     // Each item stays on one line; the list wraps between items.
     items.forEach((text, index) => {
       if (index) count.append(" · ");
@@ -910,7 +929,7 @@ export function renderDashboard(root, feed) {
       head.append(create("h3", pool));
       if (scoreBlurbs[pool]) head.append(create("p", scoreBlurbs[pool]));
       // Which pools "the project's pool" means in this run, most common first.
-      if (pool === "Project pool") {
+      if (pool === "Same test pool") {
         // Each project counts once, under the pool its rows name; browser projects apart.
         const poolList = (view) => {
           const byProject = new Map();
@@ -962,7 +981,7 @@ export function renderDashboard(root, feed) {
     get("#summary").textContent = summary;
     get("#summary").hidden = !summary;
     const skipped = leftOutText(leftOut(run.rows));
-    get("#left-out").replaceChildren(`${skipped} `, link("Why, and what it means", "#reading"));
+    get("#left-out").replaceChildren(`${skipped} `, link("Why they are skipped", "#reading"));
     get("#left-out").hidden = !skipped;
   }
   // The diagnostics fold stays as the reader left it across runs.
@@ -1019,7 +1038,7 @@ export function renderDashboard(root, feed) {
       if (!measured.length) continue;
       const max = Math.max(...measured);
       const box = create("div", undefined, "detail");
-      box.append(create("h3", `${group.title}${group.note ? ` · ${group.note}` : ""}`));
+      box.append(create("h3", group.title));
       for (const [side, measure] of values) {
         const value = measure?.[group.metric];
         const line = create("div", undefined, "detail-line");
@@ -1111,9 +1130,9 @@ export function renderDashboard(root, feed) {
     // Few projects opt in to the diagnostics, so their columns are mostly empty: shown on request.
     const leading = inMetric.filter((group) => !diagnosticViews.has(group.view));
     const groups = showDiagnostics.checked || !leading.length ? inMetric : leading;
-    const query = filter.value.trim().toLowerCase();
+    const query = searchKey(filter.value);
     const names = [...new Set(groups.flatMap((group) => [...group.projects.keys()]))].filter(
-      (name) => name.toLowerCase().includes(query)
+      (name) => searchKey(name).includes(query)
     );
     section.hidden = allGroups.length === 0;
     const table = section.querySelector("table");
@@ -1125,10 +1144,12 @@ export function renderDashboard(root, feed) {
     const label = { wallMs: "wall time", peakPssMB: "peak memory", ownCostMs: "DOM + setup" }[
       metric
     ];
-    empty.textContent = `No ${label} figures for these projects.`;
-    empty.hidden = groups.length > 0 || allGroups.length === 0;
-    section.querySelector(".scroller").hidden = groups.length === 0;
-    if (!groups.length) return 0;
+    empty.textContent = groups.length
+      ? `No projects here match “${filter.value.trim()}”.`
+      : `No ${label} figures for these projects.`;
+    empty.hidden = names.length > 0 || allGroups.length === 0;
+    section.querySelector(".scroller").hidden = names.length === 0;
+    if (!names.length) return 0;
 
     const skips = new Map(
       leftOut(run.rows)
@@ -1139,7 +1160,9 @@ export function renderDashboard(root, feed) {
       group.references.map((reference) => ({ group, index, reference }))
     );
     const keys = columns.map(({ index, reference }) => `${index}:${reference}`);
-    const sortKey = keys.includes(sorting[kind]) ? sorting[kind] : keys[0];
+    const { key: sortKey, ascending } = keys.includes(sorting[kind]?.key)
+      ? sorting[kind]
+      : { key: keys[0], ascending: false };
     const ratioAt = (name, key) => {
       const column = columns.find(({ index, reference }) => `${index}:${reference}` === key);
       const pair = column?.group.projects.get(name)?.pairs[column.reference];
@@ -1158,7 +1181,9 @@ export function renderDashboard(root, feed) {
     };
     names.sort((left, right) => {
       const [a, b] = [rank(left), rank(right)];
-      return b[0] - a[0] || b[1] - a[1] || left.localeCompare(right);
+      // Only the sorted column turns round: projects without a value in it stay last.
+      const order = ascending && a[0] === 2 ? a[1] - b[1] : b[1] - a[1];
+      return b[0] - a[0] || order || left.localeCompare(right);
     });
 
     const top = create("tr");
@@ -1188,18 +1213,22 @@ export function renderDashboard(root, feed) {
       const th = create(
         "th",
         undefined,
-        `ref${key === sortKey ? " is-sorted" : ""}${reference === group.references[0] ? " first" : ""}`
+        `ref${key === sortKey ? ` is-sorted${ascending ? " is-ascending" : ""}` : ""}${reference === group.references[0] ? " first" : ""}`
       );
       th.scope = "col";
       const button = create("button", undefined, "sort");
       button.type = "button";
       button.append(swatch(reference), referenceLabel(reference));
-      button.title = `Sort by ${group.title}${group.note ? ` (${group.note})` : ""} vs ${referenceLabel(reference)}`;
+      button.title = `Sort by ${group.title} vs ${referenceLabel(reference)}`;
       button.addEventListener("click", () => {
-        sorting[kind] = key;
-        renderMatrix(kind);
+        // Best for native-dom first; the sorted column's header turns the order round.
+        sorting[kind] = { key, ascending: key === sortKey && !ascending };
+        keepFocus(root.ownerDocument, () => renderMatrix(kind));
       });
-      th.setAttribute("aria-sort", key === sortKey ? "descending" : "none");
+      th.setAttribute(
+        "aria-sort",
+        key === sortKey ? (ascending ? "ascending" : "descending") : "none"
+      );
       th.append(button);
       sub.append(th);
     }
@@ -1359,7 +1388,7 @@ export function renderDashboard(root, feed) {
           points: series(history, kind, name, reference, metric)
         }));
         const td = create("td", undefined, "trend");
-        td.append(trendChart(root.ownerDocument, lines, scoreTitles[metric], create));
+        td.append(trendChart(root.ownerDocument, lines, scoreTitles[metric], create, name));
         tr.append(td);
       }
       body.push(tr);
@@ -1407,13 +1436,19 @@ export function renderDashboard(root, feed) {
     for (const scroller of root.querySelectorAll(".matrix-scroller")) markScroll(scroller);
     for (const anchor of root.querySelectorAll(".sections a"))
       anchor.hidden = get(anchor.getAttribute("href"))?.hidden ?? true;
+    // A filter that matches nothing gets one message in place of both tables.
+    const query = filter.value.trim();
+    const unmatched = Boolean(query) && !shown && run.rows.length > 0;
+    if (unmatched) for (const kind of ["suite", "browser"]) get(`#${kind}-matrix`).hidden = true;
     // A table already saying it has no figures for the metric needs no second message.
     const metricEmpty = [...root.querySelectorAll(".metric-empty")].some((note) => !note.hidden);
     get("#no-rows").textContent =
       run.inProgress && !run.rows.length
         ? "No project has published measurements yet."
-        : "No projects match this filter.";
-    get("#no-rows").hidden = shown > 0 || (metricEmpty && !filter.value.trim());
+        : query
+          ? `No projects match “${query}”.`
+          : "No projects in this run.";
+    get("#no-rows").hidden = shown > 0 || (metricEmpty && !unmatched);
   }
 
   function renderNotice() {
@@ -1562,7 +1597,7 @@ export function renderDashboard(root, feed) {
     if (!inMetric) setMetric("wallMs");
     target = hash;
     open.add(`${kind}:${name}`);
-    if (!name.toLowerCase().includes(filter.value.trim().toLowerCase())) filter.value = "";
+    if (!searchKey(name).includes(searchKey(filter.value))) filter.value = "";
     renderRows();
     root.ownerDocument.getElementById(hash)?.scrollIntoView({ block: "center" });
   }
@@ -1604,9 +1639,12 @@ async function start(root) {
         }
       }
     } catch {
-      if (!render)
-        root.querySelector("#message").textContent =
-          "Could not load results. Reload, or check GitHub Actions.";
+      if (!render) {
+        const message = root.querySelector("#message");
+        message.textContent = "Could not load results. Reload, or check GitHub Actions.";
+        message.classList.remove("is-loading");
+        root.querySelector(".directory").open = true;
+      }
     } finally {
       setTimeout(refresh, live ? 60_000 : 120_000);
     }

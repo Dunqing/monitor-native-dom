@@ -74,8 +74,7 @@ about once a minute. Building native-dom comes first and takes several minutes o
 need a debugger or a profile, or change this harness itself. Use Actions for the before-push
 check and for any number you report: give the run link with the commit it measured.
 
-**WPT** runs in native-dom's private repository, not here: its source and the build's logs stay
-private there. `gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch>` runs the whole
+**WPT** runs in native-dom's repository, not here. `gh workflow run wpt.yml -R Dunqing/native-dom --ref <branch>` runs the whole
 selection as parallel shards and checks the merged run against `tests/compat/wpt`'s
 classifications; add `-f folders=dom/nodes,dom/events` to run some folders. See native-dom's
 `tests/compat/wpt/README.md`.
@@ -84,7 +83,9 @@ classifications; add `-f folders=dom/nodes,dom/events` to run some folders. See 
 
 [Benchmark](.github/workflows/benchmark.yml) measures wall time, peak memory, and DOM CPU plus
 setup on **Node 26**. The full matrix is scheduled daily at **04:00 Singapore time** (20:00 UTC the
-previous day) against native-dom `main`. GitHub may queue scheduled runs.
+previous day) against native-dom `main`. GitHub queues scheduled runs, often for hours: in December
+2026 most started three to six hours late. The dashboard shows when its results last changed, in the
+reader's time zone.
 
 ```sh
 gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
@@ -126,18 +127,18 @@ and the report artifacts carry no output either.
 
 | Comparison                                | What runs                                                                                     |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Project pool                              | native-dom, happy-dom and/or jsdom on the project's own pool and settings: the DOM comparison |
-| `realmPool` vs project pool (end-to-end)  | native-dom on `realmPool`, its own pool, versus the reference on the project's pool           |
+| Same test pool                            | native-dom, happy-dom and/or jsdom on the project's own pool and settings: the DOM comparison |
+| native-dom's default pool                 | native-dom on `realmPool`, its default pool, versus the reference on the project's pool       |
 | `realmPool` vs isolation off (diagnostic) | native-dom on `realmPool` versus happy-dom and jsdom with isolation off; opt-in projects only |
 | Isolation off (diagnostic)                | Every DOM on the project's pool with isolation off, like for like; opt-in projects only       |
 | Browser mode                              | native-dom on `threads` or `realmPool` versus Playwright Chromium                             |
 | Matched `vmForks`                         | Available DOMs all use `vmForks`; opt in with `vm-forks` for selected Vitest suites           |
 
-The dashboard leads with the project pool, the comparison every project has and the only one that
+The dashboard leads with the same test pool, the project's own, the comparison every project has and the only one that
 compares DOMs alone: the at-a-glance tiles, the tables and the day-to-day trends follow it. Each
 tile gives the typical (median) wall-time ratio against one reference, a bar of how many projects
-native-dom wins, ties and loses, and memory and DOM + setup below. The end-to-end `realmPool`
-comparison follows for every Vitest project: what switching to native-dom gets you, including
+native-dom wins, ties and loses, and memory and DOM + setup below. native-dom's default pool, `realmPool`,
+follows for every Vitest project: what switching to native-dom gets you, including
 `realmPool`'s own speedup. The isolation-off comparisons are folded away under Diagnostics, and the
 tables show them when "Isolation-off columns" is ticked (`?diagnostics=1` keeps it in a link).
 `realmPool` vs isolation off is shaded neutral in the tables: it measures what `realmPool`'s
@@ -175,9 +176,9 @@ Known failures marked `runInPlace` still execute. Their failures are accepted: a
 only in tests listed for its DOM still counts, as long as both sides ran the same tests.
 
 - **Wall time** is the median of the timed rounds. The dashboard shows one row per project, with
-  native-dom and each reference side by side, and labels each reference with the winner, such as
-  "happy-dom 1.23× slower". A sorted chart above the table plots each reference ÷ native-dom on a
-  log scale. A ratio inside the job's A/A noise is a tie; without an A/A estimate, differences
+  one cell per reference: its value ÷ native-dom's, so ▲ 1.23× means native-dom is 1.23× faster and
+  ▼ that it is slower. Click a column header to sort by it, and again to turn the order round. A
+  ratio inside the job's A/A noise, "noise" on the page, is even; without an A/A estimate, differences
   under 5%, and wall times whose fastest and slowest rounds overlap, count as even. See the
   [round plan](benchmarks/benchmark-plan.json); a single round does not establish repeatability.
 - **Peak memory** is the median peak PSS of the process tree on Linux. `realmPool` can run faster
@@ -186,7 +187,7 @@ only in tests listed for its DOM still counts, as long as both sides ran the sam
 - **DOM CPU + setup** is not total runner CPU. Profiles are collected after timing; an invalid
   profile suppresses the CPU comparison, not an otherwise valid wall-time comparison.
 
-`realmPool` turns Vitest's isolation off and reuses workers, so the end-to-end rows include the
+`realmPool` turns Vitest's isolation off and reuses workers, so native-dom's default-pool rows include the
 pool's own speedup. The matched rows run every DOM with `--no-isolate` on the same job
 (`isolateOffBaseline` in the round plan) and check from the reporter that every side's DOM files
 ran without isolation. They are closer, not identical: realmPool still starts each file in a fresh
@@ -200,7 +201,7 @@ profiled run is held to the same limit. A flaky test
 then neither stops the benchmark nor fails the job, and its run keeps its time, since the workload
 fingerprint counts a failed test as one that ran. Its failures are recorded by name in the
 summary's "Failures recorded" table and the feed's per-project `failures`, which the dashboard
-lists under the run, to look into later; correctness is the Compatibility workflow's job, which
+lists below the tiles, to look into later; correctness is the Compatibility workflow's job, which
 fails on any unexpected failure (`src/benchmark-failures.ts`). The rest of this paragraph is about
 failures beyond that. Any failing side fails the Actions job, except the optional vm pools and native-dom with isolation
 off, whose failures only mark their rows not comparable. Those rows have no A/A control and stay
@@ -232,7 +233,8 @@ the headline counts and medians, which use only comparable pairs.
 **Day to day.** Each run lands on a different GitHub runner, so the dashboard tracks native-dom's
 ratio against the references that ran beside it rather than raw seconds. Each table's trend column
 draws that ratio, for the metric shown, over the last 14 full runs. The line passes over runs with
-no comparable result, and over changes of setup or reference version. Hover a run for its ratios, or
+no comparable result, and over changes of setup or reference version, whose dots are hollow. Up is
+better for native-dom, and the dashed line is each line's usual level, not 1×. Hover a run for its ratios, or
 focus the chart and use the arrow keys; the tooltip names any such change. Click the run (or press
 Enter) to open its native-dom commits on GitHub, compared with the last run before it that had a
 result.
@@ -304,7 +306,7 @@ a `native-dom-push` repository dispatch with `{"sha":"<commit>"}`, which runs ev
 that commit; each dispatched commit has its own concurrency group. As in Benchmark, failing runs
 print their failing test names but not their output, and the result artifacts carry none; set
 `upload-logs` for the full run logs, which can contain test output and stack traces. Both
-workflows use a read-only `NATIVE_DOM_TOKEN` to access the private native-dom repository.
+workflows use a read-only `NATIVE_DOM_TOKEN` to access the native-dom repository.
 Measurement jobs cannot write to the monitor repo; separate publishing jobs update the public
 data feed. Void deploys the site on monitor `main` pushes, not on data updates.
 

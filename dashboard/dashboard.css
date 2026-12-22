@@ -122,6 +122,16 @@ nav a {
   text-decoration: none;
   color: inherit;
 }
+/* At least 24px to hit, without moving the header. */
+.mast nav a {
+  min-width: 24px;
+  margin-block: -8px;
+  padding-block: 8px;
+}
+.mast nav .repo-link {
+  justify-content: center;
+  margin-inline: -4px;
+}
 nav a:hover,
 .catalog a:hover span {
   text-decoration: underline;
@@ -162,10 +172,6 @@ h1 {
 .schedule svg {
   margin-right: 3px;
 }
-.schedule strong {
-  color: var(--ink);
-  font-weight: 550;
-}
 #message,
 #notice,
 #no-rows,
@@ -178,6 +184,15 @@ noscript {
 }
 #notice {
   margin: 0;
+}
+/* Keeps what follows below the screen until the results take its place, so nothing jumps. */
+#message.is-loading {
+  margin-bottom: 100vh;
+}
+@media (scripting: none) {
+  #message.is-loading {
+    display: none;
+  }
 }
 [hidden] {
   display: none !important;
@@ -749,6 +764,8 @@ tbody th {
   color: var(--muted);
 }
 .glance-diagnostics > summary {
+  width: fit-content;
+  padding: 3px 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--muted);
@@ -853,6 +870,7 @@ tbody th {
   border-left: 1px solid var(--line);
 }
 .sort {
+  min-height: 24px;
   padding: 2px 4px;
   border: 0;
   border-radius: 4px;
@@ -872,6 +890,9 @@ tbody th {
 }
 .is-sorted .sort::after {
   content: " ↓";
+}
+.is-ascending .sort::after {
+  content: " ↑";
 }
 .matrix .sticky {
   position: sticky;
@@ -900,12 +921,15 @@ tbody th {
 .row-links {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: auto;
+  margin: 0 -6px 0 auto;
   color: var(--muted);
 }
 .row-links a {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
   color: inherit;
   font-size: 12px;
   text-decoration: none;
@@ -948,6 +972,8 @@ tbody th {
 }
 .expand {
   display: flex;
+  align-items: center;
+  min-height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -1032,7 +1058,7 @@ tbody th {
 }
 .cell.is-missing,
 .cell.is-absent {
-  color: var(--axis);
+  color: var(--muted);
   font-weight: 400;
 }
 .chip-key.is-win.step-3 {
@@ -1177,7 +1203,7 @@ tbody th {
 }
 .cpu-bar-line {
   display: grid;
-  grid-template-columns: 6.5rem 1fr 10rem;
+  grid-template-columns: 6.5rem 1fr 14rem;
   gap: 0.6rem;
   align-items: center;
   font-size: 0.85rem;
@@ -1320,6 +1346,17 @@ table.changes td .change-chip + .secondary {
 .spark-dot {
   fill: var(--swatch);
 }
+/* The test setup changed since the value before. */
+.spark-dot.is-setup {
+  fill: var(--surface);
+  stroke: var(--swatch);
+  stroke-width: 1.4;
+}
+.spark-key {
+  --swatch: var(--muted);
+  margin-right: 4px;
+  vertical-align: -3px;
+}
 .spark-dot.is-marked {
   stroke: var(--surface);
   stroke-width: 2;
@@ -1387,6 +1424,7 @@ table.changes td .change-chip + .secondary {
 }
 #missing summary,
 #failures summary {
+  padding: 3px 0;
   cursor: pointer;
   width: fit-content;
 }
@@ -1515,7 +1553,8 @@ ul.notes {
   font-size: 12px;
   color: var(--muted);
 }
-.experiments-older summary {
+.experiments-older > summary {
+  padding: 3px 0;
   cursor: pointer;
   width: fit-content;
   font-size: 13px;
@@ -1619,6 +1658,7 @@ ul.notes {
   gap: 6px 20px;
 }
 .foot a {
+  padding: 3px 0;
   color: var(--muted);
   text-decoration: none;
 }

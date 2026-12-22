@@ -77,6 +77,7 @@
           <p>
             native-dom is a DOM for running tests in Node, with a Rust core. Every day this page
             times real projects' own test suites on it and on happy-dom, jsdom and Chromium.
+            <a href="https://github.com/Dunqing/native-dom#quick-start">Try it in your project</a>
           </p>
         </div>
         <div class="schedule">
@@ -85,10 +86,10 @@
               <circle cx="10" cy="10" r="7" />
               <path d="M10 5.5v4.7l3 1.8" />
             </g></svg
-          ><span>Daily at <strong>04:00 SGT</strong> · all times SGT</span>
+          ><span id="updated">Runs daily · times in your time zone</span>
         </div>
       </header>
-      <p id="message" role="status">Loading the latest report…</p>
+      <p id="message" class="is-loading" role="status">Loading the latest report…</p>
       <noscript
         >Enable JavaScript to view measurements, or read the run summary in GitHub
         Actions.</noscript
@@ -106,15 +107,6 @@
           <summary>Failed or missing projects</summary>
           <ul id="missing-projects"></ul>
         </details>
-        <details id="failures" hidden>
-          <summary>Failures recorded</summary>
-          <p class="failures-note">
-            Tests that failed in runs that still counted: a run may have 3 failures, or 0.1% of its
-            tests, and keep its time, so a flaky test doesn't stop the benchmark. Listed to look
-            into.
-          </p>
-          <ul id="failure-list"></ul>
-        </details>
         <p id="summary" class="sr-only" hidden></p>
         <nav class="sections" aria-label="Sections">
           <a href="#scorecard">At a glance</a>
@@ -131,11 +123,21 @@
             <p>
               The typical (median) wall-time ratio over comparable projects; the bar shows how many
               native-dom wins, ties and loses.
+              <a href="#reading">How to read these numbers</a>
             </p>
           </div>
           <p id="left-out" hidden></p>
           <div class="score-grid"></div>
         </section>
+        <details id="failures" hidden>
+          <summary>Failures recorded</summary>
+          <p class="failures-note">
+            Tests that failed in runs that still counted: a run may have 3 failures, or 0.1% of its
+            tests, and keep its time, so a flaky test doesn't stop the benchmark. Listed to look
+            into.
+          </p>
+          <ul id="failure-list"></ul>
+        </details>
         <div class="toolbar">
           <div class="controls">
             <fieldset class="metrics">
@@ -156,7 +158,10 @@
                 ></label
               >
             </fieldset>
-            <label class="toggle" id="diagnostics-toggle"
+            <label
+              class="toggle"
+              id="diagnostics-toggle"
+              title="Compare the projects that can also run with Vitest's isolation off, where all test files share one environment"
               ><input id="diagnostics" type="checkbox" />Isolation-off columns</label
             >
             <label class="search"
@@ -176,9 +181,20 @@
             <li>
               <span class="chip-key is-loss step-3">▼ 1.5×</span> native-dom slower / uses more
             </li>
-            <li><span class="chip-key is-even">≈ 1.02×</span> even or within A/A noise</li>
+            <li><span class="chip-key is-even">≈ 1.02×</span> even, or within noise</li>
             <li><span class="chip-key is-invalid">n/c</span> not comparable</li>
             <li><span class="chip-key">~</span> single reading</li>
+            <li>
+              <svg class="spark-key" viewBox="0 0 34 14" width="34" height="14" aria-hidden="true">
+                <line class="spark-base" x1="0" x2="34" y1="9" y2="9" />
+                <path class="spark-line" d="M3 11L17 7L31 3" />
+                <circle class="spark-dot" cx="3" cy="11" r="1.8" />
+                <circle class="spark-dot is-setup" cx="17" cy="7" r="2.2" />
+                <circle class="spark-dot" cx="31" cy="3" r="3" />
+              </svg>
+              Trend: up is better for native-dom, dashed is the line's usual level, a hollow dot is
+              a change of test setup
+            </li>
           </ul>
         </div>
         <section id="suite-matrix" aria-labelledby="suite-title">
@@ -249,20 +265,27 @@
           <summary>How to read these numbers</summary>
           <ul class="notes">
             <li>
-              <strong>Project pool:</strong> every DOM runs on the project's own pool and settings
-              (forks, threads, vmThreads or Jest). The fair DOM-against-DOM comparison.
+              <strong>Pool:</strong> how Vitest or Jest spreads test files over worker processes or
+              threads (forks, threads, vmThreads, jest). It can affect speed and memory as much as
+              the DOM does, so the page compares two ways.
             </li>
             <li>
-              <strong>realmPool vs project pool</strong> (end-to-end): native-dom on realmPool, its
-              own pool; happy-dom, jsdom and Chromium on the project's pool. What switching to
-              native-dom gets you. It includes realmPool's own speedup, so it is not a DOM
-              comparison.
+              <strong>Same test pool:</strong> every DOM runs in the project's own pool with its
+              settings. The fair DOM-against-DOM comparison.
             </li>
             <li>
-              <strong>realmPool vs isolation off</strong> (diagnostic): happy-dom and jsdom with
-              Vitest isolation off, so all test files share one environment. That breaks most
-              suites, so only a few projects opt in. It shows what realmPool's per-file isolation
-              still costs.
+              <strong>native-dom's default pool:</strong> native-dom runs in realmPool, the pool its
+              Vitest plugin uses when the config names none; happy-dom, jsdom and Chromium stay in
+              the project's pool. What switching to native-dom gets you. It includes realmPool's own
+              speed and memory use, so it is not a DOM comparison. realmPool needs Vitest, so Jest
+              projects have none.
+            </li>
+            <li>
+              <strong>Isolation off</strong> (diagnostic): Vitest can run all test files in one
+              shared environment, which is faster but breaks most suites, so only a few projects opt
+              in. "realmPool vs isolation off" shows what realmPool's fresh environment for each
+              file still costs next to happy-dom and jsdom without isolation; "Isolation off" runs
+              every DOM that way.
             </li>
             <li>
               <strong>Skipped tests:</strong> every DOM skips the same tests, so each comparison
@@ -277,18 +300,34 @@
               for its counts. The share beside a project's name appears from 5%.
             </li>
             <li>
-              <strong>Cells</strong> are the reference's value ÷ native-dom's: above 1× favors
-              native-dom. <strong>Even:</strong> within the job's A/A noise (two installs of the
-              same build); with no A/A estimate, and for DOM + setup, under 5% or overlapping
-              rounds. <strong>–:</strong> that DOM did not run for the project.
-              <strong>Not comparable:</strong> a side failed or the sides ran different tests; the
-              reason is in the tooltip. <strong>DOM + setup</strong> is environment setup plus DOM
-              CPU, not total runner CPU. Shading steps at 1.25×, 1.5×, 2× and 3×.
+              <strong>Ratios</strong> are the other DOM's value ÷ native-dom's: above 1× favors
+              native-dom. Shading steps at 1.25×, 1.5×, 2× and 3×. A dash means that DOM did not run
+              for the project.
+            </li>
+            <li>
+              <strong>Noise:</strong> each job also times a second install of the same native-dom
+              build. A ratio no larger than the largest difference between those two is even.
+              Without that estimate, and for DOM + setup, even means under 5% or overlapping rounds.
+            </li>
+            <li>
+              <strong>Not comparable (n/c):</strong> a side failed, or the sides ran different
+              tests; the reason is in the tooltip and in the opened project.
+            </li>
+            <li>
+              <strong>DOM + setup</strong> is the time to set up the environment plus the CPU time
+              of the DOM's own code, added up over the workers. It is not total runner CPU.
+            </li>
+            <li>
+              <strong>Trend:</strong> the ratio over the recent full runs, in the metric shown. Up
+              is better for native-dom. Each line is drawn against its own usual level, the dashed
+              line, not against 1×. A hollow dot marks a change of test setup (the project's
+              version, the harness, or the other DOM's version) since the result before it: a step
+              there may come from the setup, not from native-dom.
             </li>
           </ul>
         </details>
       </section>
-      <details class="fold directory" open>
+      <details class="fold directory">
         <summary>
           Suite index <span class="count"><!--ENTRY_COUNT--></span>
         </summary>

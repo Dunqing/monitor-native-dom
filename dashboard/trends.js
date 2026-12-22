@@ -20,13 +20,13 @@ export const changeWords = {
   wallMs: { slower: "slower", faster: "faster" },
   peakPssMB: { slower: "more memory", faster: "less memory" }
 };
+/** Every time on the page is in the reader's own time zone, which the page header names. */
 export const shortDate = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "Asia/Singapore"
+  hourCycle: "h23"
 });
 const positive = (value) => Number.isFinite(value) && value > 0;
 
@@ -43,12 +43,12 @@ export function leadGroup(rows, kind, project) {
 
 /** How the changes table names the comparison a project follows. */
 export const poolNames = {
-  main: "Project pool",
-  realm: "realmPool vs project pool",
+  main: "Same test pool",
+  realm: "native-dom's default pool",
   "realm-matched": "realmPool vs isolation off",
   noisolate: "Isolation off",
-  browser: "Browser · project pool",
-  "browser-realm": "Browser · realmPool vs project pool"
+  browser: "Browser · same test pool",
+  "browser-realm": "Browser · native-dom's default pool"
 };
 
 /** Rows of one comparison group. */
@@ -94,6 +94,13 @@ export function incomparable(before, after, metric) {
   if (!onOtherMachine(before, after)) return "setup changed";
   if (metric !== "wallMs") return "different machine";
 }
+
+/**
+ * Whether an `incomparable` reason means the test setup or the reference's version changed, so a
+ * trend's level may move for that alone. Another machine is routine and moves it little.
+ */
+export const isSetupChange = (reason) =>
+  Boolean(reason) && !["missing", "not comparable", "different machine"].includes(reason);
 
 /**
  * How native-dom's ratio against one reference moved between two runs: `change` is the log of
@@ -280,7 +287,7 @@ export const referenceLabel = (reference) => (reference === "chromium" ? "Chromi
 /**
  * A small line of one project's ratio over runs: one line per reference on a log scale, 1× as a
  * dashed baseline, and a dot per value. The line runs straight past runs without a comparable
- * value, and across setup changes, which the tooltip names. `mark(index)` highlights one run and
+ * value, and across setup changes, whose dots are hollow and which the tooltip names. `mark(index)` highlights one run and
  * `indexAt(fraction)` finds the run nearest a place across the width.
  */
 export function sparkline(document, lines, { width = 240, height = 52 } = {}) {
@@ -290,7 +297,7 @@ export function sparkline(document, lines, { width = 240, height = 52 } = {}) {
   svg.setAttribute("width", String(width));
   svg.setAttribute("height", String(height));
   svg.setAttribute("class", "spark");
-  // The chart's label carries the values.
+  // The chart's value text carries the values.
   svg.setAttribute("aria-hidden", "true");
   // Each line relative to its own usual (median) level, so a 10% move reads the same whatever
   // the ratio; the dashed line is that usual level.
@@ -323,16 +330,18 @@ export function sparkline(document, lines, { width = 240, height = 52 } = {}) {
   add("line", { x1: 0, x2: width, y1: y(1), y2: y(1), class: "spark-base" });
   for (const { reference, points } of lines) {
     // Each value keeps its run's place, so the lines of a chart stay aligned.
-    const drawn = points.flatMap(({ ratio }, index) => (ratio ? [[x(index), y(ratio)]] : []));
+    const drawn = points.flatMap(({ ratio, reason }, index) =>
+      ratio ? [[x(index), y(ratio), isSetupChange(reason)]] : []
+    );
     if (!drawn.length) continue;
     const path = drawn.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join("L");
     add("path", { d: `M${path}`, class: `spark-line side-${reference}` });
-    drawn.forEach(([cx, cy], index) =>
+    drawn.forEach(([cx, cy, setup], index) =>
       add("circle", {
         cx,
         cy,
-        r: index === drawn.length - 1 ? 3 : 1.8,
-        class: `spark-dot side-${reference}`
+        r: index === drawn.length - 1 ? 3 : setup ? 2.2 : 1.8,
+        class: `spark-dot${setup ? " is-setup" : ""} side-${reference}`
       })
     );
   }
@@ -431,15 +440,28 @@ function tipContent(create, lines, label, index) {
 /**
  * A sparkline whose tooltip shows the run nearest the pointer; a click opens that run's commits
  * on GitHub. With keyboard focus, the arrow keys, Home and End step through the runs and Enter
- * opens. A tap only shows the tooltip, whose link can then be tapped.
+ * opens. A tap only shows the tooltip, whose link can then be tapped. To assistive technology it
+ * is a slider over the runs, whose value is the run in words.
  */
-export function trendChart(document, lines, label, create) {
+export function trendChart(document, lines, label, create, project) {
   const chart = create("div", undefined, "trend-chart");
   const { svg, count, mark, indexAt } = sparkline(document, lines);
   chart.append(svg);
-  chart.setAttribute("role", "img");
-  chart.setAttribute("aria-label", sparkTitle(lines, label));
-  if (!lines.some(({ points }) => points.some(({ ratio }) => ratio))) return chart;
+  const name = `${project ? `${project}, ` : ""}${label.toLowerCase()} trend`;
+  if (!lines.some(({ points }) => points.some(({ ratio }) => ratio))) {
+    chart.setAttribute("role", "img");
+    chart.setAttribute("aria-label", `${name}: no comparable results`);
+    return chart;
+  }
+  chart.setAttribute("role", "slider");
+  chart.setAttribute("aria-label", name);
+  chart.setAttribute("aria-valuemin", "1");
+  chart.setAttribute("aria-valuemax", String(count));
+  const announce = (index) => {
+    chart.setAttribute("aria-valuenow", String(index + 1));
+    chart.setAttribute("aria-valuetext", runText(lines, index));
+  };
+  announce(count - 1);
   chart.tabIndex = 0;
   chart.setAttribute(
     "aria-description",
@@ -455,6 +477,7 @@ export function trendChart(document, lines, label, create) {
     if (index === shown) return;
     hideTrendTip();
     shown = index;
+    announce(index);
     mark(index);
     const tip = create("div", undefined, `trend-tip${touch ? " is-touch" : ""}`);
     // Keep the focus on the chart: losing it would close the tooltip before its link is followed.
@@ -480,6 +503,8 @@ export function trendChart(document, lines, label, create) {
       view.removeEventListener("pointerdown", outside, true);
       tip.remove();
       mark();
+      // The next arrow key starts again from the newest run.
+      announce(count - 1);
       shown = undefined;
     };
   };
@@ -506,7 +531,14 @@ export function trendChart(document, lines, label, create) {
   chart.addEventListener("blur", hideTrendTip);
   chart.addEventListener("keydown", (event) => {
     const from = shown ?? count - 1;
-    const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: count - 1 }[event.key];
+    const to = {
+      ArrowLeft: from - 1,
+      ArrowDown: from - 1,
+      ArrowRight: from + 1,
+      ArrowUp: from + 1,
+      Home: 0,
+      End: count - 1
+    }[event.key];
     if (event.key === "Escape") hideTrendTip();
     if (event.key === "Enter") open();
     if (to === undefined) return;
@@ -516,20 +548,23 @@ export function trendChart(document, lines, label, create) {
   return chart;
 }
 
-/** The text form of a sparkline: each run's ratio per reference. */
-export function sparkTitle(lines, metricLabel) {
-  const rows = lines[0]?.points.map((point, index) => {
-    const values = lines
-      .map(({ reference, points }) =>
-        points[index].ratio
-          ? `${referenceLabel(reference)} ${ratioText(points[index].ratio, points[index].tie)}`
-          : undefined
-      )
-      .filter(Boolean);
-    const note = lines.map(({ points }) => points[index].reason).find(Boolean);
-    return `#${point.run.number} ${point.run.nativeCommit.slice(0, 7)}: ${values.join(", ") || "–"}${note ? ` (${note})` : ""}`;
+/** One run of a trend in words, for a screen reader: what the tooltip shows. */
+export function runText(lines, index) {
+  const { run } = lines[0].points[index];
+  const values = lines.map(({ reference, points }) => {
+    const { ratio, tie } = points[index];
+    const name = referenceLabel(reference);
+    if (!ratio) return `no comparable ${name} result`;
+    const size = Math.max(ratio, 1 / ratio).toFixed(2);
+    const place = tie || size === "1.00" ? "even" : ratio > 1 ? "ahead" : "behind";
+    return `native-dom ${size}× ${place}${place === "even" ? " with" : " of"} ${name}`;
   });
-  return `${metricLabel} against each DOM (▲ native-dom ahead, ▼ behind), oldest first; the line is drawn against its usual level:\n${(rows ?? []).join("\n")}`;
+  const reasons = new Set(lines.map(({ points }) => points[index].reason).filter(Boolean));
+  const date = run.publishedAt ? `, ${shortDate.format(new Date(run.publishedAt))}` : "";
+  return [
+    `Run #${run.number}${date}: ${values.join(", ")}`,
+    ...[...reasons].map((reason) => `since the last result: ${reason}`)
+  ].join("; ");
 }
 
 /** The command that confirms a change on one runner: base and head on the same machine. */
@@ -652,7 +687,7 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
       reference,
       points: series(history, kind, project, reference, "wallMs")
     }));
-    trend.append(trendChart(document, lines, "Wall time", create));
+    trend.append(trendChart(document, lines, "Wall time", create, project));
     tr.append(
       name,
       verdict,
@@ -810,7 +845,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       reference,
       points: series(history, kind, project, reference, metric)
     }));
-    trend.append(trendChart(document, lines, label, create));
+    trend.append(trendChart(document, lines, label, create, project));
     tr.append(trend);
     tr.append(
       confirmCell(create, link, {
@@ -830,7 +865,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
     scroller,
     create(
       "p",
-      "Flagged only when every comparable reference moved the same way, beyond A/A noise and at least 5% (10% when the runs had different machines). Confirm with a paired run: both native-dom builds on one machine, on the project pool.",
+      "Flagged only when every comparable reference moved the same way, beyond noise and at least 5% (10% when the runs had different machines). Confirm with a paired run: both native-dom builds on one machine, in the project's own pool.",
       "changes-note"
     )
   );

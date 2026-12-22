@@ -1,6 +1,8 @@
 // Experiments: a native-dom build (usually a branch) paired against its base (usually main) on
 // one runner, round by round. They are listed apart from the daily runs.
 
+import { shortDate } from "./trends.js";
+
 const nativeRepo = "https://github.com/Dunqing/native-dom";
 const repo = "https://github.com/Dunqing/monitor-native-dom";
 const shown = 3;
@@ -8,21 +10,13 @@ const words = {
   wall: { faster: "faster", slower: "slower" },
   memory: { faster: "less memory", slower: "more memory" }
 };
-const date = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "Asia/Singapore"
-});
 const percent = (value) => `${Math.abs(value * 100).toFixed(Math.abs(value) < 0.1 ? 1 : 0)}%`;
 const positive = (value) => typeof value === "number" && Number.isFinite(value) && value > 0;
 
 /** "▲ 12% faster", "≈ −2.8%" (within noise), and so on, for one metric of one row. */
 export function experimentVerdict(result, metric) {
   if (!result || result.verdict === "failed" || !positive(result.ratio?.median))
-    return { kind: "invalid", text: "n/c" };
+    return { kind: "invalid", text: "not comparable" };
   // The change between the medians shown beside it, so the two always agree; the verdict itself
   // comes from the per-round ratios. Older feeds without medians fall back to those.
   const [base, head] =
@@ -106,7 +100,7 @@ function card(experiment, { create, link }) {
       `${experiment.base.commit.slice(0, 7)} → ${experiment.head.commit.slice(0, 7)}`,
       `${nativeRepo}/compare/${encodeURIComponent(experiment.base.commit)}...${encodeURIComponent(experiment.head.commit)}`
     ),
-    `${experiment.threshold ? ` · counts past ${experiment.threshold}% and A/A noise` : ""} · `,
+    `${experiment.threshold ? ` · counts past ${experiment.threshold}% and noise` : ""} · `,
     link(
       `Run #${experiment.number}`,
       `${repo}/actions/runs/${encodeURIComponent(experiment.id)}/attempts/${encodeURIComponent(experiment.attempt)}`
@@ -116,7 +110,7 @@ function card(experiment, { create, link }) {
     title,
     create(
       "span",
-      `${date.format(new Date(experiment.publishedAt))} · wall time: ${outcome.join(", ")}`,
+      `${shortDate.format(new Date(experiment.publishedAt))} · wall time: ${outcome.join(", ")}`,
       "secondary"
     )
   );
@@ -148,7 +142,7 @@ function card(experiment, { create, link }) {
       name.rowSpan = rows.filter(({ project }) => project === row.project).length;
       tr.append(name);
     }
-    tr.append(create("td", row.pool === "realm" ? "realmPool" : "Project pool"));
+    tr.append(create("td", row.pool === "realm" ? "realmPool (default)" : "The project's own"));
     for (const [metric, from, to] of [
       ["wall", seconds(row.wall?.baseMs), seconds(row.wall?.headMs)],
       ["memory", megabytes(row.memory?.baseMB), megabytes(row.memory?.headMB)]

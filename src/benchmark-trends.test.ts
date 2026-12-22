@@ -204,8 +204,11 @@ describe("day-to-day change", () => {
     const paths = svg.querySelectorAll("path");
     expect(paths).toHaveLength(1);
     expect(paths[0].getAttribute("d")).toMatch(/^M[^ML]+L[^ML]+L[^ML]+$/);
-    // Only the baseline: no tick for the setup change.
+    // Only the baseline: the setup change shows as a hollow dot, not a line.
     expect(svg.querySelectorAll("line")).toHaveLength(1);
+    expect(
+      [...svg.querySelectorAll("circle")].map((dot) => dot.classList.contains("is-setup"))
+    ).toEqual([false, true, false]);
     // One dot per value, the last short of the right edge when the newest run has none.
     const dots = [...svg.querySelectorAll("circle")];
     expect(dots).toHaveLength(3);
@@ -236,9 +239,13 @@ describe("day-to-day change", () => {
         }
       ],
       "Wall time",
-      create
+      create,
+      "vueuse"
     );
     document.body.append(chart);
+    expect(chart.getAttribute("role")).toBe("slider");
+    expect(chart.getAttribute("aria-label")).toBe("vueuse, wall time trend");
+    const value = () => chart.getAttribute("aria-valuetext");
     const press = (key: string) => {
       chart.dispatchEvent(new window.KeyboardEvent("keydown", { key }));
       const tips = document.querySelectorAll(".trend-tip");
@@ -246,9 +253,14 @@ describe("day-to-day change", () => {
       return tips[0]?.textContent;
     };
     expect(press("Home")).toMatch(/Run #1.*2\.00×vs jsdom/);
+    expect(value()).toBe("Run #1: native-dom 2.00× ahead of jsdom");
     expect(press("ArrowRight")).toMatch(/Run #2.*no comparable jsdom result/);
     expect(press("End")).toMatch(/Run #3.*2\.50×.*setup changed/);
     expect(press("ArrowRight")).toMatch(/Run #3/);
+    expect(value()).toBe(
+      "Run #3: native-dom 2.50× ahead of jsdom; since the last result: setup changed"
+    );
+    expect(chart.getAttribute("aria-valuenow")).toBe("3");
     // Enter opens the shown run's commits, since run 1: run 2 had no result.
     const opened: string[] = [];
     window.open = ((href: string) => void opened.push(href)) as never;
