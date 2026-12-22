@@ -8,6 +8,8 @@ const {
   leadGroup,
   series,
   sparkline,
+  trendChart,
+  hideTrendTip,
   trendRuns,
   incomparable,
   pairedCommand
@@ -121,7 +123,7 @@ describe("day-to-day change", () => {
 
   it("draws one continuous line past missing runs and setup changes", () => {
     const { document } = new Window();
-    const draw = (points: object[]) => sparkline(document, [{ reference: "jsdom", points }]);
+    const draw = (points: object[]) => sparkline(document, [{ reference: "jsdom", points }]).svg;
     const svg = draw([
       { ratio: 2 },
       { gap: true },
@@ -134,9 +136,52 @@ describe("day-to-day change", () => {
     expect(paths[0].getAttribute("d")).toMatch(/^M[^ML]+L[^ML]+L[^ML]+$/);
     // Only the baseline: no tick for the setup change.
     expect(svg.querySelectorAll("line")).toHaveLength(1);
-    // The dot marks the newest value, short of the right edge when the newest run has none.
-    expect(Number(svg.querySelector("circle").getAttribute("cx"))).toBeLessThan(129);
+    // One dot per value, the last short of the right edge when the newest run has none.
+    const dots = [...svg.querySelectorAll("circle")];
+    expect(dots).toHaveLength(3);
+    expect(Number(dots[2].getAttribute("cx"))).toBeLessThan(200);
     expect(draw([{ gap: true }]).querySelector("path")).toBeNull();
+  });
+
+  it("shows one run's ratios at a time in the tooltip", () => {
+    const window = new Window();
+    const { document } = window;
+    const create = (tag: string, text?: string, className?: string) => {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    };
+    const run = (number: number) => ({ number, nativeCommit: `c${number}` });
+    const chart = trendChart(
+      document,
+      [
+        {
+          reference: "jsdom",
+          points: [
+            { run: run(1), ratio: 2 },
+            { run: run(2), gap: true },
+            { run: run(3), ratio: 2.5, reason: "setup changed" }
+          ]
+        }
+      ],
+      "Wall time",
+      create
+    );
+    document.body.append(chart);
+    const press = (key: string) => {
+      chart.dispatchEvent(new window.KeyboardEvent("keydown", { key }));
+      const tips = document.querySelectorAll(".trend-tip");
+      expect(tips.length).toBeLessThanOrEqual(1);
+      return tips[0]?.textContent;
+    };
+    expect(press("Home")).toMatch(/Run #1.*2\.00×vs jsdom$/);
+    expect(press("ArrowRight")).toMatch(/Run #2.*no comparable jsdom result/);
+    expect(press("End")).toMatch(/Run #3.*2\.50×.*setup changed/);
+    expect(press("ArrowRight")).toMatch(/Run #3/);
+    hideTrendTip();
+    expect(document.querySelector(".trend-tip")).toBeNull();
+    expect(chart.querySelector(".spark-cursor")).toBeNull();
   });
 
   it("builds the paired-run command for the two builds", () => {

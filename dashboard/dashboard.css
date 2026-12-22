@@ -1256,9 +1256,54 @@ table.changes td .change-chip + .secondary {
 .spark-dot {
   fill: var(--swatch);
 }
+.spark-dot.is-marked {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.spark-cursor {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
 .matrix td.trend {
-  padding: 4px 10px;
   border-left: 1px solid var(--line);
+}
+/* The padding belongs to the chart, so the whole cell answers the pointer. */
+.trend-chart {
+  width: fit-content;
+  padding: 6px 10px;
+  cursor: default;
+}
+.trend-tip {
+  position: fixed;
+  z-index: 10;
+  max-width: calc(100vw - 16px);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.trend-tip-head {
+  font-weight: 620;
+}
+.trend-tip-note,
+.trend-tip-row span {
+  color: var(--muted);
+}
+.trend-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.trend-tip-key {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--swatch);
 }
 
 #missing,

@@ -230,7 +230,8 @@ headline counts and medians, which use only comparable pairs.
 **Day to day.** Each run lands on a different GitHub runner, so the dashboard tracks native-dom's
 ratio against the references that ran beside it rather than raw seconds. Each table's trend column
 draws that ratio, for the metric shown, over the last 14 full runs. The line passes over runs with
-no comparable result, and over changes of setup or reference version, which its hover text names.
+no comparable result, and over changes of setup or reference version. Hover a run for its ratios, or
+focus the chart and use the arrow keys; the tooltip names any such change.
 **Since the previous run** lists projects whose ratio moved, against every comparable reference in
 the same direction, by more than either run's A/A noise and at least 5%. These are leads, not
 verdicts: confirm a library suite with the paired run its row offers, which compares the two

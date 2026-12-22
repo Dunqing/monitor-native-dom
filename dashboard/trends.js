@@ -14,6 +14,14 @@ export const changeWords = {
   wallMs: { slower: "slower", faster: "faster" },
   peakPssMB: { slower: "more memory", faster: "less memory" }
 };
+export const shortDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Singapore"
+});
 const positive = (value) => Number.isFinite(value) && value > 0;
 
 /**
@@ -170,17 +178,18 @@ const ratioText = (ratio) => `${ratio.toFixed(2)}×`;
 
 /**
  * A small line of one project's ratio over runs: one line per reference on a log scale, 1× as a
- * dashed baseline. The line runs straight past runs without a comparable value, and across setup
- * changes, which the hover text names.
+ * dashed baseline, and a dot per value. The line runs straight past runs without a comparable
+ * value, and across setup changes, which the tooltip names. `mark(index)` highlights one run and
+ * `indexAt(fraction)` finds the run nearest a place across the width.
  */
-export function sparkline(document, lines, { width = 132, height = 30 } = {}) {
+export function sparkline(document, lines, { width = 240, height = 52 } = {}) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("width", String(width));
   svg.setAttribute("height", String(height));
   svg.setAttribute("class", "spark");
-  // The cell's title carries the values.
+  // The chart's label carries the values.
   svg.setAttribute("aria-hidden", "true");
   // Each line relative to its own usual (median) level, so a 10% move reads the same whatever
   // the ratio; the dashed line is that usual level.
@@ -198,21 +207,21 @@ export function sparkline(document, lines, { width = 132, height = 30 } = {}) {
   });
   const values = lines.flatMap(({ points }) => points.filter((p) => p.ratio).map((p) => p.ratio));
   const count = Math.max(...lines.map(({ points }) => points.length), 1);
-  if (!values.length) return svg;
+  if (!values.length) return { svg, count, mark() {}, indexAt: () => 0 };
   const logs = values.map(Math.log).concat(0);
   let [low, high] = [Math.min(...logs), Math.max(...logs)];
-  // Keep small wobbles small: the height covers at least ±15%.
-  const span = Math.max(high - low, Math.log(1.32));
+  // Keep small wobbles small: the height covers at least ±10%.
+  const span = Math.max(high - low, Math.log(1.21));
   const middle = (high + low) / 2;
   [low, high] = [middle - span / 2, middle + span / 2];
-  const pad = 3;
+  const pad = 5;
   const x = (index) =>
     count === 1 ? width - pad : pad + (index / (count - 1)) * (width - 2 * pad);
   const y = (ratio) => pad + ((high - Math.log(ratio)) / (high - low)) * (height - 2 * pad);
-  const add = (tag, attributes) => {
+  const add = (tag, attributes, parent = svg) => {
     const node = document.createElementNS(ns, tag);
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
-    svg.append(node);
+    parent.append(node);
     return node;
   };
   add("line", { x1: 0, x2: width, y1: y(1), y2: y(1), class: "spark-base" });
@@ -222,13 +231,142 @@ export function sparkline(document, lines, { width = 132, height = 30 } = {}) {
     if (!drawn.length) continue;
     const path = drawn.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join("L");
     add("path", { d: `M${path}`, class: `spark-line side-${reference}` });
-    const [cx, cy] = drawn.at(-1);
-    add("circle", { cx, cy, r: 2.4, class: `spark-dot side-${reference}` });
+    drawn.forEach(([cx, cy], index) =>
+      add("circle", {
+        cx,
+        cy,
+        r: index === drawn.length - 1 ? 3 : 1.8,
+        class: `spark-dot side-${reference}`
+      })
+    );
   }
-  return svg;
+  const marker = add("g", { class: "spark-marker" });
+  const mark = (index) => {
+    marker.replaceChildren();
+    if (index === undefined) return;
+    add("line", { x1: x(index), x2: x(index), y1: 0, y2: height, class: "spark-cursor" }, marker);
+    for (const { reference, points } of lines)
+      if (points[index]?.ratio)
+        add(
+          "circle",
+          {
+            cx: x(index),
+            cy: y(points[index].ratio),
+            r: 4,
+            class: `spark-dot is-marked side-${reference}`
+          },
+          marker
+        );
+  };
+  const indexAt = (fraction) => {
+    const place = ((fraction * width - pad) / (width - 2 * pad)) * (count - 1);
+    return Math.min(count - 1, Math.max(0, Math.round(place)));
+  };
+  return { svg, count, mark, indexAt };
 }
 
-/** The hover text of a sparkline: each run's ratio per reference. */
+// The open tooltip's clean-up: one tooltip serves every chart on the page.
+let closeTip;
+/** Closes the trend tooltip, e.g. before its chart is replaced. */
+export function hideTrendTip() {
+  closeTip?.();
+  closeTip = undefined;
+}
+
+/** One run's values, as the tooltip shows them. */
+function tipContent(create, lines, label, index) {
+  const { run } = lines[0].points[index];
+  const date = run.publishedAt ? ` · ${shortDate.format(new Date(run.publishedAt))}` : "";
+  const nodes = [
+    create("div", `Run #${run.number}${date}`, "trend-tip-head"),
+    create("div", `${label} · native-dom ${run.nativeCommit.slice(0, 7)}`, "trend-tip-note")
+  ];
+  for (const { reference, points } of lines) {
+    const { ratio } = points[index];
+    const line = create("div", undefined, `trend-tip-row side-${reference}`);
+    line.append(
+      create("span", undefined, "trend-tip-key"),
+      create("strong", ratio ? ratioText(ratio) : "–"),
+      create("span", ratio ? `vs ${reference}` : `no comparable ${reference} result`)
+    );
+    nodes.push(line);
+  }
+  const reasons = new Set(lines.map(({ points }) => points[index].reason).filter(Boolean));
+  for (const reason of reasons)
+    nodes.push(create("div", `Since the last result: ${reason}`, "trend-tip-note"));
+  return nodes;
+}
+
+/**
+ * A sparkline whose tooltip shows the run nearest the pointer. With keyboard focus, the arrow
+ * keys, Home and End step through the runs.
+ */
+export function trendChart(document, lines, label, create) {
+  const chart = create("div", undefined, "trend-chart");
+  const { svg, count, mark, indexAt } = sparkline(document, lines);
+  chart.append(svg);
+  chart.setAttribute("role", "img");
+  chart.setAttribute("aria-label", sparkTitle(lines, label));
+  if (!lines.some(({ points }) => points.some(({ ratio }) => ratio))) return chart;
+  chart.tabIndex = 0;
+  const view = document.defaultView;
+  let shown;
+  const show = (index) => {
+    if (index === shown) return;
+    hideTrendTip();
+    shown = index;
+    mark(index);
+    const tip = create("div", undefined, "trend-tip");
+    tip.setAttribute("aria-hidden", "true");
+    tip.append(...tipContent(create, lines, label, index));
+    document.body.append(tip);
+    // Above the run, or below where there is no room, and always inside the window.
+    const box = svg.getBoundingClientRect();
+    const cursor = svg.querySelector(".spark-cursor").getBoundingClientRect();
+    const { width, height } = tip.getBoundingClientRect();
+    const right = document.documentElement.clientWidth - width - 8;
+    tip.style.left = `${Math.max(8, Math.min(right, cursor.left - width / 2))}px`;
+    tip.style.top = `${box.top - height - 8 >= 8 ? box.top - height - 8 : box.bottom + 8}px`;
+    const outside = (event) => {
+      if (!chart.contains(event.target)) hideTrendTip();
+    };
+    // The tooltip is fixed in the window, so scrolling would leave it behind.
+    view.addEventListener("scroll", hideTrendTip, true);
+    view.addEventListener("pointerdown", outside, true);
+    closeTip = () => {
+      view.removeEventListener("scroll", hideTrendTip, true);
+      view.removeEventListener("pointerdown", outside, true);
+      tip.remove();
+      mark();
+      shown = undefined;
+    };
+  };
+  const point = (event) => {
+    const { left, width } = svg.getBoundingClientRect();
+    show(indexAt((event.clientX - left) / width));
+  };
+  chart.addEventListener("pointermove", point);
+  chart.addEventListener("pointerdown", point);
+  // A finger leaves as soon as it lifts; its tooltip stays until a tap elsewhere or a scroll.
+  chart.addEventListener("pointerleave", (event) => {
+    if (event.pointerType !== "touch") hideTrendTip();
+  });
+  chart.addEventListener("focus", () => {
+    if (chart.matches(":focus-visible")) show(count - 1);
+  });
+  chart.addEventListener("blur", hideTrendTip);
+  chart.addEventListener("keydown", (event) => {
+    const from = shown ?? count - 1;
+    const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: count - 1 }[event.key];
+    if (event.key === "Escape") hideTrendTip();
+    if (to === undefined) return;
+    event.preventDefault();
+    show(Math.min(count - 1, Math.max(0, to)));
+  });
+  return chart;
+}
+
+/** The text form of a sparkline: each run's ratio per reference. */
 export function sparkTitle(lines, metricLabel) {
   const rows = lines[0]?.points.map((point, index) => {
     const values = lines
@@ -252,6 +390,7 @@ export function pairedCommand(project, base, head) {
  * `link(text, href)` come from the dashboard.
  */
 export function renderChanges(section, { run, runs, create, link, swatch, document }) {
+  hideTrendTip();
   const body = section.querySelector(".changes-body");
   const [previous] = trendRuns(runs, run).slice(1);
   const heading = section.querySelector(".changes-lead");
@@ -375,8 +514,7 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       reference,
       points: series(history, kind, project, reference, metric)
     }));
-    trend.append(sparkline(document, lines));
-    trend.title = sparkTitle(lines, label);
+    trend.append(trendChart(document, lines, label, create));
     tr.append(trend);
     const confirm = create("td", undefined, "change-confirm");
     if (kind === "browser" || metric !== "wallMs")

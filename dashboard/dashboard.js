@@ -1,5 +1,5 @@
 import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
-import { renderChanges, series, sparkline, sparkTitle, trendRuns } from "./trends.js";
+import { hideTrendTip, renderChanges, series, shortDate, trendChart, trendRuns } from "./trends.js";
 import { renderExperiments } from "./experiments.js";
 
 const repo = "https://github.com/Dunqing/monitor-native-dom";
@@ -115,14 +115,6 @@ const shortReason = (reason) =>
       : "n/c";
 // Differences under 5% are called even, as are wall times whose round ranges overlap.
 export const evenBand = 1.05;
-const shortDate = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "Asia/Singapore"
-});
 const ratioText = (number) =>
   `${number < 10 ? number.toFixed(2) : number.toLocaleString("en", { maximumSignificantDigits: 3 })}×`;
 const positive = (value) => Number.isFinite(value) && value > 0;
@@ -1096,7 +1088,7 @@ export function renderDashboard(root, feed) {
       });
       // The whole row opens it, apart from its links and while text is being selected.
       tr.addEventListener("click", (event) => {
-        if (event.target.closest("a, button")) return;
+        if (event.target.closest("a, button, .trend-chart")) return;
         if (root.ownerDocument.getSelection()?.toString()) return;
         flip();
       });
@@ -1192,8 +1184,7 @@ export function renderDashboard(root, feed) {
           points: series(history, kind, name, reference, metric)
         }));
         const td = create("td", undefined, "trend");
-        td.append(sparkline(root.ownerDocument, lines, { width: 112, height: 26 }));
-        td.title = sparkTitle(lines, scoreTitles[metric]);
+        td.append(trendChart(root.ownerDocument, lines, scoreTitles[metric], create));
         tr.append(td);
       }
       body.push(tr);
@@ -1208,6 +1199,7 @@ export function renderDashboard(root, feed) {
           )
         );
     }
+    hideTrendTip();
     table.tBodies[0].replaceChildren(...body);
     return names.length;
   }
