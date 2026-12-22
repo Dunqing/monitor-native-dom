@@ -71,7 +71,6 @@ describe("summarizePaired", () => {
     expect(summary.verdict).toBe("failed");
   });
 
-
   it("calls a ratio noise when the A/A moves as much or a round disagrees", () => {
     expect(
       summarizePaired(
