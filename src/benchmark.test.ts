@@ -160,7 +160,12 @@ describe("benchmark", () => {
         suites.some((suite) => suite.name === name),
         name
       ).toBe(true);
-    expect(suitePlan(plan, "n8n")).toMatchObject({ rounds: 5, ownCostRuns: 0, shards: 12 });
+    expect(suitePlan(plan, "n8n")).toMatchObject({
+      rounds: 3,
+      warmup: false,
+      ownCostRuns: 0,
+      shards: 12
+    });
   });
 });
 
@@ -245,7 +250,8 @@ describe("suite schedule", () => {
     const jest = schedule("mattermost", "--vm-forks");
     expect(jest.sides.map((item) => item.side)).toEqual(["main", "jsdom", "aa"]);
     for (const side of jest.sides) expect(side.args).not.toContain("--runner-arg=--no-cache");
-    expect(schedule("n8n").warmup).toBe(true);
+    expect(schedule("n8n")).toMatchObject({ rounds: 3, warmup: false });
+    expect(schedule("vueuse").warmup).toBe(true);
     expect(() => schedule("vueuse", "--rounds=0")).toThrow(/rounds/);
   });
 });

@@ -1,10 +1,10 @@
 {
   "notes": [
-    "Use five rounds for the smaller comparisons and cap expensive jobs. Warm each participating side once.",
+    "Use five rounds for the smaller comparisons and cap expensive jobs. Warm each participating side once, except n8n's.",
     "rounds: timed rounds after the warmup. ownCostRuns: profiled runs per environment and round on the comparison side; 0 leaves own cost out. aaOwnCost: the A/A side runs the profiled runs too.",
     "profileOnDemand: skip these CPU profiles in Actions unless profile-large is enabled; timed rounds and warmups stay the same.",
     "shards: split the suite's test files into this many parts, each measured in its own job on every side, then merged (times summed, peak memory the largest part's). Every test still runs. Split suites leave own cost out.",
-    "Split the large suites so each part's job takes about 60-100 minutes with three rounds and a warmup: n8n in 12 parts (about 5 hours a round whole), Directus, Element Web and Mattermost in 2. n8n runs five rounds for steadier medians, about two hours a part. Suites with one DOM (tanstack-query-core) aren't compared.",
+    "Split the large suites so each part's job takes about 60-100 minutes with three rounds and a warmup: n8n in 12 parts (about 5 hours a round whole), Directus, Element Web and Mattermost in 2. n8n skips the warmup: its first round runs as fast as the later ones, and in seven full runs that round and the next two gave the same ratios as five warmed rounds to within 1%. Suites with one DOM (tanstack-query-core) aren't compared.",
     "isolateOffBaseline: Vitest suites also run every DOM with --no-isolate on the project's pool: happy-dom and jsdom are the matched reference for realmPool, and native-dom is compared with them like for like. Off by default: most projects' tests share state between files and fail on happy-dom and jsdom without isolation. On only where both pass without skipping any test."
   ],
   "defaults": {
@@ -46,7 +46,7 @@
     "chatwoot": { "rounds": 3 },
     "element-web": { "rounds": 3, "profileOnDemand": true, "shards": 2 },
     "mattermost": { "rounds": 3, "profileOnDemand": true, "shards": 2, "isolateOffBaseline": true },
-    "n8n": { "rounds": 5, "ownCostRuns": 0, "shards": 12 }
+    "n8n": { "rounds": 3, "warmup": false, "ownCostRuns": 0, "shards": 12 }
   },
   "browser": { "rounds": 5, "warmup": true }
 }

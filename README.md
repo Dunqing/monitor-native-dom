@@ -104,8 +104,8 @@ in 2 (`shards` in `benchmarks/benchmark-plan.json`). Each part is a job that mea
 its share of the test files on every side, so each comparison stays on one machine; a merge job
 then combines the parts, summing wall times and test counts and keeping the largest part's peak
 memory, and publishes the project as one row. Directus, Element Web and Mattermost run three rounds
-and a warmup; n8n's parts are short enough for five. Parts can land on runners with different CPUs:
-the merge then records each part's machine, and the project compares with other runs as one on a
+and a warmup; n8n runs three without one, as its first round is no slower than the rest. Parts can
+land on runners with different CPUs: the merge then records each part's machine, and the project compares with other runs as one on a
 different machine. Split suites skip the CPU profiling passes, and paired runs don't take them.
 
 Each job records its machine (CPU model, core count, memory and runner image) in its plan, prints
