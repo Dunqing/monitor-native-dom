@@ -631,7 +631,7 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
   if (!checked.length) {
     const most = Math.max(0, ...all.map(({ drift }) => drift.count));
     lead.replaceChildren(
-      `Needs ${driftRuns} comparable full runs of a project; the most so far is ${most}.`
+      `Needs ${driftRuns} comparable runs of a project; the most so far is ${most}.`
     );
     body.replaceChildren();
     return;
@@ -647,11 +647,11 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
   const count = (kind) => flagged.filter(({ drift }) => drift.kind === kind).length;
   const short = all.length - checked.length;
   lead.replaceChildren(
-    `Wall time over up to ${history.length} full runs: `,
+    `Wall time over ${history.length} runs: `,
     create("strong", `${count("slower")} slower`, count("slower") ? "is-loss" : ""),
     ", ",
     create("strong", `${count("faster")} faster`, count("faster") ? "is-win" : ""),
-    `, ${checked.length - flagged.length} steady${short ? `, ${short} with fewer than ${driftRuns} comparable runs` : ""}.`
+    `, ${checked.length - flagged.length} steady${short ? `, ${short} with too few runs` : ""}.`
   );
   if (!flagged.length) {
     body.replaceChildren();
@@ -720,14 +720,7 @@ export function renderDrift(section, { run, runs, create, link, swatch, document
   table.append(tbody);
   const scroller = create("div", undefined, "scroller boxed");
   scroller.append(table);
-  body.replaceChildren(
-    scroller,
-    create(
-      "p",
-      "Flagged when every reference saw at least 5% between the first and last three runs, and the runs moved steadily that way. The runs start after the project's last setup change.",
-      "changes-note"
-    )
-  );
+  body.replaceChildren(scroller);
 }
 
 /**
@@ -765,13 +758,13 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
         )
       ];
   const lead = [
-    `Wall time since full run #${previous.number} (`,
+    `Wall time against run #${previous.number} (`,
     ...range,
     "): ",
     create("strong", `${count("slower")} slower`, count("slower") ? "is-loss" : ""),
     ", ",
     create("strong", `${count("faster")} faster`, count("faster") ? "is-win" : ""),
-    `, ${count("same")} within noise, ${count("nc")} not comparable.`
+    `, ${count("same")} within noise${count("nc") ? `, ${count("nc")} not comparable` : ""}.`
   ];
   const memory = all.map((entry) => entry.metrics.peakPssMB.kind);
   const more = memory.filter((value) => value === "slower").length;
@@ -784,19 +777,19 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
       create("strong", `${less} less`, less ? "is-win" : ""),
       "."
     );
-  if (sameCommit) lead.push(" Same native-dom build, so any change is runner noise.");
+  if (sameCommit) lead.push(" Same build, so any change is noise.");
   heading.replaceChildren(...lead);
 
   if (!flagged.length) {
-    body.replaceChildren(
-      create(
-        "p",
-        count("nc") === all.length
-          ? "Nothing to compare: the previous run measured differently (other sides, rounds, Node release, harness or project revision), so its numbers would not line up."
-          : "No project moved beyond its noise.",
-        "changes-empty"
-      )
-    );
+    body.replaceChildren();
+    if (count("nc") === all.length)
+      body.append(
+        create(
+          "p",
+          "The previous run was set up differently, so nothing compares.",
+          "changes-empty"
+        )
+      );
     return;
   }
   flagged.sort(
@@ -875,12 +868,5 @@ export function renderChanges(section, { run, runs, create, link, swatch, docume
   table.append(tbody);
   const scroller = create("div", undefined, "scroller boxed");
   scroller.append(table);
-  body.replaceChildren(
-    scroller,
-    create(
-      "p",
-      "Flagged only when every comparable reference moved the same way, beyond noise and at least 5% (10% when the runs had different machines). Confirm with a paired run: both native-dom builds on one machine, in the project's own pool.",
-      "changes-note"
-    )
-  );
+  body.replaceChildren(scroller);
 }

@@ -211,10 +211,12 @@ it("counts the tests native-dom fails once per project, against the tests that r
     { project: "vueuse", kind: "suite", skipped: 5, large: false },
     { project: "vueuse", kind: "browser", skipped: 0, large: false }
   ]);
-  expect(leftOutText(result)).toBe(
-    "Every DOM skips the 265 tests native-dom fails; about 2,740 ran. Largest shares skipped: nuxt-ui 26%."
-  );
-  expect(leftOutText(leftOut([]))).toBe("");
+  expect(leftOutText(result)).toEqual({
+    short: "265 tests (9%) skipped: native-dom fails them",
+    detail:
+      "Every DOM skips them, so all run the same work; about 2,740 tests ran. Most skipped: nuxt-ui 26%."
+  });
+  expect(leftOutText(leftOut([]))).toBeUndefined();
 });
 
 it("finds a project however its name is written", async () => {
@@ -248,18 +250,18 @@ it("leads with the same test pool, then native-dom's default pool, then the isol
   const titles = (groups: { title: string; note?: string }[]) =>
     groups.map(({ title, note }) => `${title}${note ? ` (${note})` : ""}`);
   expect(titles(matrixGroups([...rows, e2e], "suite"))).toEqual([
-    "Same test pool · wall time (the project's own pool)",
-    "Same test pool · peak memory (the project's own pool)",
-    "Same test pool · DOM + setup (the project's own pool)",
+    "Same test pool · wall time",
+    "Same test pool · peak memory",
+    "Same test pool · DOM + setup",
     "native-dom's default pool · wall time (realmPool)",
     "native-dom's default pool · peak memory (realmPool)",
     "native-dom's default pool · DOM + setup (realmPool)"
   ]);
   const matched = { ...rows[0], group: "realm-matched", pool: "realmPool" };
   expect(titles(matrixGroups([...rows, e2e, matched], "suite"))).toEqual([
-    "Same test pool · wall time (the project's own pool)",
-    "Same test pool · peak memory (the project's own pool)",
-    "Same test pool · DOM + setup (the project's own pool)",
+    "Same test pool · wall time",
+    "Same test pool · peak memory",
+    "Same test pool · DOM + setup",
     "native-dom's default pool · wall time (realmPool)",
     "native-dom's default pool · peak memory (realmPool)",
     "native-dom's default pool · DOM + setup (realmPool)",
@@ -267,8 +269,8 @@ it("leads with the same test pool, then native-dom's default pool, then the isol
     "realmPool vs isolation off · peak memory (cost of isolation)"
   ]);
   expect(titles(matrixGroups(rows, "browser"))).toEqual([
-    "Same test pool · wall time (the project's own pool)",
-    "Same test pool · peak memory (the project's own pool)",
+    "Same test pool · wall time",
+    "Same test pool · peak memory",
     "native-dom's default pool · wall time (realmPool)",
     "native-dom's default pool · peak memory (realmPool)"
   ]);
@@ -346,14 +348,10 @@ it("lists a run's recorded failures by project and counts them", () => {
     "nuxt-ui",
     "bits-ui (browser)"
   ]);
-  expect(failureSummary(groups)).toBe(
-    "3 test failures in runs that still counted: 1 in native-dom, 2 in Chromium"
-  );
+  expect(failureSummary(groups)).toBe("3 test failures: 1 in native-dom, 2 in Chromium");
   expect(failureSummary(failureGroups({ projects: [] }))).toBe("");
   expect(failureSummary(groups.slice(1))).toBe(
-    "2 test failures in runs that still counted: none in native-dom, 2 in Chromium"
+    "2 test failures: none in native-dom, 2 in Chromium"
   );
-  expect(failureSummary(groups.slice(0, 1))).toBe(
-    "1 test failure in runs that still counted: 1 in native-dom"
-  );
+  expect(failureSummary(groups.slice(0, 1))).toBe("1 test failure: 1 in native-dom");
 });

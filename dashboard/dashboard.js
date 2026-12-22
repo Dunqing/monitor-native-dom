@@ -1,3 +1,4 @@
+import { info, placeInfo } from "./info.js";
 import { cpuBreakdownPath, renderCpuBreakdown } from "./cpu-breakdown.js";
 import {
   evenBand,
@@ -23,7 +24,6 @@ const source =
 const views = {
   main: {
     group: "main",
-    note: "the project's own pool",
     description:
       "Every DOM on the project's own Vitest pool or Jest, with its settings: a DOM comparison."
   },
@@ -47,7 +47,6 @@ const views = {
   },
   browser: {
     group: "browser",
-    note: "the project's own pool",
     description: "native-dom's browser mode against Chromium, both on the project's pool.",
     pool: (pool) => pool !== "realmPool"
   },
@@ -318,15 +317,19 @@ export function leftOut(rows) {
 const grouped = (number) => number.toLocaleString("en");
 const sharePercent = (share) => `${Math.round(share * 100)}%`;
 
-/** The sentence beside the headline numbers about what they leave out. */
+/** What the headline numbers leave out: a few words to show, and the detail behind them. */
 export function leftOutText({ skipped, ran, projects }) {
-  if (!skipped || !ran) return "";
+  if (!skipped || !ran) return;
   const large = projects
     .filter((project) => project.large)
     .sort((a, b) => b.share - a.share)
     .map(({ project, share }) => `${project} ${sharePercent(share)}`);
   const about = ran.toLocaleString("en", { maximumSignificantDigits: 4 });
-  return `Every DOM skips the ${grouped(skipped)} tests native-dom fails; about ${about} ran.${large.length ? ` Largest shares skipped: ${large.join(", ")}.` : ""}`;
+  const share = sharePercent(skipped / (skipped + ran));
+  return {
+    short: `${grouped(skipped)} tests (${share}) skipped: native-dom fails them`,
+    detail: `Every DOM skips them, so all run the same work; about ${about} tests ran.${large.length ? ` Most skipped: ${large.join(", ")}.` : ""}`
+  };
 }
 
 const profilesPattern =
@@ -667,14 +670,17 @@ export function failureSummary(groups) {
   const total = [...byDom.values()].reduce((sum, count) => sum + count, 0);
   if (!total) return "";
   const sides = [...byDom].map(([dom, count]) => `${count || "none"} in ${dom}`);
-  return `${total} test ${total === 1 ? "failure" : "failures"} in runs that still counted: ${sides.join(", ")}`;
+  return `${total} test ${total === 1 ? "failure" : "failures"}: ${sides.join(", ")}`;
 }
 
 const zone = new Intl.DateTimeFormat("en-GB", { timeZoneName: "short" });
 const zoneName = (date) =>
   zone.formatToParts(date).find(({ type }) => type === "timeZoneName")?.value ?? "";
 
+const failures = `${repo}/tree/main/benchmarks/realworld-known-failures`;
+
 export function renderDashboard(root, feed) {
+  placeInfo(root.ownerDocument);
   const get = (selector) => root.querySelector(selector);
   const create = (tag, text, className) => {
     const node = root.ownerDocument.createElement(tag);
@@ -793,7 +799,7 @@ export function renderDashboard(root, feed) {
     const updated = new Date(Math.max(...runs.map(lastUpdate)));
     const time = create("time", `${shortDate.format(updated)} ${zoneName(updated)}`.trim());
     time.dateTime = updated.toISOString();
-    get("#updated").replaceChildren("Updated ", time, " · runs daily");
+    get("#updated").replaceChildren("Updated ", time);
     get("#updated").title = "Every time on this page is in your time zone";
     renderNotice();
     if (drawnFrom() !== drawn) renderRun();
@@ -815,14 +821,12 @@ export function renderDashboard(root, feed) {
   ];
   const diagnosticPools = new Set(["realmPool vs isolation off", "Isolation off", "vmForks"]);
   const scoreBlurbs = {
-    "Same test pool":
-      "Every DOM runs in the project's own pool, the workers its test files run in: DOM against DOM, like for like.",
+    "Same test pool": "Every DOM runs in the project's own test pool, so only the DOM differs.",
     "native-dom's default pool":
-      "native-dom runs in realmPool, the pool it uses unless you choose one; the others stay in the project's. What switching gets you, realmPool's own speed included.",
+      "native-dom runs in realmPool, its default; the others stay in the project's pool. What switching gets you.",
     "realmPool vs isolation off":
-      "Opted-in projects only: happy-dom and jsdom with Vitest isolation off, which most suites can't run. How much realmPool's per-file isolation still costs, not a DOM loss.",
-    "Isolation off":
-      "Opted-in projects only: every DOM on the project's pool with Vitest isolation off. The like-for-like comparison for suites that can run without isolation.",
+      "happy-dom and jsdom run with Vitest's isolation off. Shows what realmPool's isolation costs, not a DOM loss. Few suites can run this way.",
+    "Isolation off": "Every DOM runs with Vitest's isolation off. Few suites can.",
     vmForks: "Every DOM on Vitest's vmForks pool."
   };
   const toneOf = (typical) =>
@@ -858,7 +862,7 @@ export function renderDashboard(root, feed) {
       value.append(
         create("strong", ratio),
         tone === "even" ? "" : counts.typical > 1 ? " less" : " more",
-        create("span", ` · less on ${counts.win} of ${counts.comparable}`, "tile-of")
+        create("span", ` · wins ${counts.win} of ${counts.comparable}`, "tile-of")
       );
       value.title = `${metricText[metric].win} than ${referenceLabel(reference)} on ${counts.win} of ${counts.comparable} comparable projects; ${counts.even} even, ${counts.loss} ${metricText[metric].more}, ${counts.invalid} not comparable.`;
       more.append(create("dt", scoreTitles[metric]), value);
@@ -927,7 +931,7 @@ export function renderDashboard(root, feed) {
       const box = create("section", undefined, "glance-group");
       const head = create("div", undefined, "glance-head");
       head.append(create("h3", pool));
-      if (scoreBlurbs[pool]) head.append(create("p", scoreBlurbs[pool]));
+      const about = [create("p", scoreBlurbs[pool])];
       // Which pools "the project's pool" means in this run, most common first.
       if (pool === "Same test pool") {
         // Each project counts once, under the pool its rows name; browser projects apart.
@@ -948,8 +952,9 @@ export function renderDashboard(root, feed) {
         const text = [suites && `suites ${suites}`, browser && `browser projects ${browser}`]
           .filter(Boolean)
           .join("; ");
-        if (text) head.append(create("p", `Pools in this run: ${text}`, "glance-pools"));
+        if (text) about.push(create("p", `Pools: ${text}.`));
       }
+      head.append(...info(create, `About ${pool}`, ...about));
       const row = create("div", undefined, "tile-row");
       row.append(
         ...lines
@@ -981,7 +986,17 @@ export function renderDashboard(root, feed) {
     get("#summary").textContent = summary;
     get("#summary").hidden = !summary;
     const skipped = leftOutText(leftOut(run.rows));
-    get("#left-out").replaceChildren(`${skipped} `, link("Why they are skipped", "#reading"));
+    get("#left-out").replaceChildren();
+    if (skipped)
+      get("#left-out").append(
+        skipped.short,
+        ...info(
+          create,
+          "About skipped tests",
+          `${skipped.detail} `,
+          link("Known failures", failures)
+        )
+      );
     get("#left-out").hidden = !skipped;
   }
   // The diagnostics fold stays as the reader left it across runs.
@@ -1073,9 +1088,7 @@ export function renderDashboard(root, feed) {
     const bits = [];
     if (left) bits.push(left.detail);
     if (first?.parts > 1)
-      bits.push(
-        `Split into ${first.parts} parts, one job each: wall time is the parts' sum, peak memory the largest part's`
-      );
+      bits.push(`Split into ${first.parts} parts: wall time is their sum, peak memory the largest`);
     const versions = groups
       .flatMap((group) =>
         group.references.map((reference) => [
@@ -1095,7 +1108,7 @@ export function renderDashboard(root, feed) {
     const profiles = profilesLink(run, project, "main");
     if (profiles) {
       if (bits.length) meta.append(" · ");
-      meta.append(link("Raw CPU profiles ↓ (.cpuprofile, for speedscope or DevTools)", profiles));
+      meta.append(link("CPU profiles ↓", profiles));
     }
     td.append(grid);
     const breakdown = cpuBreakdownPath(run, project.project, kind);
@@ -1194,14 +1207,14 @@ export function renderDashboard(root, feed) {
     top.append(corner);
     const sub = create("tr");
     groups.forEach((group) => {
-      // "Pool · metric" titles put the metric on a second line to keep the columns narrow.
+      // The switch above the tables names the metric, so it is only read out here.
       const [pool, metric] = group.title.split(" · ");
       const th = create(
         "th",
         pool,
         `group${group.endToEnd ? " is-e2e" : ""}${group.view === "realm-matched" ? " is-diagnostic" : ""}`
       );
-      if (metric) th.append(create("span", metric, "metric"));
+      if (metric) th.append(create("span", ` ${metric}`, "sr-only"));
       th.colSpan = group.references.length;
       th.scope = "colgroup";
       if (group.note) th.append(create("span", group.note, "secondary"));
@@ -1408,15 +1421,11 @@ export function renderDashboard(root, feed) {
     return names.length;
   }
 
-  // A table wider than its box gets a fading right edge and a hint until it is scrolled to the end.
+  // A table wider than its box gets a fading right edge until it is scrolled to the end.
   function markScroll(scroller) {
     const update = () => {
       const more = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 2;
       scroller.classList.toggle("has-more", more);
-      scroller.parentElement.classList.toggle(
-        "is-scrollable",
-        scroller.scrollWidth > scroller.clientWidth + 2
-      );
     };
     if (!scroller.dataset.watched) {
       scroller.dataset.watched = "1";

@@ -1,6 +1,8 @@
 // "Where CPU time goes" for an opened project: src/benchmark-cpu-breakdown.ts counts each DOM's
 // test-worker CPU profiles by whose code ran, and the publish job stores the file beside
 // results.json.
+import { info } from "./info.js";
+
 const base = "https://raw.githubusercontent.com/Dunqing/monitor-native-dom/benchmark-data/";
 const doms = ["native-dom", "happy-dom", "jsdom"];
 const pathPattern = /^cpu-breakdown\/(\d+)\/[A-Za-z0-9][A-Za-z0-9._-]*\.json$/;
@@ -48,7 +50,7 @@ export function renderCpuBreakdown(box, path, create) {
     () =>
       box.replaceChildren(
         heading(),
-        create("p", "Could not load the CPU breakdown. Reopen the project to retry.", "cpu-note")
+        create("p", "Could not load. Reopen the project to retry.", "cpu-note")
       )
   );
 }
@@ -92,15 +94,19 @@ function draw(box, data, create, heading) {
     item.append(key, category);
     legend.append(item);
   });
-  const why = create(
-    "p",
-    "These shares won't match DOM + setup above: the two measure different things. DOM + setup adds up everything done to set up the environment for each test file, loading its modules included and, for Vitest, waiting too. Here a DOM's share is only the CPU time its own code ran; the rest of the setup is under the other colours.",
-    "cpu-note"
+  const about = info(
+    create,
+    "About CPU time",
+    create(
+      "p",
+      "CPU time of all test workers in one profiled run per DOM, by whose code ran. Profiling slows code down, so compare shares, not totals."
+    ),
+    create(
+      "p",
+      "A DOM's share is only its own code. DOM + setup above also counts loading modules and waiting, so the two differ."
+    )
   );
-  const note = create(
-    "p",
-    "On-CPU time of every test worker in one profiled run per DOM, split by whose code ran; the bars share one scale. The profiler slows code down, so compare the shares, not the totals with the timed results. Native code and Node built-ins count toward the code that called them, and a library a DOM calls counts as that DOM.",
-    "cpu-note"
-  );
-  box.replaceChildren(heading(), bars, legend, why, note);
+  const title = create("div", undefined, "cpu-head");
+  title.append(heading(), ...about);
+  box.replaceChildren(title, bars, legend);
 }

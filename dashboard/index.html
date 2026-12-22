@@ -75,9 +75,9 @@
         <div>
           <h1>Benchmarks</h1>
           <p>
-            native-dom is a DOM for running tests in Node, with a Rust core. Every day this page
-            times real projects' own test suites on it and on happy-dom, jsdom and Chromium.
-            <a href="https://github.com/Dunqing/native-dom#quick-start">Try it in your project</a>
+            native-dom is a DOM for Node tests, with a Rust core. This page times it daily on real
+            test suites against happy-dom, jsdom and Chromium.
+            <a href="https://github.com/Dunqing/native-dom#quick-start">Try it</a>
           </p>
         </div>
         <div class="schedule">
@@ -86,7 +86,7 @@
               <circle cx="10" cy="10" r="7" />
               <path d="M10 5.5v4.7l3 1.8" />
             </g></svg
-          ><span id="updated">Runs daily · times in your time zone</span>
+          ><span id="updated">Updated daily</span>
         </div>
       </header>
       <p id="message" class="is-loading" role="status">Loading the latest report…</p>
@@ -120,22 +120,23 @@
         <section id="scorecard" aria-labelledby="scorecard-title">
           <div class="section-head">
             <h2 id="scorecard-title">At a glance</h2>
-            <p>
-              The typical (median) wall-time ratio over comparable projects; the bar shows how many
-              native-dom wins, ties and loses.
-              <a href="#reading">How to read these numbers</a>
-            </p>
+            <button
+              class="info"
+              type="button"
+              popovertarget="about-scores"
+              aria-label="About these scores"
+            ></button>
+            <div class="tip" id="about-scores" popover>
+              Each score is the median ratio over comparable projects. The bar counts native-dom's
+              wins, ties and losses. <a href="#reading">How to read</a>
+            </div>
+            <p id="left-out" hidden></p>
           </div>
-          <p id="left-out" hidden></p>
           <div class="score-grid"></div>
         </section>
         <details id="failures" hidden>
           <summary>Failures recorded</summary>
-          <p class="failures-note">
-            Tests that failed in runs that still counted: a run may have 3 failures, or 0.1% of its
-            tests, and keep its time, so a flaky test doesn't stop the benchmark. Listed to look
-            into.
-          </p>
+          <p class="failures-note">A run counts with up to 3 failures, or 0.1% of its tests.</p>
           <ul id="failure-list"></ul>
         </details>
         <div class="toolbar">
@@ -158,12 +159,19 @@
                 ></label
               >
             </fieldset>
-            <label
-              class="toggle"
-              id="diagnostics-toggle"
-              title="Compare the projects that can also run with Vitest's isolation off, where all test files share one environment"
-              ><input id="diagnostics" type="checkbox" />Isolation-off columns</label
-            >
+            <div class="toggle-group" id="diagnostics-toggle">
+              <label class="toggle"><input id="diagnostics" type="checkbox" />Isolation off</label
+              ><button
+                class="info"
+                type="button"
+                popovertarget="about-isolation"
+                aria-label="About isolation off"
+              ></button>
+              <div class="tip" id="about-isolation" popover>
+                Adds the few projects that can also run with Vitest's isolation off, where test
+                files share one environment.
+              </div>
+            </div>
             <label class="search"
               ><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                 <g fill="none" stroke="currentColor" stroke-width="1.5">
@@ -174,34 +182,49 @@
               ><input id="project" type="search" placeholder="Find project…"
             /></label>
           </div>
-          <ul class="legend" aria-label="How to read a cell">
-            <li>
-              <span class="chip-key is-win step-3">▲ 1.5×</span> native-dom faster / uses less
-            </li>
-            <li>
-              <span class="chip-key is-loss step-3">▼ 1.5×</span> native-dom slower / uses more
-            </li>
-            <li><span class="chip-key is-even">≈ 1.02×</span> even, or within noise</li>
-            <li><span class="chip-key is-invalid">n/c</span> not comparable</li>
-            <li><span class="chip-key">~</span> single reading</li>
-            <li>
-              <svg class="spark-key" viewBox="0 0 34 14" width="34" height="14" aria-hidden="true">
-                <line class="spark-base" x1="0" x2="34" y1="9" y2="9" />
-                <path class="spark-line" d="M3 11L17 7L31 3" />
-                <circle class="spark-dot" cx="3" cy="11" r="1.8" />
-                <circle class="spark-dot is-setup" cx="17" cy="7" r="2.2" />
-                <circle class="spark-dot" cx="31" cy="3" r="3" />
-              </svg>
-              Trend: up is better for native-dom, dashed is the line's usual level, a hollow dot is
-              a jump as the test setup changed
-            </li>
-          </ul>
         </div>
         <section id="suite-matrix" aria-labelledby="suite-title">
           <div class="section-head">
             <h2 id="suite-title">Library suites and applications</h2>
-            <p>Each cell compares native-dom with one DOM. Open a project for its raw numbers.</p>
-            <p class="scroll-hint" aria-hidden="true">Scroll the table sideways for more →</p>
+            <button
+              class="info"
+              type="button"
+              popovertarget="about-tables"
+              aria-label="How to read the tables"
+            ></button>
+            <div class="tip" id="about-tables" popover>
+              <ul class="legend" aria-label="How to read a cell">
+                <li>
+                  <span class="chip-key is-win step-3">▲ 1.5×</span> native-dom faster, or uses less
+                </li>
+                <li>
+                  <span class="chip-key is-loss step-3">▼ 1.5×</span> native-dom slower, or uses
+                  more
+                </li>
+                <li><span class="chip-key is-even">≈ 1.02×</span> even, or within noise</li>
+                <li><span class="chip-key is-invalid">n/c</span> not comparable</li>
+                <li><span class="chip-key">~</span> single reading</li>
+                <li><span class="chip-key">–</span> did not run</li>
+                <li>
+                  <svg
+                    class="spark-key"
+                    viewBox="0 0 34 14"
+                    width="34"
+                    height="14"
+                    aria-hidden="true"
+                  >
+                    <line class="spark-base" x1="0" x2="34" y1="9" y2="9" />
+                    <path class="spark-line" d="M3 11L17 7L31 3" />
+                    <circle class="spark-dot" cx="3" cy="11" r="1.8" />
+                    <circle class="spark-dot is-setup" cx="17" cy="7" r="2.2" />
+                    <circle class="spark-dot" cx="31" cy="3" r="3" />
+                  </svg>
+                  up is better for native-dom; dashed is the usual level; a hollow dot is a jump as
+                  the test setup changed
+                </li>
+              </ul>
+              <p>Open a project for its raw numbers.</p>
+            </div>
           </div>
           <div
             class="scroller matrix-scroller"
@@ -221,8 +244,15 @@
         <section id="browser-matrix" aria-labelledby="browser-title">
           <div class="section-head">
             <h2 id="browser-title">Browser projects</h2>
-            <p>native-dom's browser mode against the project's Chromium run.</p>
-            <p class="scroll-hint" aria-hidden="true">Scroll the table sideways for more →</p>
+            <button
+              class="info"
+              type="button"
+              popovertarget="about-browser"
+              aria-label="About browser projects"
+            ></button>
+            <div class="tip" id="about-browser" popover>
+              native-dom's browser mode against the project's own Chromium run.
+            </div>
           </div>
           <div
             class="scroller matrix-scroller"
@@ -244,6 +274,17 @@
           <div class="section-head">
             <h2 id="changes-title">Since the previous run</h2>
             <p class="changes-lead"></p>
+            <button
+              class="info"
+              type="button"
+              popovertarget="about-changes"
+              aria-label="How changes are flagged"
+            ></button>
+            <div class="tip" id="about-changes" popover>
+              Flagged when native-dom moved the same way against every comparable DOM, beyond noise
+              and by at least 5%, or 10% on different machines. Confirm copies a command that runs
+              both builds on one machine.
+            </div>
           </div>
           <div class="changes-body"></div>
         </section>
@@ -251,79 +292,81 @@
           <div class="section-head">
             <h2 id="drift-title">Slow drift</h2>
             <p class="changes-lead"></p>
+            <button
+              class="info"
+              type="button"
+              popovertarget="about-drift"
+              aria-label="How drift is flagged"
+            ></button>
+            <div class="tip" id="about-drift" popover>
+              Flagged when the last three runs differ from the first three by at least 5% against
+              every DOM, after a steady move. Counts from the project's last setup change.
+            </div>
           </div>
           <div class="drift-body"></div>
         </section>
         <section id="experiments" aria-labelledby="experiments-title" hidden>
           <div class="section-head">
             <h2 id="experiments-title">Experiments</h2>
-            <p>A native-dom build against its base, both on one runner. Not part of the scores.</p>
+            <button
+              class="info"
+              type="button"
+              popovertarget="about-experiments"
+              aria-label="About experiments"
+            ></button>
+            <div class="tip" id="about-experiments" popover>
+              A native-dom build against its base, on one machine. Not part of the scores.
+            </div>
           </div>
           <div class="experiments-body"></div>
         </section>
         <details class="fold" id="reading">
-          <summary>How to read these numbers</summary>
+          <summary>How to read</summary>
           <ul class="notes">
             <li>
-              <strong>Pool:</strong> how Vitest or Jest spreads test files over worker processes or
-              threads (forks, threads, vmThreads, jest). It can affect speed and memory as much as
-              the DOM does, so the page compares two ways.
+              <strong>Same test pool:</strong> every DOM runs in the project's own pool (forks,
+              threads, vmThreads or jest). The fair DOM comparison.
             </li>
             <li>
-              <strong>Same test pool:</strong> every DOM runs in the project's own pool with its
-              settings. The fair DOM-against-DOM comparison.
+              <strong>native-dom's default pool:</strong> native-dom runs in realmPool, the others
+              in the project's pool. This is what switching gets you, so it includes realmPool's own
+              speed and memory. Jest projects have none.
             </li>
             <li>
-              <strong>native-dom's default pool:</strong> native-dom runs in realmPool, the pool its
-              Vitest plugin uses when the config names none; happy-dom, jsdom and Chromium stay in
-              the project's pool. What switching to native-dom gets you. It includes realmPool's own
-              speed and memory use, so it is not a DOM comparison. realmPool needs Vitest, so Jest
-              projects have none.
+              <strong>Isolation off:</strong> test files share one environment, which breaks most
+              suites, so few projects opt in. “realmPool vs isolation off” is what realmPool's fresh
+              environment per file still costs.
             </li>
             <li>
-              <strong>Isolation off</strong> (diagnostic): Vitest can run all test files in one
-              shared environment, which is faster but breaks most suites, so only a few projects opt
-              in. "realmPool vs isolation off" shows what realmPool's fresh environment for each
-              file still costs next to happy-dom and jsdom without isolation; "Isolation off" runs
-              every DOM that way.
-            </li>
-            <li>
-              <strong>Skipped tests:</strong> every DOM skips the same tests, so each comparison
-              runs the same work. The largest group is the tests native-dom fails, so this page says
-              nothing about whether a suite passes on native-dom without changes. Each one is listed
-              with its reason in the
+              <strong>Skipped tests:</strong> every DOM skips the same tests, mostly ones native-dom
+              fails, so passing here doesn't mean a suite passes unchanged. See the
               <a
                 href="https://github.com/Dunqing/monitor-native-dom/tree/main/benchmarks/realworld-known-failures"
                 >known failures</a
-              >; many expect jsdom's or happy-dom's output where native-dom matches Chromium. Tests
-              that happy-dom or jsdom fail, and a few whole files, are skipped too: open a project
-              for its counts. The share beside a project's name appears from 5%.
+              >
+              and their reasons. A project shows its share from 5%.
             </li>
             <li>
-              <strong>Ratios</strong> are the other DOM's value ÷ native-dom's: above 1× favors
-              native-dom. Shading steps at 1.25×, 1.5×, 2× and 3×. A dash means that DOM did not run
-              for the project.
+              <strong>Ratio:</strong> the other DOM's value ÷ native-dom's. Shading steps at 1.25×,
+              1.5×, 2× and 3×.
             </li>
             <li>
-              <strong>Noise:</strong> each job also times a second install of the same native-dom
-              build. A ratio no larger than the largest difference between those two is even.
-              Without that estimate, and for DOM + setup, even means under 5% or overlapping rounds.
+              <strong>Noise:</strong> each job also times the same native-dom build twice; a ratio
+              within that difference is even. Without it, and for DOM + setup, even means under 5%
+              or overlapping rounds.
             </li>
             <li>
-              <strong>Not comparable (n/c):</strong> a side failed, or the sides ran different
-              tests; the reason is in the tooltip and in the opened project.
+              <strong>n/c:</strong> not comparable: a side failed, or the sides ran different tests.
+              Open the project for the reason.
             </li>
             <li>
-              <strong>DOM + setup</strong> is the time to set up the environment plus the CPU time
-              of the DOM's own code, added up over the workers. It is not total runner CPU.
+              <strong>DOM + setup:</strong> environment setup time plus the DOM's own CPU time,
+              summed over workers.
             </li>
             <li>
-              <strong>Trend:</strong> the ratio over the recent full runs, in the metric shown. Up
-              is better for native-dom. Each line is drawn against its own usual level, the dashed
-              line, not against 1×. A hollow dot marks a move of 10% or more, beyond noise, as the
-              test setup changed (the project's version, the harness, or the other DOM's version):
-              it may come from the setup, not from native-dom. The tooltip names every setup change,
-              with or without a move.
+              <strong>Trend:</strong> the ratio over recent full runs, each line against its own
+              usual level (dashed), not 1×. A hollow dot is a move of 10% or more, beyond noise, as
+              the test setup changed, so it may not come from native-dom.
             </li>
           </ul>
         </details>
@@ -332,9 +375,7 @@
         <summary>
           Suite index <span class="count"><!--ENTRY_COUNT--></span>
         </summary>
-        <p class="fold-note">
-          The current plan. Each suite links to the upstream revision it tests.
-        </p>
+        <p class="fold-note">Links go to the revision each suite is tested at.</p>
         <div class="catalog"><!--SUITE_INDEX--></div>
       </details>
     </main>

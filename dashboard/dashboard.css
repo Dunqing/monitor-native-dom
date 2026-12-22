@@ -601,9 +601,7 @@ tbody th {
   color: var(--muted);
 }
 #left-out {
-  margin: 0 0 16px;
-  font-size: 13px;
-  color: var(--muted);
+  margin-left: auto;
 }
 .matrix {
   min-width: 0;
@@ -624,17 +622,6 @@ tbody th {
   margin: 0;
   font-size: 14px;
   font-weight: 640;
-}
-.glance-head p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-  max-width: 80ch;
-}
-.glance-head p.glance-pools {
-  flex-basis: 100%;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 /* Same column width in every comparison's row, even one with a single tile. */
 .tile-row {
@@ -840,6 +827,8 @@ tbody th {
   white-space: nowrap;
 }
 .matrix thead th.group {
+  /* Keeps its screen-reader text inside the scrolling table. */
+  position: relative;
   font-size: 12px;
   font-weight: 620;
   color: var(--ink);
@@ -1268,8 +1257,7 @@ tbody th {
 .changes-lead .is-win {
   color: var(--win-ink);
 }
-.changes-empty,
-.changes-note {
+.changes-empty {
   margin: 8px 0 0;
   color: var(--muted);
   font-size: 13px;
@@ -1567,16 +1555,7 @@ ul.notes {
   margin-top: 10px;
 }
 
-/* Wide tables: a fading right edge, and a hint, while more columns are off screen. */
-.scroll-hint {
-  display: none;
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-.is-scrollable .scroll-hint {
-  display: block;
-}
+/* Wide tables: a fading right edge while more columns are off screen. */
 .matrix-scroller.has-more {
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
@@ -1665,4 +1644,89 @@ ul.notes {
 .foot a:hover {
   color: var(--ink);
   text-decoration: underline;
+}
+
+/* Explanations behind an "i" (dashboard/info.js). */
+.info {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.info::before {
+  content: "i";
+  width: 15px;
+  height: 15px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font:
+    600 10px/13px system-ui,
+    sans-serif;
+  text-align: center;
+}
+.info:hover,
+.info[aria-expanded="true"] {
+  color: var(--ink);
+}
+.info:focus-visible {
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+h2 + .info,
+h3 + .info,
+.changes-lead + .info {
+  margin-left: -10px;
+}
+.tip {
+  position: absolute;
+  inset: auto;
+  width: max-content;
+  max-width: min(320px, 100vw - 32px);
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.16);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.tip p {
+  margin: 0;
+  color: inherit;
+}
+.tip * + p {
+  margin-top: 6px;
+}
+.tip .legend {
+  flex-direction: column;
+  color: inherit;
+  font-size: 13px;
+}
+.toggle-group,
+.cpu-head {
+  display: flex;
+  align-items: center;
+}
+.cpu-head h3 {
+  margin: 0;
+}
+.cpu-head h3 + .info {
+  margin-left: 4px;
+}
+@media (max-width: 720px) {
+  #left-out {
+    flex-basis: 100%;
+  }
 }

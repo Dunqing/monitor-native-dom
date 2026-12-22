@@ -34,6 +34,7 @@ for (const file of [
   "cpu-breakdown.js",
   "trends.js",
   "experiments.js",
+  "info.js",
   "dashboard.css",
   "favicon.svg",
   "apple-touch-icon.png",
