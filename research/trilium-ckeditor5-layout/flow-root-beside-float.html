@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- A flow-root box whose min-content width doesn't fit beside a float should move below it -->
+<style>
+  body {
+    margin: 0;
+  }
+</style>
+<div style="display: flow-root; width: 300px">
+  <div style="float: right; width: 250px; height: 100px"></div>
+  <h2 id="h" style="display: flow-root; min-width: min-content; margin: 0; font: 16px sans-serif">
+    Unbreakable
+  </h2>
+  <div style="float: right; width: 250px; height: 100px; clear: both"></div>
+  <div id="c" style="display: flow-root; width: 100px; height: 10px"></div>
+</div>
+<script>
+  const r = (id) => {
+    const b = document.getElementById(id).getBoundingClientRect();
+    return { left: +b.left.toFixed(2), right: +b.right.toFixed(2), top: +b.top.toFixed(2) };
+  };
+  console.log(
+    JSON.stringify({
+      "h2 flow-root min-width:min-content": r("h"),
+      "div flow-root width:100px (control)": r("c")
+    })
+  );
+</script>

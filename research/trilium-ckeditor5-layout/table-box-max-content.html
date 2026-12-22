@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- width: max-content and width: stretch on a display: table box (CKEditor's figure.table) -->
+<style>
+  body {
+    margin: 0;
+    font: 16px sans-serif;
+  }
+  .box {
+    width: 400px;
+  }
+  .narrow {
+    width: 300px;
+  }
+  td {
+    padding: 0;
+  }
+</style>
+<div class="box">
+  <table id="t1" style="width: max-content">
+    <tr>
+      <td>a</td>
+      <td class="long"></td>
+    </tr>
+  </table>
+</div>
+<div class="box">
+  <figure id="f2" style="display: table; width: max-content; margin: 0">
+    <table style="width: 100%">
+      <tr>
+        <td>a</td>
+        <td class="long"></td>
+      </tr>
+    </table>
+  </figure>
+</div>
+<div class="box">
+  <figure id="f3" style="display: block; width: max-content; margin: 0">
+    <table>
+      <tr>
+        <td>a</td>
+        <td class="long"></td>
+      </tr>
+    </table>
+  </figure>
+</div>
+<div class="narrow">
+  <figure id="f4" style="display: table; width: stretch; margin: 0 auto">
+    <table>
+      <tr>
+        <td>a</td>
+        <td>b</td>
+      </tr>
+    </table>
+  </figure>
+</div>
+<script>
+  for (const td of document.querySelectorAll(".long")) td.textContent = "word ".repeat(60);
+  const r = (id) => {
+    const b = document.getElementById(id).getBoundingClientRect();
+    return [+b.left.toFixed(2), +b.right.toFixed(2), +b.width.toFixed(2)];
+  };
+  console.log(
+    JSON.stringify({
+      "table width:max-content [left,right,width]": r("t1"),
+      "figure display:table width:max-content": r("f2"),
+      "figure display:block width:max-content (control)": r("f3"),
+      "figure display:table width:stretch in 300px": r("f4")
+    })
+  );
+</script>

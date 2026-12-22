@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- border-collapse: collapse: edge cells end half a border inside the table -->
+<style>
+  body {
+    margin: 0;
+    font: 16px sans-serif;
+  }
+  td {
+    border: 1px solid;
+    padding: 0;
+  }
+</style>
+<table id="t" style="border-collapse: collapse; border: 1px solid; width: 200px">
+  <tr>
+    <td>a</td>
+    <td id="last">b</td>
+  </tr>
+</table>
+<script>
+  const t = document.getElementById("t").getBoundingClientRect();
+  const c = document.getElementById("last").getBoundingClientRect();
+  const hit = document.elementFromPoint(c.right - 1, c.bottom - 1);
+  console.log(
+    JSON.stringify({
+      "table [right,bottom]": [t.right, t.bottom],
+      "last td [right,bottom]": [c.right, c.bottom],
+      "elementFromPoint(td right-1, bottom-1)": hit && hit.tagName
+    })
+  );
+</script>
