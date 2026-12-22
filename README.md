@@ -32,7 +32,7 @@ gh workflow run benchmark.yml -R Dunqing/monitor-native-dom --ref main \
 
 `--ref main` is the monitor's workflow branch; leave it at `main`. `-f ref=` is the native-dom
 branch, tag or commit. Pick the suites the change can reach (`pnpm -s compatibility:matrix all`
-lists them); `suites=all` runs all 31 entries for Compatibility, including the large apps, and
+lists them); `suites=all` runs all 32 entries for Compatibility, including the large apps, and
 TanStack React Query and Lexical for a build comparison. Changes to `requestAnimationFrame`, microtask
 checkpoints, timers, or observer and scroll steps also run `suite:element-plus`.
 
@@ -324,7 +324,8 @@ at-a-glance tiles or trends. Branch names and commits are public on the page.
 [Compatibility](.github/workflows/compatibility.yml) runs selected entries once on native-dom
 on **Node 24**. The summary reports test results and wall time; it does not enforce timing budgets.
 It covers every suite and browser project, Benchmark the same set except the suites that
-`notBenchmarked` in `benchmarks/benchmark-plan.json` lists, with why (Trilium's client, for now).
+`notBenchmarked` in `benchmarks/benchmark-plan.json` lists, with why (Trilium's client and CKEditor
+plugins, for now).
 
 ```sh
 gh workflow run compatibility.yml -R Dunqing/monitor-native-dom --ref main \

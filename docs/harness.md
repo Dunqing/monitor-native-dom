@@ -91,18 +91,19 @@ When a process loads `@native-dom/runtime`, a module load hook hands the runtime
 
 `bench:browser` runs projects' own Vitest browser-mode tests on native-dom, through `@native-dom/vitest/browser` installed by `bench:real:install`, as users run it, or on Chromium through each project's own browser project (`--mode=native-dom,chromium`). It reports pass counts and wall time for reference. Check the results for test failures even if the command succeeds. The rotating timing scripts (Chromium, native-dom and an A/A copy of the same build, on the files that pass on both sides, with tree peak PSS) are on the research branch (`research/browser-mode/scripts/perf/`), and the latest numbers are in the [shared baseline](#shared-baselines) of 134257f and the root README.
 
-| Project         | Repository and commit            | Runs                                                     |
-| --------------- | -------------------------------- | -------------------------------------------------------- |
-| `vuetify`       | vuetifyjs/vuetify `9a5ca3b9`     | the `browser` project of `packages/vuetify`, on Vitest 5 |
-| `bits-ui`       | huntabyte/bits-ui `951affd8`     | the `browser` project of `tests`, without retries        |
-| `umbraco-ui`    | umbraco/Umbraco.UI `7aa90326`    | the root browser tests (Lit)                             |
-| `bootstrap`     | twbs/bootstrap `ace67b72`        | `js/tests`, without `collapse.spec.js`                   |
-| `preact`        | preactjs/preact `05d9e9bf`       | the `1 (chromium)` project                               |
-| `vueuse`        | vueuse/vueuse `6680e578`         | the `browser (chromium)` project, in its own checkout    |
-| `base-ui-solid` | ZerNico/base-ui-solid `7110af2c` | the `base-ui-solid` and `@base-ui-solid/utils` projects  |
+| Project             | Repository and commit            | Runs                                                     |
+| ------------------- | -------------------------------- | -------------------------------------------------------- |
+| `vuetify`           | vuetifyjs/vuetify `9a5ca3b9`     | the `browser` project of `packages/vuetify`, on Vitest 5 |
+| `bits-ui`           | huntabyte/bits-ui `951affd8`     | the `browser` project of `tests`, without retries        |
+| `umbraco-ui`        | umbraco/Umbraco.UI `7aa90326`    | the root browser tests (Lit)                             |
+| `bootstrap`         | twbs/bootstrap `ace67b72`        | `js/tests`, without `collapse.spec.js`                   |
+| `preact`            | preactjs/preact `05d9e9bf`       | the `1 (chromium)` project                               |
+| `vueuse`            | vueuse/vueuse `6680e578`         | the `browser (chromium)` project, in its own checkout    |
+| `base-ui-solid`     | ZerNico/base-ui-solid `7110af2c` | the `base-ui-solid` and `@base-ui-solid/utils` projects  |
+| `trilium-ckeditor5` | TriliumNext/Trilium `11f3e3fe`   | `packages/ckeditor5`, from the `trilium` checkout        |
 
 ```sh
-pnpm bench:real:setup vuetify bits-ui umbraco-ui bootstrap preact vueuse-browser base-ui-solid
+pnpm bench:real:setup vuetify bits-ui umbraco-ui bootstrap preact vueuse-browser base-ui-solid trilium
 pnpm --filter @native-dom/native-core build:native
 pnpm -r --filter @native-dom/runtime --filter @native-dom/vitest build
 pnpm bench:real:install
@@ -112,6 +113,8 @@ pnpm bench:browser -- --project=preact,vueuse --mode=native-dom,chromium
 The binding needs the `layout` feature, and the install and binding pass the same checks as `bench:real`'s (a stale install or binding, a debug build); the JSON's `nativeBinding` has the same fields. Each project gets its own copy of the install, with links to its `vitest`, `@vitest/browser-playwright` and `@vitest/browser`, and its own `fsModuleCachePath`. The native-dom configs, `benchmarks/browser-mode-configs/<project>/`, are copied into the checkout before its runs. In Chromium mode each project's Playwright needs its own headless shell revision; `--playwright-browsers=/opt/pw-browsers` links every revision the projects expect to the newest headless shell there, as in a cloud container. Run logs are in `tmp/browser-mode/`.
 
 Vuetify is on Vitest 4.1 at its pin, so its setup script moves it to Vitest 5.1.2 and drops its `@vitest/browser` patch, and its custom commands need the in-process versions in `vuetify-commands.ts`, or every test is skipped. Bootstrap's `collapse.spec.js` recurses until the stack overflows on native-dom, and the whole run never ends, so it is left out in both modes.
+
+`trilium-ckeditor5` runs Trilium's CKEditor 5 plugins (3,337 tests) in the checkout `trilium-client` uses, whose whole-workspace install also provides `katex`, which the math specs import from the client's dependencies. It runs in Compatibility only (`notBenchmarked` in the plan, which the benchmark matrix applies to browser projects too). Its known failures, at native-dom b61b71d, are 33 native-dom gaps (mostly CSS and layout: `view-timeline`, `max-width: stretch`, `::before`/`::after` boxes, container queries, `max-content` on table boxes), 3 tests that need CDP `Emulation` commands, and the flaky scrollable bar hold, which runs in place; Chromium passes every test.
 
 #### Comparing native thread limits
 

@@ -46,7 +46,7 @@ export function setupKey(repo: RealworldRepo, script: string): string {
 
 /**
  * The entries of `selection`; with `benchmark`, only those benchmark.ts measures: the suites
- * benchmarks/benchmark-plan.json plans and every browser-mode project.
+ * benchmarks/benchmark-plan.json plans and the browser-mode projects its notBenchmarked doesn't list.
  */
 export function matrix(selection: string, benchmark = false): MatrixEntry[] {
   const repos = readRealworldRepos();
@@ -89,7 +89,10 @@ export function matrix(selection: string, benchmark = false): MatrixEntry[] {
     .filter(Boolean);
   const plan = benchmark ? readPlan() : undefined;
   const measured = (entry: MatrixEntry) =>
-    !plan || entry.kind === "browser" || suitePlan(plan, entry.name) !== undefined;
+    !plan ||
+    (entry.kind === "browser"
+      ? !plan.notBenchmarked?.[entry.name]
+      : suitePlan(plan, entry.name) !== undefined);
   const withParts = (entries: MatrixEntry[]) =>
     plan
       ? entries.map((entry) => {

@@ -31,7 +31,7 @@ export interface PlanEntry {
 }
 
 interface Plan {
-  /** Suites that run on several DOMs but are left out of the benchmark, with why. */
+  /** Suites and browser-mode projects left out of the benchmark, with why. */
   notBenchmarked?: Record<string, string>;
   defaults: PlanEntry;
   suites: Record<string, Partial<PlanEntry>>;
