@@ -43,7 +43,7 @@ export function reasonToRun(
   if (!last) return "there is no full run yet";
   if (last.nativeCommit !== now.nativeCommit) return "native-dom has a new commit";
   if (last.inProgress) return `run #${last.number} did not finish`;
-  const lost = last.projects.filter(({ reported, status }) => !reported || status === "failure");
+  const lost = last.projects.filter(({ reported, status }) => !reported || status !== "success");
   if (lost.length || !last.projects.length)
     return `run #${last.number} has failed or missing projects`;
   if (!last.nodeVersions?.includes(now.nodeVersion)) return `Node is now ${now.nodeVersion}`;

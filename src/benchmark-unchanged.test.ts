@@ -24,7 +24,9 @@ describe("skipping an unchanged scheduled run", () => {
     expect(reasonToRun({ ...run, inProgress: true }, now)).toMatch(/did not finish/);
     for (const project of [
       { name: "n8n", reported: false },
-      { name: "n8n", reported: true, status: "failure" }
+      { name: "n8n", reported: true, status: "failure" },
+      { name: "n8n", reported: true, status: "cancelled" },
+      { name: "n8n", reported: true }
     ])
       expect(reasonToRun({ ...run, projects: [...run.projects, project] }, now)).toMatch(/failed/);
   });

@@ -109,10 +109,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # A scheduled run that would only repeat the last full run stops here. Anything this step
-      # can't tell counts as a change. A dispatched run always measures.
+      # can't tell counts as a change. A dispatched run always measures, and so does a re-run,
+      # which would otherwise be compared with its own first attempt.
       - name: Check for changes since the last full run
         id: unchanged
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' && github.run_attempt == 1
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

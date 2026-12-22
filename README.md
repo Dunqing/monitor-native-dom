@@ -87,7 +87,7 @@ previous day) against native-dom `main`. GitHub queues scheduled runs, often for
 2026 most started three to six hours late. A scheduled run measures nothing when it would only repeat
 the last full run: the same native-dom commit and Node release, every project reported, and no change
 here to a file that affects measurements (`src/benchmark-unchanged.ts`). Its summary says why it ran
-or skipped; a dispatched run always measures. The dashboard shows when its results last changed, in the
+or skipped; a dispatched run or a re-run always measures. The dashboard shows when its results last changed, in the
 reader's time zone.
 
 ```sh

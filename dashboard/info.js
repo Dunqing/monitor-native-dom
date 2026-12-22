@@ -38,8 +38,11 @@ function place(tip) {
   tip.style.display = "";
   const lowest = innerHeight - margin - height;
   const above = top - gap - height;
-  const y = bottom + gap <= lowest ? bottom + gap : above >= margin ? above : lowest;
-  tip.style.top = `${Math.max(margin, y) + scrollY}px`;
+  // Scrolled away with its button, it stays with the button rather than coming back into view.
+  const away = bottom < 0 || top > innerHeight;
+  const below = away || bottom + gap <= lowest;
+  const y = below ? bottom + gap : Math.max(margin, above >= margin ? above : lowest);
+  tip.style.top = `${y + scrollY}px`;
 }
 
 const openTip = (document) => document.querySelector(".tip:popover-open");
@@ -63,12 +66,16 @@ export function placeInfo(document) {
   });
 }
 
-/** Runs `render`, which replaces part of the page, and reopens the popover it closed, if any. */
+/**
+ * Runs `render`, which replaces part of the page, and keeps the open popover, if any, with its
+ * button: reopened if it was drawn again, moved if the page above it changed height.
+ */
 export function keepInfo(document, render) {
   const tip = openTip(document);
   const inside = tip?.contains(document.activeElement);
   const result = render();
-  if (tip && !tip.isConnected) {
+  if (tip?.isConnected) place(tip);
+  else if (tip) {
     const next = document.getElementById(tip.id);
     if (!next) return result;
     // Closing it gives the focus back to what had it at opening.

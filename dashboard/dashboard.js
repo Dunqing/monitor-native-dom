@@ -789,6 +789,8 @@ export function renderDashboard(root, feed) {
     // New options would close the open list, so only when they differ.
     if (labels.join("\n") !== [...runSelect.options].map(({ text }) => text).join("\n"))
       runSelect.replaceChildren(...runs.map((run, index) => option(String(run.id), labels[index])));
+    // The shown run can leave the feed while the page is open: say so, as for an old link.
+    if (run && !runs.some(({ id }) => id === run.id)) linkedRun ??= String(run.number);
     // The run in the URL, then the one already shown: a refresh never moves the reader.
     const linked = linkedRun && runs.find(({ number }) => String(number) === linkedRun);
     if (linked) linkedRun = undefined;
